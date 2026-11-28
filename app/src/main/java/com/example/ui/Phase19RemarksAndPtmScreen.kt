@@ -115,6 +115,8 @@ private enum class RemarksAndPtmTab(val en: String, val hi: String) {
 @Composable
 fun Phase19RemarksAndPtmScreen(
     viewModel: SchoolViewModel,
+    initialOpenCategoryDialog: Boolean = false,
+    onInitialJumpConsumed: () -> Unit = {},
     onBack: () -> Unit
 ) {
     BackHandler(onBack = onBack)
@@ -225,7 +227,15 @@ fun Phase19RemarksAndPtmScreen(
         Phase19RemarksPtmAndGateEngine.buildFollowUpsDueList(visibleRemarks)
     }
 
-    var showCategoryConfigDialog by remember { mutableStateOf(false) }
+    var showCategoryConfigDialog by remember { mutableStateOf(initialOpenCategoryDialog && uiState.isAdmin) }
+    LaunchedEffect(initialOpenCategoryDialog, uiState.isAdmin) {
+        if (initialOpenCategoryDialog) {
+            if (uiState.isAdmin) {
+                showCategoryConfigDialog = true
+            }
+            onInitialJumpConsumed()
+        }
+    }
     var remarkPendingCancel by remember { mutableStateOf<StudentRemarkRecord?>(null) }
     var cancelReasonText by remember { mutableStateOf("") }
     var remarkPendingFollowUpDone by remember { mutableStateOf<StudentRemarkRecord?>(null) }

@@ -87,6 +87,7 @@ import com.example.domain.MemberStatus
 import com.example.domain.OrgRole
 import com.example.domain.Phase4Validator
 import com.example.domain.TeacherProfile
+import androidx.compose.runtime.LaunchedEffect
 import com.example.ui.theme.AbsentAmber
 import com.example.ui.theme.AbsentAmberContainer
 import com.example.ui.theme.FailRed
@@ -99,6 +100,8 @@ import com.example.util.ImageUtils
 fun TeachersAndAssignmentsScreen(
     uiState: SchoolUiState,
     viewModel: SchoolViewModel,
+    initialTabIndex: Int? = null,
+    onInitialJumpConsumed: () -> Unit = {},
     onBack: () -> Unit,
     modifier: Modifier = Modifier
 ) {
@@ -135,7 +138,13 @@ fun TeachersAndAssignmentsScreen(
             "Subject Rules"
         )
     }
-    var selectedTab by remember { mutableIntStateOf(0) }
+    var selectedTab by remember { mutableIntStateOf((initialTabIndex ?: 0).coerceIn(0, 4)) }
+    LaunchedEffect(initialTabIndex) {
+        if (initialTabIndex != null) {
+            selectedTab = initialTabIndex.coerceIn(0, 4)
+            onInitialJumpConsumed()
+        }
+    }
 
     Column(
         modifier = modifier

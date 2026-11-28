@@ -102,6 +102,7 @@ import com.example.domain.PaymentMode
 import com.example.domain.Phase10AccessEvaluator
 import com.example.domain.Phase6DateUtils
 import com.example.util.ImageUtils
+import androidx.compose.runtime.LaunchedEffect
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
@@ -113,6 +114,8 @@ import java.util.Locale
 fun Phase10CashBookScreen(
     uiState: SchoolUiState,
     viewModel: SchoolViewModel,
+    initialTabIndex: Int? = null,
+    onInitialJumpConsumed: () -> Unit = {},
     onBack: () -> Unit
 ) {
     BackHandler(onBack = onBack)
@@ -138,7 +141,13 @@ fun Phase10CashBookScreen(
         }
     }
 
-    var selectedTab by remember { mutableIntStateOf(0) } // 0=Today, 1=Month, 2=Day Closing, 3=Reports & Setup
+    var selectedTab by remember { mutableIntStateOf((initialTabIndex ?: 0).coerceIn(0, 3)) } // 0=Today, 1=Month, 2=Day Closing, 3=Reports & Setup
+    LaunchedEffect(initialTabIndex) {
+        if (initialTabIndex != null) {
+            selectedTab = initialTabIndex.coerceIn(0, 3)
+            onInitialJumpConsumed()
+        }
+    }
     var selectedDateIso by remember { mutableStateOf(Phase6DateUtils.todayIso()) }
     var selectedYearMonth by remember { mutableStateOf(Phase6DateUtils.todayIso().take(7)) }
 

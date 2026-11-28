@@ -41,6 +41,7 @@ import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
@@ -94,6 +95,8 @@ internal fun TransportVehiclesTab(
     overridesByStudentDocId: Map<String, StudentFeeOverride>,
     receipts: List<FeeReceiptRecord>,
     viewModel: SchoolViewModel,
+    initialOpenCategoriesDialog: Boolean = false,
+    onJumpConsumed: () -> Unit = {},
     onPreviewPhotoBase64: (String, String) -> Unit
 ) {
     val context = LocalContext.current
@@ -117,7 +120,16 @@ internal fun TransportVehiclesTab(
     var showExpenseDialog by remember { mutableStateOf(false) }
     var editingExpense by remember { mutableStateOf<CashBookEntryRecord?>(null) }
     var cancelingExpenseTarget by remember { mutableStateOf<CashBookEntryRecord?>(null) }
-    var showCategoriesDialog by remember { mutableStateOf(false) }
+    var showCategoriesDialog by remember { mutableStateOf(initialOpenCategoriesDialog && canEditTransport) }
+
+    LaunchedEffect(initialOpenCategoriesDialog, canEditTransport) {
+        if (initialOpenCategoriesDialog) {
+            if (canEditTransport) {
+                showCategoriesDialog = true
+            }
+            onJumpConsumed()
+        }
+    }
 
     val defaultMonth = remember(structure.monthOrder) {
         val cur = currentSessionMonthCode()

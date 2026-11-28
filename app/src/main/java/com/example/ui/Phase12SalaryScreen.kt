@@ -97,6 +97,7 @@ import com.example.ui.theme.AbsentAmberContainer
 import com.example.ui.theme.FailRed
 import com.example.ui.theme.FailRedContainer
 import com.example.ui.theme.PassGreen
+import androidx.compose.runtime.LaunchedEffect
 import com.example.ui.theme.PassGreenContainer
 import java.util.Locale
 
@@ -105,6 +106,8 @@ import java.util.Locale
 fun Phase12SalaryScreen(
     uiState: SchoolUiState,
     viewModel: SchoolViewModel,
+    initialTabIndex: Int? = null,
+    onInitialJumpConsumed: () -> Unit = {},
     onBack: () -> Unit
 ) {
     val context = LocalContext.current
@@ -114,7 +117,13 @@ fun Phase12SalaryScreen(
     val canEdit = uiState.canEditSalary
     val isOwner = uiState.isSalaryOwner
 
-    var selectedTab by remember { mutableIntStateOf(0) }
+    var selectedTab by remember { mutableIntStateOf((initialTabIndex ?: 0).coerceIn(0, 3)) }
+    LaunchedEffect(initialTabIndex) {
+        if (initialTabIndex != null) {
+            selectedTab = initialTabIndex.coerceIn(0, 3)
+            onInitialJumpConsumed()
+        }
+    }
     var selectedYearMonth by remember {
         mutableStateOf(Phase6DateUtils.todayIso().take(7).ifBlank { "2026-04" })
     }

@@ -138,6 +138,7 @@ data class RouteInfo(
     val controllingModule: AppModule?,
     val needsSchool: Boolean,
     val group: SectionCardGroup? = null,
+    val showOnSectionHome: Boolean = true,
     val sortOrder: Int = 0,
     val icon: ImageVector = Icons.Default.School,
     val testTag: String = "route_$route",
@@ -913,6 +914,120 @@ object AppNavigationRegistry {
             editDescriptionHi = "D1 ग्लास कंपोनेंट्स व लेआउट प्रीव्यू देखें",
             canEditResolver = { false },
             canAccess = { BuildConfig.DEBUG }
+        ),
+
+        // ==================== SETTINGS GROUP SUB-ROUTES (8) ====================
+        RouteInfo(
+            route = AppRoutes.ROUTE_SETTINGS_SCHOOL_PROFILE,
+            parentSection = NavSection.MANAGE,
+            isTopLevelDestination = false,
+            titleEn = "School Profile",
+            titleHi = "स्कूल प्रोफाइल",
+            controllingModule = AppModule.SETTINGS,
+            needsSchool = false,
+            showOnSectionHome = false,
+            icon = Icons.Default.Apartment,
+            testTag = "route_settings_school_profile",
+            canEditResolver = { SettingsGroupId.SCHOOL_PROFILE.canEdit(it) },
+            canAccess = { SettingsGroupId.SCHOOL_PROFILE.canAccess(it) }
+        ),
+        RouteInfo(
+            route = AppRoutes.ROUTE_SETTINGS_ACADEMIC_YEAR,
+            parentSection = NavSection.MANAGE,
+            isTopLevelDestination = false,
+            titleEn = "Academic Year",
+            titleHi = "शैक्षणिक सत्र",
+            controllingModule = AppModule.SETTINGS,
+            needsSchool = false,
+            showOnSectionHome = false,
+            icon = Icons.Default.CalendarMonth,
+            testTag = "route_settings_academic_year",
+            canEditResolver = { SettingsGroupId.ACADEMIC_YEAR.canEdit(it) },
+            canAccess = { SettingsGroupId.ACADEMIC_YEAR.canAccess(it) }
+        ),
+        RouteInfo(
+            route = AppRoutes.ROUTE_SETTINGS_CLASSES_SUBJECTS,
+            parentSection = NavSection.MANAGE,
+            isTopLevelDestination = false,
+            titleEn = "Classes & Subjects",
+            titleHi = "कक्षाएँ व विषय",
+            controllingModule = AppModule.SETTINGS,
+            needsSchool = false,
+            showOnSectionHome = false,
+            icon = Icons.Default.MenuBook,
+            testTag = "route_settings_classes_subjects",
+            canEditResolver = { SettingsGroupId.CLASSES_SUBJECTS.canEdit(it) },
+            canAccess = { SettingsGroupId.CLASSES_SUBJECTS.canAccess(it) }
+        ),
+        RouteInfo(
+            route = AppRoutes.ROUTE_SETTINGS_MEMBERS,
+            parentSection = NavSection.MANAGE,
+            isTopLevelDestination = false,
+            titleEn = "Members & Permissions",
+            titleHi = "सदस्य व अनुमतियाँ",
+            controllingModule = AppModule.MEMBERS,
+            needsSchool = false,
+            showOnSectionHome = false,
+            icon = Icons.Default.AdminPanelSettings,
+            testTag = "route_settings_members_permissions",
+            canEditResolver = { SettingsGroupId.MEMBERS_PERMISSIONS.canEdit(it) },
+            canAccess = { SettingsGroupId.MEMBERS_PERMISSIONS.canAccess(it) }
+        ),
+        RouteInfo(
+            route = AppRoutes.ROUTE_SETTINGS_FEES_MONEY,
+            parentSection = NavSection.MANAGE,
+            isTopLevelDestination = false,
+            titleEn = "Fees, Money & Transport",
+            titleHi = "शुल्क, रोकड़ व परिवहन",
+            controllingModule = AppModule.FEES,
+            needsSchool = false,
+            showOnSectionHome = false,
+            icon = Icons.Default.AccountBalanceWallet,
+            testTag = "route_settings_fees_money",
+            canEditResolver = { SettingsGroupId.FEES_MONEY_TRANSPORT.canEdit(it) },
+            canAccess = { SettingsGroupId.FEES_MONEY_TRANSPORT.canAccess(it) }
+        ),
+        RouteInfo(
+            route = AppRoutes.ROUTE_SETTINGS_EXAMS_REPORTS,
+            parentSection = NavSection.MANAGE,
+            isTopLevelDestination = false,
+            titleEn = "Exams, Attendance & Reports",
+            titleHi = "परीक्षा, उपस्थिति व रिपोर्ट",
+            controllingModule = AppModule.SETTINGS,
+            needsSchool = false,
+            showOnSectionHome = false,
+            icon = Icons.Default.Assessment,
+            testTag = "route_settings_exams_reports",
+            canEditResolver = { SettingsGroupId.EXAMS_ATTENDANCE_REPORTS.canEdit(it) },
+            canAccess = { SettingsGroupId.EXAMS_ATTENDANCE_REPORTS.canAccess(it) }
+        ),
+        RouteInfo(
+            route = AppRoutes.ROUTE_SETTINGS_APPEARANCE,
+            parentSection = NavSection.MANAGE,
+            isTopLevelDestination = false,
+            titleEn = "Appearance & Language",
+            titleHi = "दिखावट व भाषा",
+            controllingModule = null,
+            needsSchool = false,
+            showOnSectionHome = false,
+            icon = Icons.Default.Palette,
+            testTag = "route_settings_appearance",
+            canEditResolver = { SettingsGroupId.APPEARANCE_LANGUAGE.canEdit(it) },
+            canAccess = { SettingsGroupId.APPEARANCE_LANGUAGE.canAccess(it) }
+        ),
+        RouteInfo(
+            route = AppRoutes.ROUTE_SETTINGS_DATA_ACCOUNT,
+            parentSection = NavSection.MANAGE,
+            isTopLevelDestination = false,
+            titleEn = "Data, Backup & Account",
+            titleHi = "डेटा, बैकअप व खाता",
+            controllingModule = null,
+            needsSchool = false,
+            showOnSectionHome = false,
+            icon = Icons.Default.Backup,
+            testTag = "route_settings_data_account",
+            canEditResolver = { SettingsGroupId.DATA_BACKUP_ACCOUNT.canEdit(it) },
+            canAccess = { SettingsGroupId.DATA_BACKUP_ACCOUNT.canAccess(it) }
         )
     )
 
@@ -935,6 +1050,7 @@ object AppNavigationRegistry {
         allRoutes
             .filter {
                 !it.isTopLevelDestination &&
+                    it.showOnSectionHome &&
                     it.parentSection == section &&
                     it.canAccess(uiState)
             }

@@ -779,6 +779,7 @@ fun Phase9SendQueueAndNoticesTab(
     initialMessageType: FeeMessageType? = null,
     initialMonthFilter: String? = null,
     initialRouteIdFilter: String? = null,
+    initialOpenTemplatesDialog: Boolean = false,
     onJumpConsumed: () -> Unit = {}
 ) {
     val uiState by viewModel.uiState.collectAsStateWithLifecycle()
@@ -811,10 +812,10 @@ fun Phase9SendQueueAndNoticesTab(
     var filterRouteId by remember { mutableStateOf(initialRouteIdFilter) }
     var minDueAmountText by remember { mutableStateOf("1") }
     var showPendingOnly by remember { mutableStateOf(false) }
-    var showEditTemplatesDialog by remember { mutableStateOf(false) }
+    var showEditTemplatesDialog by remember { mutableStateOf(initialOpenTemplatesDialog) }
 
-    LaunchedEffect(initialMessageType, initialMonthFilter, initialRouteIdFilter) {
-        if (initialMessageType != null || initialMonthFilter != null || initialRouteIdFilter != null) {
+    LaunchedEffect(initialMessageType, initialMonthFilter, initialRouteIdFilter, initialOpenTemplatesDialog) {
+        if (initialMessageType != null || initialMonthFilter != null || initialRouteIdFilter != null || initialOpenTemplatesDialog) {
             showNoticesMode = false
             if (initialMessageType != null) {
                 queueMessageType = initialMessageType
@@ -823,6 +824,9 @@ fun Phase9SendQueueAndNoticesTab(
                 filterMonth = initialMonthFilter
             }
             filterRouteId = initialRouteIdFilter
+            if (initialOpenTemplatesDialog) {
+                showEditTemplatesDialog = true
+            }
             onJumpConsumed()
         }
     }

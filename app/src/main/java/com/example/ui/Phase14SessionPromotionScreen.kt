@@ -92,6 +92,8 @@ private enum class Phase14SessionTab(val hi: String, val en: String) {
 fun Phase14SessionPromotionScreen(
     uiState: SchoolUiState,
     viewModel: SchoolViewModel,
+    initialTabIndex: Int? = null,
+    onInitialJumpConsumed: () -> Unit = {},
     onBack: () -> Unit
 ) {
     val hi = uiState.phase10HindiLabels
@@ -102,8 +104,19 @@ fun Phase14SessionPromotionScreen(
     val schoolDocId = uiState.activeSchoolDocId
     val fromSession = uiState.filter.session
 
-    var selectedTab by remember { mutableStateOf(Phase14SessionTab.WIZARD) }
+    var selectedTab by remember {
+        mutableStateOf(
+            Phase14SessionTab.entries.getOrElse(initialTabIndex ?: 0) { Phase14SessionTab.WIZARD }
+        )
+    }
     var wizardStep by remember { mutableIntStateOf(1) } // 1..4
+
+    LaunchedEffect(initialTabIndex) {
+        if (initialTabIndex != null) {
+            selectedTab = Phase14SessionTab.entries.getOrElse(initialTabIndex) { Phase14SessionTab.WIZARD }
+            onInitialJumpConsumed()
+        }
+    }
 
     val suggested = remember(fromSession) { SessionTransitionEngine.suggestNextSession(fromSession) }
     var newSessionName by remember(fromSession) { mutableStateOf(suggested.sessionName) }

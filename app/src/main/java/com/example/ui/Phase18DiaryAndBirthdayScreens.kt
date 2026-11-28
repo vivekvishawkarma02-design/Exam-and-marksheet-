@@ -1687,6 +1687,8 @@ private enum class BirthdaysTab(val en: String, val hi: String) {
 @Composable
 fun Phase18BirthdaysScreen(
     viewModel: SchoolViewModel,
+    initialTabIndex: Int? = null,
+    onInitialJumpConsumed: () -> Unit = {},
     onBack: () -> Unit
 ) {
     BackHandler(onBack = onBack)
@@ -1765,7 +1767,15 @@ fun Phase18BirthdaysScreen(
             listOf(BirthdaysTab.UPCOMING)
         }
     }
-    var selectedTabIndex by remember { mutableIntStateOf(0) }
+    var selectedTabIndex by remember {
+        mutableIntStateOf((initialTabIndex ?: 0).coerceIn(0, (visibleTabs.size - 1).coerceAtLeast(0)))
+    }
+    LaunchedEffect(initialTabIndex, visibleTabs.size) {
+        if (initialTabIndex != null) {
+            selectedTabIndex = initialTabIndex.coerceIn(0, (visibleTabs.size - 1).coerceAtLeast(0))
+            onInitialJumpConsumed()
+        }
+    }
     val currentTab = visibleTabs.getOrElse(selectedTabIndex) { BirthdaysTab.UPCOMING }
 
     var cardDialogItem by remember { mutableStateOf<BirthdayOccurrenceItem?>(null) }

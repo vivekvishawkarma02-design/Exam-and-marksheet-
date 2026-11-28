@@ -77,6 +77,7 @@ import com.example.domain.EnquirySettingsConfig
 import com.example.domain.EnquiryStatus
 import com.example.domain.FollowUpUrgency
 import com.example.domain.Phase10AccessEvaluator
+import androidx.compose.runtime.LaunchedEffect
 import com.example.domain.Phase6DateUtils
 import com.example.domain.PhoneNormalizer
 import androidx.compose.material3.ExperimentalMaterial3Api
@@ -87,6 +88,8 @@ import com.example.domain.PhoneValidationResult
 fun Phase10EnquiryScreen(
     uiState: SchoolUiState,
     viewModel: SchoolViewModel,
+    initialOpenSettingsDialog: Boolean = false,
+    onInitialJumpConsumed: () -> Unit = {},
     onBack: () -> Unit
 ) {
     BackHandler(onBack = onBack)
@@ -126,7 +129,13 @@ fun Phase10EnquiryScreen(
     var editingEnquiry by remember { mutableStateOf<AdmissionEnquiryRecord?>(null) }
     var whatsappDialogTarget by remember { mutableStateOf<AdmissionEnquiryRecord?>(null) }
     var convertTarget by remember { mutableStateOf<AdmissionEnquiryRecord?>(null) }
-    var showSettingsDialog by remember { mutableStateOf(false) }
+    var showSettingsDialog by remember { mutableStateOf(initialOpenSettingsDialog) }
+    LaunchedEffect(initialOpenSettingsDialog) {
+        if (initialOpenSettingsDialog) {
+            showSettingsDialog = true
+            onInitialJumpConsumed()
+        }
+    }
 
     val followUpRows = remember(
         uiState.admissionEnquiries,

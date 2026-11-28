@@ -321,7 +321,7 @@ fun GlassTextField(
         colors.solidSurface
     }
 
-    Column(modifier = modifier.fillMaxWidth()) {
+    Column(modifier = Modifier.fillMaxWidth()) {
         OutlinedTextField(
             value = value,
             onValueChange = onValueChange,
@@ -382,7 +382,7 @@ fun GlassTextField(
                 focusedLabelColor = colors.primaryAccent,
                 unfocusedLabelColor = colors.textSecondary
             ),
-            modifier = Modifier
+            modifier = modifier
                 .fillMaxWidth()
                 .heightIn(min = 56.dp)
         )

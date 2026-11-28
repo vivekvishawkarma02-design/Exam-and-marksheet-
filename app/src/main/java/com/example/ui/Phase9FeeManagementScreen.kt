@@ -56,6 +56,7 @@ fun Phase9FeeManagementScreen(
     initialQueueMessageType: FeeMessageType? = null,
     initialQueueMonthFilter: String? = null,
     initialQueueRouteIdFilter: String? = null,
+    initialOpenTemplatesDialog: Boolean = false,
     onQueueJumpConsumed: () -> Unit = {},
     onOpenStudentRegister: () -> Unit = {},
     onOpenTransport: () -> Unit = {},
@@ -249,6 +250,7 @@ fun Phase9FeeManagementScreen(
                 initialMessageType = initialQueueMessageType,
                 initialMonthFilter = initialQueueMonthFilter,
                 initialRouteIdFilter = initialQueueRouteIdFilter,
+                initialOpenTemplatesDialog = initialOpenTemplatesDialog,
                 onJumpConsumed = onQueueJumpConsumed
             )
         }

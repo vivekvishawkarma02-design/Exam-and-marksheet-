@@ -85,6 +85,7 @@ fun Phase11TransportScreen(
     uiState: SchoolUiState,
     viewModel: SchoolViewModel,
     initialTab: Int? = null,
+    initialOpenCategoriesDialog: Boolean = false,
     onJumpConsumed: () -> Unit = {},
     onOpenSendQueueForTransportDues: (monthCode: String, routeIdFilter: String?) -> Unit = { _, _ -> },
     onBack: () -> Unit
@@ -107,7 +108,9 @@ fun Phase11TransportScreen(
     LaunchedEffect(initialTab) {
         if (initialTab != null) {
             selectedTab = initialTab.coerceIn(0, 3)
-            onJumpConsumed()
+            if (!initialOpenCategoriesDialog) {
+                onJumpConsumed()
+            }
         }
     }
 
@@ -419,6 +422,8 @@ fun Phase11TransportScreen(
                     overridesByStudentDocId = overridesByStudentDocId,
                     receipts = receipts,
                     viewModel = viewModel,
+                    initialOpenCategoriesDialog = initialOpenCategoriesDialog,
+                    onJumpConsumed = onJumpConsumed,
                     onPreviewPhotoBase64 = { title, b64 -> photoPreviewTarget = title to b64 }
                 )
             }

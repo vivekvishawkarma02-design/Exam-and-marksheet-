@@ -117,6 +117,14 @@ object AppRoutes {
     const val ROUTE_GATE_PASS = "phase19_gate_pass"
     const val ROUTE_SCHOOL_SUBSCRIPTION = "phase16_school_subscription"
     const val ROUTE_DESIGN_PREVIEW = "debug_design_preview"
+    const val ROUTE_SETTINGS_SCHOOL_PROFILE = "settings_school_profile"
+    const val ROUTE_SETTINGS_ACADEMIC_YEAR = "settings_academic_year"
+    const val ROUTE_SETTINGS_CLASSES_SUBJECTS = "settings_classes_subjects"
+    const val ROUTE_SETTINGS_MEMBERS = "settings_members_permissions"
+    const val ROUTE_SETTINGS_FEES_MONEY = "settings_fees_money"
+    const val ROUTE_SETTINGS_EXAMS_REPORTS = "settings_exams_reports"
+    const val ROUTE_SETTINGS_APPEARANCE = "settings_appearance"
+    const val ROUTE_SETTINGS_DATA_ACCOUNT = "settings_data_account"
 }
 
 private enum class OnboardingSubScreen {
@@ -517,8 +525,17 @@ private fun OrganisationWorkspace(
     var feeJumpQueueMessageType by remember { mutableStateOf<com.example.domain.FeeMessageType?>(null) }
     var feeJumpQueueMonthFilter by remember { mutableStateOf<String?>(null) }
     var feeJumpQueueRouteId by remember { mutableStateOf<String?>(null) }
+    var feeOpenTemplatesJump by remember { mutableStateOf(false) }
     var transportJumpTab by remember { mutableStateOf<Int?>(null) }
+    var transportOpenCategoriesJump by remember { mutableStateOf(false) }
     var certificateJumpStudentId by remember { mutableStateOf<Long?>(null) }
+    var promotionJumpTab by remember { mutableStateOf<Int?>(null) }
+    var teachersJumpTab by remember { mutableStateOf<Int?>(null) }
+    var cashBookJumpTab by remember { mutableStateOf<Int?>(null) }
+    var salaryJumpTab by remember { mutableStateOf<Int?>(null) }
+    var birthdaysJumpTab by remember { mutableStateOf<Int?>(null) }
+    var enquiryOpenSettingsJump by remember { mutableStateOf(false) }
+    var remarksOpenCategoriesJump by remember { mutableStateOf(false) }
     val workspaceAdsUiState by viewModel.adsUiState.collectAsStateWithLifecycle()
     val workspaceBillingState by viewModel.billingUiState.collectAsStateWithLifecycle()
     val dismissedLapsedNoticeMarker by viewModel.dismissedLapsedNoticeMarkerMs.collectAsStateWithLifecycle()
@@ -653,15 +670,145 @@ private fun OrganisationWorkspace(
                 feeJumpQueueMessageType = null
                 feeJumpQueueMonthFilter = null
                 feeJumpQueueRouteId = null
+                feeOpenTemplatesJump = false
             }
             AppRoutes.ROUTE_CERTIFICATES -> certificateJumpStudentId = null
-            AppRoutes.ROUTE_TRANSPORT -> transportJumpTab = null
+            AppRoutes.ROUTE_TRANSPORT -> {
+                transportJumpTab = null
+                transportOpenCategoriesJump = false
+            }
+            AppRoutes.ROUTE_SESSION_PROMOTION -> promotionJumpTab = null
+            AppRoutes.ROUTE_TEACHERS -> teachersJumpTab = null
+            AppRoutes.ROUTE_CASH_BOOK -> cashBookJumpTab = null
+            AppRoutes.ROUTE_SALARY -> salaryJumpTab = null
+            AppRoutes.ROUTE_BIRTHDAYS -> birthdaysJumpTab = null
+            AppRoutes.ROUTE_ENQUIRY -> enquiryOpenSettingsJump = false
+            AppRoutes.ROUTE_STUDENT_REMARKS -> remarksOpenCategoriesJump = false
             AppRoutes.ROUTE_SETTINGS -> focusBackupSection = false
         }
     }
 
     fun openSchoolsScreen() {
         navigateSectionChild(AppRoutes.ROUTE_SCHOOLS)
+    }
+
+    fun executeSettingsJumpAction(action: SettingsJumpAction) {
+        when (action) {
+            SettingsJumpAction.OPEN_GROUP_PAGE -> {}
+            SettingsJumpAction.OPEN_SCHOOLS -> openSchoolsScreen()
+            SettingsJumpAction.OPEN_SCHOOL_CALENDAR -> {
+                if (uiState.canAccessStudentAttendance) {
+                    attendanceJumpSchoolDocId = uiState.activeSchoolDocId
+                    attendanceJumpClassName = null
+                    attendanceJumpSection = null
+                    attendanceJumpDateIso = null
+                    attendanceJumpTab = 1
+                    navigateSectionChild(AppRoutes.ROUTE_STUDENT_ATTENDANCE)
+                }
+            }
+            SettingsJumpAction.OPEN_TERM_INFO -> {
+                navigateSectionChild(AppRoutes.ROUTE_COSCHOLASTIC)
+            }
+            SettingsJumpAction.OPEN_SESSION_PROMOTION_WIZARD -> {
+                if (uiState.canViewSessionPromotion) {
+                    promotionJumpTab = 0
+                    navigateSectionChild(AppRoutes.ROUTE_SESSION_PROMOTION)
+                }
+            }
+            SettingsJumpAction.OPEN_CLASS_ORDER -> {
+                if (uiState.canViewSessionPromotion) {
+                    promotionJumpTab = 2
+                    navigateSectionChild(AppRoutes.ROUTE_SESSION_PROMOTION)
+                }
+            }
+            SettingsJumpAction.OPEN_PERIOD_STRUCTURE -> {
+                if (uiState.canView(AppModule.TEACHERS)) {
+                    teachersJumpTab = 1
+                    navigateSectionChild(AppRoutes.ROUTE_TEACHERS)
+                }
+            }
+            SettingsJumpAction.OPEN_CLASS_ASSIGNMENTS -> {
+                if (uiState.canView(AppModule.TEACHERS)) {
+                    teachersJumpTab = 2
+                    navigateSectionChild(AppRoutes.ROUTE_TEACHERS)
+                }
+            }
+            SettingsJumpAction.OPEN_SUBJECT_RULES -> {
+                if (uiState.canView(AppModule.TEACHERS)) {
+                    teachersJumpTab = 4
+                    navigateSectionChild(AppRoutes.ROUTE_TEACHERS)
+                }
+            }
+            SettingsJumpAction.OPEN_MEMBERS -> {
+                navigateSectionChild(AppRoutes.ROUTE_MEMBERS)
+            }
+            SettingsJumpAction.OPEN_FEE_STRUCTURE -> {
+                if (uiState.canViewFees) {
+                    feeJumpInitialTab = 1
+                    feeJumpPreselectedStudent = null
+                    feeOpenTemplatesJump = false
+                    navigateSectionChild(AppRoutes.ROUTE_FEE_MANAGEMENT)
+                }
+            }
+            SettingsJumpAction.OPEN_FEE_TEMPLATES -> {
+                if (uiState.canViewFees) {
+                    feeJumpInitialTab = 3
+                    feeJumpPreselectedStudent = null
+                    feeOpenTemplatesJump = true
+                    navigateSectionChild(AppRoutes.ROUTE_FEE_MANAGEMENT)
+                }
+            }
+            SettingsJumpAction.OPEN_CASH_BOOK_SETTINGS -> {
+                if (uiState.canViewCashBook) {
+                    cashBookJumpTab = 3
+                    navigateSectionChild(AppRoutes.ROUTE_CASH_BOOK)
+                }
+            }
+            SettingsJumpAction.OPEN_TRANSPORT_SETTINGS -> {
+                if (uiState.canViewTransport) {
+                    transportJumpTab = 3
+                    transportOpenCategoriesJump = true
+                    navigateSectionChild(AppRoutes.ROUTE_TRANSPORT)
+                }
+            }
+            SettingsJumpAction.OPEN_SALARY_RULES -> {
+                if (uiState.canViewSalary) {
+                    salaryJumpTab = 3
+                    navigateSectionChild(AppRoutes.ROUTE_SALARY)
+                }
+            }
+            SettingsJumpAction.OPEN_ENQUIRY_SETTINGS -> {
+                if (uiState.canViewEnquiry) {
+                    enquiryOpenSettingsJump = true
+                    navigateSectionChild(AppRoutes.ROUTE_ENQUIRY)
+                }
+            }
+            SettingsJumpAction.OPEN_REMARK_CATEGORIES -> {
+                if (uiState.canOpenStudentRemarksModule) {
+                    remarksOpenCategoriesJump = true
+                    navigateSectionChild(AppRoutes.ROUTE_STUDENT_REMARKS)
+                }
+            }
+            SettingsJumpAction.OPEN_BIRTHDAY_SETTINGS -> {
+                if (uiState.canViewBirthdays) {
+                    birthdaysJumpTab = 1
+                    navigateSectionChild(AppRoutes.ROUTE_BIRTHDAYS)
+                }
+            }
+            SettingsJumpAction.OPEN_ZIP_BACKUP_EXPORT -> {
+                if (uiState.canUseBackupExport) {
+                    navigateSectionChild(AppRoutes.ROUTE_BACKUP_EXPORT)
+                }
+            }
+            SettingsJumpAction.OPEN_SUBSCRIPTION -> {
+                navigateSectionChild(AppRoutes.ROUTE_SCHOOL_SUBSCRIPTION)
+            }
+            SettingsJumpAction.OPEN_DESIGN_PREVIEW -> {
+                if (BuildConfig.DEBUG) {
+                    navigateSectionChild(AppRoutes.ROUTE_DESIGN_PREVIEW)
+                }
+            }
+        }
     }
 
     LaunchedEffect(jumpToMembersTrigger) {
@@ -1138,6 +1285,10 @@ private fun OrganisationWorkspace(
                                     viewModel = viewModel,
                                     focusBackupSection = focusBackupSection,
                                     onBackupFocusConsumed = { focusBackupSection = false },
+                                    onOpenGroup = { group ->
+                                        navigateSectionChild(group.route)
+                                    },
+                                    onExecuteJumpAction = ::executeSettingsJumpAction,
                                     onManageSchools = ::openSchoolsScreen,
                                     localMigrationSummary = localMigrationSummary,
                                     onOpenLocalMigration = {
@@ -1156,6 +1307,11 @@ private fun OrganisationWorkspace(
                                     onOpenSubscriptionScreen = {
                                         navigateSectionChild(AppRoutes.ROUTE_SCHOOL_SUBSCRIPTION)
                                     },
+                                    onOpenZipBackupExport = {
+                                        if (uiState.canUseBackupExport) {
+                                            navigateSectionChild(AppRoutes.ROUTE_BACKUP_EXPORT)
+                                        }
+                                    },
                                     onSignOut = onSignOut,
                                     onDeleteAccountClick = onDeleteAccountClick,
                                     onOpenDesignPreview = if (BuildConfig.DEBUG) {
@@ -1165,6 +1321,54 @@ private fun OrganisationWorkspace(
                                     },
                                     onBack = { navController.popBackStack() }
                                 )
+                            }
+
+                            SettingsGroupId.entries.forEach { settingsGroup ->
+                                composable(settingsGroup.route) {
+                                    if (AppNavigationRegistry.canAccessRoute(settingsGroup.route, uiState)) {
+                                        SettingsGroupDetailScreen(
+                                            group = settingsGroup,
+                                            uiState = uiState,
+                                            viewModel = viewModel,
+                                            onBack = { navController.popBackStack() },
+                                            onExecuteAction = ::executeSettingsJumpAction,
+                                            onManageSchools = ::openSchoolsScreen,
+                                            localMigrationSummary = localMigrationSummary,
+                                            onOpenLocalMigration = {
+                                                viewModel.resetMigrationProgress()
+                                                showMigrationDialog = true
+                                            },
+                                            onSwitchOrganisation = { onSwitchOrganisation(null) },
+                                            onLeaveOrganisation = {
+                                                viewModel.leaveOrganisation { onSwitchOrganisation("Left organisation.") }
+                                            },
+                                            onDeleteOrganisationClick = {
+                                                viewModel.resetDeleteOrgBackupFlag()
+                                                showDeleteOrgDialog = true
+                                            },
+                                            onOpenLegalDoc = onOpenLegalDoc,
+                                            onOpenSubscriptionScreen = {
+                                                navigateSectionChild(AppRoutes.ROUTE_SCHOOL_SUBSCRIPTION)
+                                            },
+                                            onOpenZipBackupExport = {
+                                                if (uiState.canUseBackupExport) {
+                                                    navigateSectionChild(AppRoutes.ROUTE_BACKUP_EXPORT)
+                                                }
+                                            },
+                                            onSignOut = onSignOut,
+                                            onDeleteAccountClick = onDeleteAccountClick,
+                                            onOpenDesignPreview = if (BuildConfig.DEBUG) {
+                                                { navigateSectionChild(AppRoutes.ROUTE_DESIGN_PREVIEW) }
+                                            } else {
+                                                null
+                                            }
+                                        )
+                                    } else {
+                                        LaunchedEffect(Unit) {
+                                            navController.popBackStack()
+                                        }
+                                    }
+                                }
                             }
 
                             composable(AppRoutes.ROUTE_SCHOOL_SUBSCRIPTION) {
@@ -1241,6 +1445,8 @@ private fun OrganisationWorkspace(
                                     TeachersAndAssignmentsScreen(
                                         uiState = uiState,
                                         viewModel = viewModel,
+                                        initialTabIndex = teachersJumpTab,
+                                        onInitialJumpConsumed = { teachersJumpTab = null },
                                         onBack = {
                                             navController.popBackStack()
                                             viewModel.onTaskFinishedReturnFromList(workspaceActivity)
@@ -1404,10 +1610,12 @@ private fun OrganisationWorkspace(
                                         initialQueueMessageType = feeJumpQueueMessageType,
                                         initialQueueMonthFilter = feeJumpQueueMonthFilter,
                                         initialQueueRouteIdFilter = feeJumpQueueRouteId,
+                                        initialOpenTemplatesDialog = feeOpenTemplatesJump,
                                         onQueueJumpConsumed = {
                                             feeJumpQueueMessageType = null
                                             feeJumpQueueMonthFilter = null
                                             feeJumpQueueRouteId = null
+                                            feeOpenTemplatesJump = false
                                         },
                                         onOpenStudentRegister = {
                                             navigateSectionChild(AppRoutes.ROUTE_STUDENT_REGISTER)
@@ -1448,6 +1656,8 @@ private fun OrganisationWorkspace(
                                     Phase10CashBookScreen(
                                         uiState = uiState,
                                         viewModel = viewModel,
+                                        initialTabIndex = cashBookJumpTab,
+                                        onInitialJumpConsumed = { cashBookJumpTab = null },
                                         onBack = { navController.popBackStack() }
                                     )
                                 } else {
@@ -1462,6 +1672,8 @@ private fun OrganisationWorkspace(
                                     Phase10EnquiryScreen(
                                         uiState = uiState,
                                         viewModel = viewModel,
+                                        initialOpenSettingsDialog = enquiryOpenSettingsJump,
+                                        onInitialJumpConsumed = { enquiryOpenSettingsJump = false },
                                         onBack = { navController.popBackStack() }
                                     )
                                 } else {
@@ -1505,7 +1717,11 @@ private fun OrganisationWorkspace(
                                         uiState = uiState,
                                         viewModel = viewModel,
                                         initialTab = transportJumpTab,
-                                        onJumpConsumed = { transportJumpTab = null },
+                                        initialOpenCategoriesDialog = transportOpenCategoriesJump,
+                                        onJumpConsumed = {
+                                            transportJumpTab = null
+                                            transportOpenCategoriesJump = false
+                                        },
                                         onOpenSendQueueForTransportDues = { monthCode, routeId ->
                                             if (uiState.canViewFees) {
                                                 feeJumpInitialTab = 3
@@ -1529,6 +1745,8 @@ private fun OrganisationWorkspace(
                                     Phase12SalaryScreen(
                                         uiState = uiState,
                                         viewModel = viewModel,
+                                        initialTabIndex = salaryJumpTab,
+                                        onInitialJumpConsumed = { salaryJumpTab = null },
                                         onBack = { navController.popBackStack() }
                                     )
                                 } else {
@@ -1543,6 +1761,8 @@ private fun OrganisationWorkspace(
                                     Phase14SessionPromotionScreen(
                                         uiState = uiState,
                                         viewModel = viewModel,
+                                        initialTabIndex = promotionJumpTab,
+                                        onInitialJumpConsumed = { promotionJumpTab = null },
                                         onBack = { navController.popBackStack() }
                                     )
                                 } else {
@@ -1611,6 +1831,8 @@ private fun OrganisationWorkspace(
                                 if (uiState.canViewBirthdays) {
                                     Phase18BirthdaysScreen(
                                         viewModel = viewModel,
+                                        initialTabIndex = birthdaysJumpTab,
+                                        onInitialJumpConsumed = { birthdaysJumpTab = null },
                                         onBack = { navController.popBackStack() }
                                     )
                                 } else {
@@ -1624,6 +1846,8 @@ private fun OrganisationWorkspace(
                                 if (uiState.canOpenStudentRemarksModule) {
                                     Phase19RemarksAndPtmScreen(
                                         viewModel = viewModel,
+                                        initialOpenCategoryDialog = remarksOpenCategoriesJump,
+                                        onInitialJumpConsumed = { remarksOpenCategoriesJump = false },
                                         onBack = { navController.popBackStack() }
                                     )
                                 } else {

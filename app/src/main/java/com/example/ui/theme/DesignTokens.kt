@@ -46,7 +46,7 @@ data class AppElevation(
 )
 
 /**
- * Blur radii applied to glass backdrop layers on Android 12+ (API 31+) when Simple Look is off.
+ * Blur radii applied to glass backdrop layers on Android 12+ (API 31+) when Liquid glass is on.
  */
 @Immutable
 data class AppBlurTokens(
@@ -95,14 +95,14 @@ data class AppSemanticColors(
  */
 @Immutable
 data class GlassStyleConfig(
-    val simpleLook: Boolean = false,
+    val liquidGlass: Boolean = true,
     val blurSupportedByDevice: Boolean = true,
     val isLowRamDevice: Boolean = false
 ) {
-    /** True when translucent liquid-glass styling is active (Simple Look is off). */
-    val glassEnabled: Boolean get() = !simpleLook
+    /** True when translucent liquid-glass styling is active. */
+    val glassEnabled: Boolean get() = liquidGlass
 
-    /** True only when real RenderEffect/Modifier.blur should be applied on API 31+ with Simple Look off. */
+    /** True only when real RenderEffect/Modifier.blur should be applied on API 31+ with Liquid glass on. */
     val useBackdropBlur: Boolean get() = glassEnabled && blurSupportedByDevice
 }
 

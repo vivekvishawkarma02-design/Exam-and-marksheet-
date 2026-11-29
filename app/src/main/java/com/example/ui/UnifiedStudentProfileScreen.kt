@@ -687,24 +687,33 @@ private fun StudentProfileAlwaysVisibleHeader(
                             .testTag("profile_header_student_name")
                     )
                     val isActive = student.isActiveStatus
+                    val isArchived = student.isArchived
+                    val badgeBg = when {
+                        isActive -> appColors.positiveAmountContainer
+                        isArchived -> appColors.warningMoneyDue.copy(alpha = 0.16f)
+                        else -> MaterialTheme.colorScheme.errorContainer
+                    }
+                    val badgeFg = when {
+                        isActive -> appColors.positiveAmount
+                        isArchived -> appColors.warningMoneyDue
+                        else -> MaterialTheme.colorScheme.onErrorContainer
+                    }
+                    val badgeLabel = when {
+                        isActive -> if (isHindi) "सक्रिय (Active)" else "Active"
+                        isArchived -> if (isHindi) "संग्रहीत (Archived)" else "Archived"
+                        else -> if (isHindi) "छोड़ दिया (Left)" else "Left"
+                    }
                     Box(
                         modifier = Modifier
                             .clip(RoundedCornerShape(6.dp))
-                            .background(
-                                if (isActive) appColors.positiveAmountContainer
-                                else MaterialTheme.colorScheme.errorContainer
-                            )
+                            .background(badgeBg)
                             .padding(horizontal = 8.dp, vertical = 2.dp)
                     ) {
                         Text(
-                            text = if (isActive) {
-                                if (isHindi) "सक्रिय (Active)" else "Active"
-                            } else {
-                                if (isHindi) "छोड़ दिया (Left)" else "Left"
-                            },
+                            text = badgeLabel,
                             style = MaterialTheme.typography.labelSmall,
                             fontWeight = FontWeight.SemiBold,
-                            color = if (isActive) appColors.positiveAmount else MaterialTheme.colorScheme.onErrorContainer,
+                            color = badgeFg,
                             modifier = Modifier.testTag("profile_header_status_badge")
                         )
                     }

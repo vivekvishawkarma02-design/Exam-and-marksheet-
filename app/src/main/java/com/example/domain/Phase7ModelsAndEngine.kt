@@ -180,7 +180,8 @@ object Phase7AccessEvaluator {
         section: String,
         subjectName: String,
         openExamKeys: List<String>,
-        componentKey: String? = null
+        componentKey: String? = null,
+        aliasSet: NameAliasSet = NameAliasSet.EMPTY
     ): Boolean {
         if (!OrgAccessEvaluator.canAccessSchool(member, schoolDocId)) return false
         if (!OrgAccessEvaluator.canEditModule(member, AppModule.MARKS)) return false
@@ -193,13 +194,24 @@ object Phase7AccessEvaluator {
 
         val normSec = section.trim().uppercase().ifBlank { "A" }
         if (teacherScope != null) {
-            val exactKey = TeacherAccessScope.makeSubjectScopeKey(schoolDocId, className, normSec, subjectName)
-            return teacherScope.assignedClassSectionSubjects.any { it.equals(exactKey, ignoreCase = true) }
+            return teacherScope.assignedClassSectionSubjects.any { token ->
+                val parts = token.split("|")
+                parts.size >= 4 &&
+                    parts[0] == schoolDocId &&
+                    aliasSet.classesMatch(parts[1], className) &&
+                    aliasSet.sectionsMatch(parts[2], normSec, className) &&
+                    aliasSet.subjectsMatch(parts[3], subjectName)
+            }
         }
         // Fallback to Phase 2 legacy assignedClassSubjects ONLY when non-empty
         if (m.assignedClassSubjects.isEmpty()) return false
-        val legacyKey = OrgAccessEvaluator.makeTeacherScopeKey(schoolDocId, className, subjectName)
-        return m.assignedClassSubjects.any { it.equals(legacyKey, ignoreCase = true) }
+        return m.assignedClassSubjects.any { token ->
+            val parts = token.split("|")
+            parts.size >= 3 &&
+                parts[0] == schoolDocId &&
+                aliasSet.classesMatch(parts[1], className) &&
+                aliasSet.subjectsMatch(parts[2], subjectName)
+        }
     }
 
     /**
@@ -213,7 +225,8 @@ object Phase7AccessEvaluator {
         teacherScope: TeacherAccessScope?,
         schoolDocId: String,
         className: String,
-        section: String
+        section: String,
+        aliasSet: NameAliasSet = NameAliasSet.EMPTY
     ): Boolean {
         if (!OrgAccessEvaluator.canAccessSchool(member, schoolDocId)) return false
         if (!OrgAccessEvaluator.canEditModule(member, AppModule.CO_SCHOLASTIC)) return false
@@ -221,8 +234,14 @@ object Phase7AccessEvaluator {
         if (!isTeacherRestricted(m)) return true
 
         val scope = teacherScope ?: return false
-        val ctKey = TeacherAccessScope.makeClassTeacherSectionKey(schoolDocId, className, section)
-        return scope.classTeacherSections.any { it.equals(ctKey, ignoreCase = true) }
+        val normSec = section.trim().uppercase().ifBlank { "A" }
+        return scope.classTeacherSections.any { token ->
+            val parts = token.split("|")
+            parts.size >= 3 &&
+                parts[0] == schoolDocId &&
+                aliasSet.classesMatch(parts[1], className) &&
+                aliasSet.sectionsMatch(parts[2], normSec, className)
+        }
     }
 
     fun assignedSubjectTuplesForTeacher(
@@ -251,12 +270,14 @@ object Phase7AccessEvaluator {
         member: MemberAccessProfile?,
         teacherScope: TeacherAccessScope?,
         schoolDocId: String,
-        allSchoolClasses: List<String>
+        allSchoolClasses: List<String>,
+        aliasSet: NameAliasSet = NameAliasSet.EMPTY
     ): List<String> {
         if (member == null || !isTeacherRestricted(member)) return allSchoolClasses
         val assigned = assignedSubjectTuplesForTeacher(member, teacherScope, schoolDocId)
-        val allowedSet = assigned.map { it.first.lowercase(Locale.US) }.toSet()
-        return allSchoolClasses.filter { it.lowercase(Locale.US) in allowedSet }
+        return allSchoolClasses.filter { cls ->
+            assigned.any { aliasSet.classesMatch(it.first, cls) }
+        }
     }
 
     fun allowedSectionsForMarks(
@@ -264,14 +285,16 @@ object Phase7AccessEvaluator {
         teacherScope: TeacherAccessScope?,
         schoolDocId: String,
         className: String,
-        allSections: List<String>
+        allSections: List<String>,
+        aliasSet: NameAliasSet = NameAliasSet.EMPTY
     ): List<String> {
         if (member == null || !isTeacherRestricted(member)) return allSections
         val assigned = assignedSubjectTuplesForTeacher(member, teacherScope, schoolDocId)
-            .filter { it.first.equals(className, ignoreCase = true) }
+            .filter { aliasSet.classesMatch(it.first, className) }
         if (assigned.any { it.second.isBlank() }) return allSections // legacy class-only scope
-        val allowedSet = assigned.map { it.second.uppercase(Locale.US) }.toSet()
-        return allSections.filter { it.uppercase(Locale.US) in allowedSet }
+        return allSections.filter { sec ->
+            assigned.any { aliasSet.sectionsMatch(it.second, sec, className) }
+        }
     }
 
     fun allowedSubjectsForMarks(
@@ -280,17 +303,19 @@ object Phase7AccessEvaluator {
         schoolDocId: String,
         className: String,
         section: String,
-        allSubjects: List<String>
+        allSubjects: List<String>,
+        aliasSet: NameAliasSet = NameAliasSet.EMPTY
     ): List<String> {
         if (member == null || !isTeacherRestricted(member)) return allSubjects
         val normSec = section.trim().uppercase()
         val assigned = assignedSubjectTuplesForTeacher(member, teacherScope, schoolDocId)
             .filter {
-                it.first.equals(className, ignoreCase = true) &&
-                    (it.second.isBlank() || it.second.equals(normSec, ignoreCase = true))
+                aliasSet.classesMatch(it.first, className) &&
+                    (it.second.isBlank() || aliasSet.sectionsMatch(it.second, normSec, className))
             }
-        val allowedSet = assigned.map { it.third.lowercase(Locale.US) }.toSet()
-        return allSubjects.filter { it.lowercase(Locale.US) in allowedSet }
+        return allSubjects.filter { subj ->
+            assigned.any { aliasSet.subjectsMatch(it.third, subj) }
+        }
     }
 
     fun classTeacherSectionsForSchool(
@@ -356,52 +381,69 @@ object PendingMarksEngine {
         classFilter: String? = null,
         examFilter: ExamType? = null,
         teacherIdFilter: String? = null,
-        restrictToTeacherScope: TeacherAccessScope? = null
+        restrictToTeacherScope: TeacherAccessScope? = null,
+        aliasesBySchoolId: Map<String, NameAliasSet> = emptyMap()
     ): List<PendingMarksItem> {
         val teachersById = teachers.associateBy { it.id }
-        val assignmentByKey = classAssignments.associateBy {
-            "${it.schoolId}|${it.className.trim().lowercase(Locale.US)}|${it.section.trim().uppercase(Locale.US)}"
-        }
-        val scopeSubjectSet = restrictToTeacherScope?.assignedClassSectionSubjects
-            ?.map { it.lowercase(Locale.US) }
-            ?.toSet()
+        val scopeTokens = restrictToTeacherScope?.assignedClassSectionSubjects.orEmpty()
 
         val examsToCheck = if (examFilter != null) listOf(examFilter) else ExamType.entries
         val results = mutableListOf<PendingMarksItem>()
 
         for (bundle in bundles) {
             if (!schoolFilter.isNullOrBlank() && bundle.schoolDocId != schoolFilter) continue
+            val aliasSet = aliasesBySchoolId[bundle.schoolDocId] ?: NameAliasSet.EMPTY
 
-            val sessionStudents = bundle.students.filter { it.session.equals(session, ignoreCase = true) }
+            // Skip ARCHIVED / LEFT students so archived students do not create fake pending marks tasks
+            val sessionStudents = bundle.students.filter {
+                it.isActiveStatus && it.session.equals(session, ignoreCase = true)
+            }
             if (sessionStudents.isEmpty()) continue
 
-            // Index non-blank marks: (studentId, subjectLower, componentKey) -> true
+            // Index non-blank marks by (studentId, canonicalSubjectLower, componentKey)
             val filledMarkKeys = HashSet<String>(bundle.marks.size * 2)
             for (m in bundle.marks) {
                 if (m.rawValue.trim().isNotEmpty()) {
-                    filledMarkKeys.add("${m.studentId}|${m.subjectName.trim().lowercase(Locale.US)}|${m.componentKey}")
+                    val canonSubj = aliasSet.canonicalSubjectName(m.subjectName).lowercase(Locale.US)
+                    filledMarkKeys.add("${m.studentId}|$canonSubj|${m.componentKey}")
                 }
             }
 
-            val byClassSection = sessionStudents.groupBy {
-                it.className.trim() to it.section.trim().uppercase(Locale.US).ifBlank { "A" }
+            val byClassSection = sessionStudents.groupBy { st ->
+                val canonCls = aliasSet.canonicalClassName(st.className)
+                val canonSec = aliasSet.canonicalSectionName(st.section, canonCls).ifBlank { "A" }
+                canonCls to canonSec
             }.toSortedMap(compareBy<Pair<String, String>>({ it.first }, { it.second }))
 
             for ((classSec, stuList) in byClassSection) {
                 val (cls, sec) = classSec
-                if (!classFilter.isNullOrBlank() && !cls.equals(classFilter, ignoreCase = true)) continue
+                if (!classFilter.isNullOrBlank() && !aliasSet.classesMatch(cls, classFilter)) continue
 
-                val assignment = assignmentByKey["${bundle.schoolDocId}|${cls.lowercase(Locale.US)}|$sec"]
+                val assignment = classAssignments.firstOrNull { ca ->
+                    ca.schoolId == bundle.schoolDocId &&
+                        aliasSet.classesMatch(ca.className, cls) &&
+                        aliasSet.sectionsMatch(ca.section, sec, cls)
+                }
                 val subjects = bundle.subjectsByClass[cls]
-                    ?: bundle.subjectsByClass.entries.firstOrNull { it.key.equals(cls, ignoreCase = true) }?.value
-                    ?: assignment?.subjectAssignments?.map { it.subjectName }.orEmpty()
+                    ?: aliasSet.findByClassNameKey(bundle.subjectsByClass, cls)
+                    ?: assignment?.subjectAssignments?.map { aliasSet.canonicalSubjectName(it.subjectName) }.orEmpty()
 
-                for (subj in subjects.distinct()) {
-                    val subjectKeyLower = "${bundle.schoolDocId}|${cls}|$sec|${subj}".lowercase(Locale.US)
-                    if (scopeSubjectSet != null && subjectKeyLower !in scopeSubjectSet) continue
+                for (rawSubj in subjects.distinct()) {
+                    val subj = aliasSet.canonicalSubjectName(rawSubj)
+                    if (restrictToTeacherScope != null) {
+                        val inScope = scopeTokens.any { token ->
+                            val parts = token.split("|")
+                            parts.size >= 4 &&
+                                parts[0] == bundle.schoolDocId &&
+                                aliasSet.classesMatch(parts[1], cls) &&
+                                aliasSet.sectionsMatch(parts[2], sec, cls) &&
+                                aliasSet.subjectsMatch(parts[3], subj)
+                        }
+                        if (!inScope) continue
+                    }
 
                     val assignedSubj = assignment?.subjectAssignments?.firstOrNull {
-                        it.subjectName.equals(subj, ignoreCase = true)
+                        aliasSet.subjectsMatch(it.subjectName, subj)
                     }
                     val respTeacherId = assignedSubj?.teacherId.orEmpty()
                     val respTeacherName = teachersById[respTeacherId]?.name?.ifBlank { null }
@@ -1164,7 +1206,8 @@ object ReportReadinessEngine {
         subjects: List<String>,
         marks: List<MarkEntity>,
         coScholastic: List<CoScholasticEntity>,
-        termInfos: List<TermInfoEntity>
+        termInfos: List<TermInfoEntity>,
+        aliasSet: NameAliasSet = NameAliasSet.EMPTY
     ): ClassReportReadinessResult {
         val marksByStudent = marks.groupBy { it.studentId }
         val coByStudent = coScholastic.groupBy { it.studentId }
@@ -1183,11 +1226,11 @@ object ReportReadinessEngine {
             val stuMarks = marksByStudent[stu.id].orEmpty()
             val filledKeys = stuMarks
                 .filter { it.rawValue.trim().isNotEmpty() }
-                .map { "${it.subjectName.trim().lowercase(Locale.US)}|${it.componentKey}" }
+                .map { "${aliasSet.canonicalSubjectName(it.subjectName).lowercase(Locale.US)}|${it.componentKey}" }
                 .toSet()
 
             val missingSubjects = subjects.filter { subj ->
-                val sl = subj.trim().lowercase(Locale.US)
+                val sl = aliasSet.canonicalSubjectName(subj).lowercase(Locale.US)
                 requiredComponents.any { comp -> "$sl|${comp.key}" !in filledKeys }
             }
 

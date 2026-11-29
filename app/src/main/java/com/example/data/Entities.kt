@@ -173,12 +173,18 @@ data class StudentEntity(
     val transportOverrideRemark: String = "",
     val transportPriorMonthlyAmount: Int = 0, // previous rate for months before transportFeeEffectiveFromMonth
     val transportFeeEffectiveFromMonth: String = "", // month from which transportMonthlyAmount applies
-    val status: String = "ACTIVE", // "ACTIVE" or "LEFT"
+    val status: String = "ACTIVE", // "ACTIVE", "LEFT", or "ARCHIVED"
     val leftDate: String = "",
     val leftReason: String = ""
 ) {
+    val isLeft: Boolean
+        get() = status.equals("LEFT", ignoreCase = true)
+
+    val isArchived: Boolean
+        get() = status.equals("ARCHIVED", ignoreCase = true)
+
     val isActiveStatus: Boolean
-        get() = !status.equals("LEFT", ignoreCase = true)
+        get() = !isLeft && !isArchived
 }
 
 @Entity(

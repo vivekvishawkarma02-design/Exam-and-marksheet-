@@ -117,7 +117,8 @@ class EntityLookup(
     schoolClasses: List<SchoolClassEntity> = emptyList(),
     authorizedPickups: List<AuthorizedPickupPerson> = emptyList(),
     private val defaultSchoolDocId: String = "",
-    private val defaultSession: String = ""
+    private val defaultSession: String = "",
+    val aliasSet: NameAliasSet = NameAliasSet.EMPTY
 ) {
     companion object {
         const val REMOVED_SUFFIX = " (removed)"
@@ -151,12 +152,17 @@ class EntityLookup(
         buildMap {
             for (sc in schoolClasses) {
                 val docId = schoolDocIdByLongId[sc.schoolId].orEmpty()
-                val keyWithDoc = "${docId.lowercase(Locale.ROOT)}|${sc.name.trim().uppercase(Locale.ROOT)}"
-                put(keyWithDoc, sc)
-                val keyWithLong = "${sc.schoolId}|${sc.name.trim().uppercase(Locale.ROOT)}"
-                put(keyWithLong, sc)
-                val keyNameOnly = "|${sc.name.trim().uppercase(Locale.ROOT)}"
-                putIfAbsent(keyNameOnly, sc)
+                val eqNames = aliasSet.equivalentClassNames(sc.name).ifEmpty { listOf(sc.name) }
+                for (nameVariant in eqNames) {
+                    val norm = nameVariant.trim().uppercase(Locale.ROOT)
+                    if (norm.isEmpty()) continue
+                    val keyWithDoc = "${docId.lowercase(Locale.ROOT)}|$norm"
+                    putIfAbsent(keyWithDoc, sc)
+                    val keyWithLong = "${sc.schoolId}|$norm"
+                    putIfAbsent(keyWithLong, sc)
+                    val keyNameOnly = "|$norm"
+                    putIfAbsent(keyNameOnly, sc)
+                }
             }
         }
 
@@ -289,20 +295,24 @@ class EntityLookup(
      */
     fun resolveClassForStudent(student: StudentEntity): ResolvedClassInfo {
         val matchedClass = if (student.classId > 0L) schoolClassById[student.classId] else null
-        val liveClassName = matchedClass?.name?.trim()?.ifBlank { student.className.trim() }
-            ?: student.className.trim()
-        val liveSection = student.section.trim().ifBlank { "A" }
-        val label = if (liveClassName.isBlank()) {
+        val canonClass = aliasSet.canonicalClassName(
+            matchedClass?.name?.trim()?.ifBlank { student.className.trim() } ?: student.className.trim()
+        )
+        val liveSection = aliasSet.canonicalSectionName(
+            student.section.trim().ifBlank { "A" },
+            canonClass
+        ).ifBlank { "A" }
+        val label = if (canonClass.isBlank()) {
             ""
         } else if (liveSection.isBlank()) {
-            liveClassName
+            canonClass
         } else {
-            "$liveClassName - $liveSection"
+            "$canonClass - $liveSection"
         }
         return ResolvedClassInfo(
             schoolClass = matchedClass,
             classId = student.classId,
-            className = liveClassName,
+            className = canonClass,
             section = liveSection,
             classSectionLabel = label,
             isRemoved = false
@@ -310,7 +320,7 @@ class EntityLookup(
     }
 
     /**
-     * Resolves a class/section by `classId` or key (`className` + `section`).
+     * Resolves a class/section by `classId` or key (`className` + `section`), including alias chains.
      */
     fun resolveClassAndSection(
         classId: Long = 0L,
@@ -321,22 +331,26 @@ class EntityLookup(
         val byId = if (classId > 0L) schoolClassById[classId] else null
         val normSchool = schoolDocId.trim().lowercase(Locale.ROOT)
         val normClass = storedClassName.trim().uppercase(Locale.ROOT)
+        val canonQueryClass = aliasSet.canonicalClassName(storedClassName).trim().uppercase(Locale.ROOT)
         val byKey = if (byId == null && normClass.isNotEmpty()) {
-            schoolClassBySchoolAndName["$normSchool|$normClass"]
+            schoolClassBySchoolAndName["$normSchool|$canonQueryClass"]
+                ?: schoolClassBySchoolAndName["$normSchool|$normClass"]
+                ?: schoolClassBySchoolAndName["|$canonQueryClass"]
                 ?: schoolClassBySchoolAndName["|$normClass"]
         } else {
             null
         }
         val resolvedEntity = byId ?: byKey
         val isRemoved = classId > 0L && schoolClassById.isNotEmpty() && byId == null
-        val baseClassName = resolvedEntity?.name?.trim()?.ifBlank { storedClassName.trim() }
-            ?: storedClassName.trim()
+        val baseClassName = aliasSet.canonicalClassName(
+            resolvedEntity?.name?.trim()?.ifBlank { storedClassName.trim() } ?: storedClassName.trim()
+        )
         val finalClassName = if (isRemoved && baseClassName.isNotEmpty()) {
             formatRemovedLabel(baseClassName)
         } else {
             baseClassName
         }
-        val section = storedSection.trim()
+        val section = if (storedSection.isBlank()) "" else aliasSet.canonicalSectionName(storedSection, baseClassName)
         val label = when {
             finalClassName.isBlank() -> section
             section.isBlank() -> finalClassName
@@ -351,6 +365,9 @@ class EntityLookup(
             isRemoved = isRemoved
         )
     }
+
+    fun resolveSubjectName(rawSubject: String): String =
+        aliasSet.canonicalSubjectName(rawSubject)
 
     /**
      * Resolves a student by `studentId` (Firestore doc ID, `"stu_<id>"`, numeric ID, or `"adm:<admNo>"`)

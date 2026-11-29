@@ -813,39 +813,44 @@ object Phase18DiaryAndBirthdayEngine {
         className: String,
         section: String,
         classSubjects: List<String>,
-        classAssignments: List<ClassSectionAssignment> = emptyList()
+        classAssignments: List<ClassSectionAssignment> = emptyList(),
+        aliasSet: NameAliasSet = NameAliasSet.EMPTY
     ): List<String> {
-        val sec = section.trim().uppercase(Locale.US).ifBlank { "A" }
+        val sec = aliasSet.canonicalSectionName(section.trim().ifBlank { "A" }, className)
         val assignmentSubjects = classAssignments
             .filter {
                 it.schoolId == schoolId &&
-                    it.className.equals(className.trim(), ignoreCase = true) &&
-                    it.section.equals(sec, ignoreCase = true)
+                    aliasSet.classesMatch(it.className, className) &&
+                    aliasSet.sectionsMatch(it.section, sec, className)
             }
-            .flatMap { it.subjectAssignments.map { sa -> sa.subjectName.trim() } }
+            .flatMap { it.subjectAssignments.map { sa -> aliasSet.canonicalSubjectName(sa.subjectName) } }
 
-        val scopePrefix = "${schoolId.trim()}|${className.trim()}|$sec|"
         val ownScopedSubjects = teacherScope?.assignedClassSectionSubjects
             .orEmpty()
-            .filter { it.startsWith(scopePrefix, ignoreCase = true) }
-            .map { it.substringAfterLast("|").trim() }
-            .filter { it.isNotEmpty() }
+            .mapNotNull { token ->
+                val p = token.split("|")
+                if (p.size >= 4 && p[0] == schoolId && aliasSet.classesMatch(p[1], className) && aliasSet.sectionsMatch(p[2], sec, className)) {
+                    aliasSet.canonicalSubjectName(p[3])
+                } else null
+            }
 
-        val legacyPrefix = "${schoolId.trim()}|${className.trim()}|"
         val ownLegacySubjects = member?.assignedClassSubjects
             .orEmpty()
-            .filter { it.startsWith(legacyPrefix, ignoreCase = true) }
-            .map { it.substringAfterLast("|").trim() }
-            .filter { it.isNotEmpty() }
+            .mapNotNull { token ->
+                val p = token.split("|")
+                if (p.size >= 3 && p[0] == schoolId && aliasSet.classesMatch(p[1], className)) {
+                    aliasSet.canonicalSubjectName(p[2])
+                } else null
+            }
 
         val ownAssignedSet = (ownScopedSubjects + ownLegacySubjects).map { it.lowercase(Locale.US) }.toSet()
 
         val combined = linkedSetOf<String>()
-        (ownScopedSubjects + ownLegacySubjects + classSubjects + assignmentSubjects)
+        (ownScopedSubjects + ownLegacySubjects + classSubjects.map { aliasSet.canonicalSubjectName(it) } + assignmentSubjects)
             .map { it.trim() }
             .filter { it.isNotEmpty() }
             .forEach { subj ->
-                if (combined.none { it.equals(subj, ignoreCase = true) }) {
+                if (combined.none { aliasSet.subjectsMatch(it, subj) }) {
                     combined.add(subj)
                 }
             }
@@ -1132,16 +1137,17 @@ object Phase18DiaryAndBirthdayEngine {
         session: String,
         dateIso: String,
         className: String,
-        section: String
+        section: String,
+        aliasSet: NameAliasSet = NameAliasSet.EMPTY
     ): List<ClassDiaryEntry> {
         val sec = section.trim().uppercase(Locale.US).ifBlank { "A" }
         return allEntries.filter {
             it.schoolId == schoolId &&
                 (session.isBlank() || it.session == session) &&
                 it.dateIso == dateIso &&
-                it.className.equals(className.trim(), ignoreCase = true) &&
-                it.section.equals(sec, ignoreCase = true)
-        }.sortedBy { it.subjectName.lowercase(Locale.US) }
+                aliasSet.classesMatch(it.className, className) &&
+                aliasSet.sectionsMatch(it.section, sec, className)
+        }.sortedBy { aliasSet.canonicalSubjectName(it.subjectName).lowercase(Locale.US) }
     }
 
     fun buildShareMessageForClassDate(
@@ -1198,7 +1204,8 @@ object Phase18DiaryAndBirthdayEngine {
         teachers: List<TeacherProfile> = emptyList(),
         subjectsByClass: Map<String, List<String>> = emptyMap(),
         allDiaryEntries: List<ClassDiaryEntry>,
-        classOrder: List<String> = emptyList()
+        classOrder: List<String> = emptyList(),
+        aliasSet: NameAliasSet = NameAliasSet.EMPTY
     ): List<DiaryMissingClassSection> {
         val pairSet = linkedSetOf<Pair<String, String>>()
 
@@ -1206,22 +1213,26 @@ object Phase18DiaryAndBirthdayEngine {
         activeStudents
             .filter { it.isActiveStatus && (session.isBlank() || it.session == session) && it.className.isNotBlank() }
             .forEach { st ->
-                pairSet.add(st.className.trim() to st.section.trim().uppercase(Locale.US).ifBlank { "A" })
+                val canonCls = aliasSet.canonicalClassName(st.className)
+                val canonSec = aliasSet.canonicalSectionName(st.section.trim().ifBlank { "A" }, canonCls)
+                pairSet.add(canonCls to canonSec)
             }
 
         // 2. Class assignments in this school
         classAssignments
             .filter { it.schoolId == schoolId && it.className.isNotBlank() }
             .forEach { ca ->
-                pairSet.add(ca.className.trim() to ca.section.trim().uppercase(Locale.US).ifBlank { "A" })
+                val canonCls = aliasSet.canonicalClassName(ca.className)
+                val canonSec = aliasSet.canonicalSectionName(ca.section.trim().ifBlank { "A" }, canonCls)
+                pairSet.add(canonCls to canonSec)
             }
 
         // 3. Configured school classes (only add default section 'A' if that class has no section in pairSet yet)
         configuredClasses
-            .map { it.trim() }
+            .map { aliasSet.canonicalClassName(it) }
             .filter { it.isNotEmpty() }
             .forEach { cls ->
-                if (pairSet.none { it.first.equals(cls, ignoreCase = true) }) {
+                if (pairSet.none { aliasSet.classesMatch(it.first, cls) }) {
                     pairSet.add(cls to "A")
                 }
             }
@@ -1232,7 +1243,11 @@ object Phase18DiaryAndBirthdayEngine {
                     (session.isBlank() || it.session == session) &&
                     it.dateIso == todayIso
             }
-            .map { "${it.className.trim().lowercase(Locale.US)}|${it.section.trim().uppercase(Locale.US).ifBlank { "A" }}" }
+            .map {
+                val canonCls = aliasSet.canonicalClassName(it.className)
+                val canonSec = aliasSet.canonicalSectionName(it.section.trim().ifBlank { "A" }, canonCls)
+                "${canonCls.lowercase(Locale.US)}|$canonSec"
+            }
             .toSet()
 
         val teacherById = teachers.associateBy { it.id }
@@ -1245,23 +1260,21 @@ object Phase18DiaryAndBirthdayEngine {
             .map { (cls, sec) ->
                 val ca = classAssignments.firstOrNull {
                     it.schoolId == schoolId &&
-                        it.className.equals(cls, ignoreCase = true) &&
-                        it.section.equals(sec, ignoreCase = true)
+                        aliasSet.classesMatch(it.className, cls) &&
+                        aliasSet.sectionsMatch(it.section, sec, cls)
                 }
                 val ctName = ca?.classTeacherId
                     ?.takeIf { it.isNotBlank() }
                     ?.let { teacherById[it]?.name ?: "" }
                     .orEmpty()
-                val subCount = subjectsByClass.entries
-                    .firstOrNull { it.key.equals(cls, ignoreCase = true) }
-                    ?.value?.size
+                val subCount = (aliasSet.findByClassNameKey(subjectsByClass, cls)?.size)
                     ?: ca?.subjectAssignments?.size
                     ?: 0
                 val stuCount = activeStudents.count {
                     it.isActiveStatus &&
                         (session.isBlank() || it.session == session) &&
-                        it.className.equals(cls, ignoreCase = true) &&
-                        it.section.trim().uppercase(Locale.US).ifBlank { "A" }.equals(sec, ignoreCase = true)
+                        aliasSet.classesMatch(it.className, cls) &&
+                        aliasSet.sectionsMatch(it.section.trim().ifBlank { "A" }, sec, cls)
                 }
                 DiaryMissingClassSection(
                     schoolId = schoolId,
@@ -1274,7 +1287,7 @@ object Phase18DiaryAndBirthdayEngine {
             }
             .sortedWith(
                 compareBy<DiaryMissingClassSection> { item ->
-                    val idx = orderList.indexOfFirst { it.equals(item.className, ignoreCase = true) }
+                    val idx = orderList.indexOfFirst { aliasSet.classesMatch(it, item.className) }
                     if (idx >= 0) idx else Int.MAX_VALUE
                 }
                     .thenBy { it.className.lowercase(Locale.US) }
@@ -1293,7 +1306,8 @@ object Phase18DiaryAndBirthdayEngine {
         section: String,
         anchorDateIso: String,
         allDiaryEntries: List<ClassDiaryEntry>,
-        subjectOrder: List<String> = emptyList()
+        subjectOrder: List<String> = emptyList(),
+        aliasSet: NameAliasSet = NameAliasSet.EMPTY
     ): WeeklyDiaryBundle {
         val sec = section.trim().uppercase(Locale.US).ifBlank { "A" }
         val weekDates = weekDatesMonToSun(anchorDateIso)
@@ -1303,17 +1317,17 @@ object Phase18DiaryAndBirthdayEngine {
         val classEntries = allDiaryEntries.filter {
             it.schoolId == schoolId &&
                 (session.isBlank() || it.session == session) &&
-                it.className.equals(className.trim(), ignoreCase = true) &&
-                it.section.equals(sec, ignoreCase = true)
+                aliasSet.classesMatch(it.className, className) &&
+                aliasSet.sectionsMatch(it.section, sec, className)
         }
         val byDate = classEntries.groupBy { it.dateIso }
 
         val days = weekDates.mapIndexed { idx, dateIso ->
             val dayEntries = byDate[dateIso].orEmpty().sortedWith(
                 compareBy<ClassDiaryEntry> { entry ->
-                    val sIdx = subjectOrder.indexOfFirst { it.equals(entry.subjectName, ignoreCase = true) }
+                    val sIdx = subjectOrder.indexOfFirst { aliasSet.subjectsMatch(it, entry.subjectName) }
                     if (sIdx >= 0) sIdx else Int.MAX_VALUE
-                }.thenBy { it.subjectName.lowercase(Locale.US) }
+                }.thenBy { aliasSet.canonicalSubjectName(it.subjectName).lowercase(Locale.US) }
             )
             WeeklyDiaryDay(
                 dateIso = dateIso,
@@ -1327,8 +1341,8 @@ object Phase18DiaryAndBirthdayEngine {
             schoolId = schoolId,
             schoolName = schoolName.ifBlank { "School" },
             session = session,
-            className = className.trim(),
-            section = sec,
+            className = aliasSet.canonicalClassName(className),
+            section = aliasSet.canonicalSectionName(sec, className),
             weekStartIso = weekDates.first(),
             weekEndIso = weekDates.last(),
             days = days
@@ -1551,7 +1565,8 @@ object Phase18DiaryAndBirthdayEngine {
         windowDays: Int = 7,
         extraExcludedStudentIds: Set<Long> = emptySet(),
         schoolName: String = "School",
-        useHindiTemplate: Boolean = false
+        useHindiTemplate: Boolean = false,
+        aliasSet: NameAliasSet = NameAliasSet.EMPTY
     ): BirthdaySummaryBundle {
         val canViewStudents = if (member == null) true else Phase18AccessEvaluator.canViewStudentBirthdays(member, teacherScope, schoolId)
         val canViewTeachers = if (member == null) true else Phase18AccessEvaluator.canViewTeacherBirthdays(member, schoolId)
@@ -1713,7 +1728,7 @@ object Phase18DiaryAndBirthdayEngine {
                 .thenBy { item ->
                     if (item.personType == BirthdayPersonType.TEACHER) Int.MAX_VALUE
                     else {
-                        val idx = classOrder.indexOfFirst { it.equals(item.className, ignoreCase = true) }
+                        val idx = classOrder.indexOfFirst { aliasSet.classesMatch(it, item.className) }
                         if (idx >= 0) idx else Int.MAX_VALUE - 1
                     }
                 }
@@ -1731,7 +1746,7 @@ object Phase18DiaryAndBirthdayEngine {
                 compareBy<BirthdayOccurrenceItem> { item ->
                     if (item.personType == BirthdayPersonType.TEACHER) Int.MAX_VALUE
                     else {
-                        val idx = classOrder.indexOfFirst { it.equals(item.className, ignoreCase = true) }
+                        val idx = classOrder.indexOfFirst { aliasSet.classesMatch(it, item.className) }
                         if (idx >= 0) idx else Int.MAX_VALUE - 1
                     }
                 }

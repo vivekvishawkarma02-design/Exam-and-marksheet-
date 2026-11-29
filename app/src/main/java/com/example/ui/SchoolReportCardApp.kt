@@ -116,7 +116,6 @@ object AppRoutes {
     const val ROUTE_STUDENT_REMARKS = "phase19_student_remarks"
     const val ROUTE_GATE_PASS = "phase19_gate_pass"
     const val ROUTE_SCHOOL_SUBSCRIPTION = "phase16_school_subscription"
-    const val ROUTE_DESIGN_PREVIEW = "debug_design_preview"
     const val ROUTE_SETTINGS_SCHOOL_PROFILE = "settings_school_profile"
     const val ROUTE_SETTINGS_ACADEMIC_YEAR = "settings_academic_year"
     const val ROUTE_SETTINGS_CLASSES_SUBJECTS = "settings_classes_subjects"
@@ -814,11 +813,6 @@ private fun OrganisationWorkspace(
             SettingsJumpAction.OPEN_SUBSCRIPTION -> {
                 navigateSectionChild(AppRoutes.ROUTE_SCHOOL_SUBSCRIPTION)
             }
-            SettingsJumpAction.OPEN_DESIGN_PREVIEW -> {
-                if (BuildConfig.DEBUG) {
-                    navigateSectionChild(AppRoutes.ROUTE_DESIGN_PREVIEW)
-                }
-            }
         }
     }
 
@@ -1327,11 +1321,6 @@ private fun OrganisationWorkspace(
                                     },
                                     onSignOut = onSignOut,
                                     onDeleteAccountClick = onDeleteAccountClick,
-                                    onOpenDesignPreview = if (BuildConfig.DEBUG) {
-                                        { navigateSectionChild(AppRoutes.ROUTE_DESIGN_PREVIEW) }
-                                    } else {
-                                        null
-                                    },
                                     onBack = { navController.popBackStack() }
                                 )
                             }
@@ -1369,12 +1358,7 @@ private fun OrganisationWorkspace(
                                                 }
                                             },
                                             onSignOut = onSignOut,
-                                            onDeleteAccountClick = onDeleteAccountClick,
-                                            onOpenDesignPreview = if (BuildConfig.DEBUG) {
-                                                { navigateSectionChild(AppRoutes.ROUTE_DESIGN_PREVIEW) }
-                                            } else {
-                                                null
-                                            }
+                                            onDeleteAccountClick = onDeleteAccountClick
                                         )
                                     } else {
                                         LaunchedEffect(Unit) {
@@ -1975,10 +1959,6 @@ private fun OrganisationWorkspace(
                                     }
                                 }
                             }
-
-                            addDebugDesignPreviewRoute(
-                                onBack = { navController.popBackStack() }
-                            )
                         }
                     }
                 }

@@ -468,7 +468,8 @@ object ExamScheduleEngine {
     fun validateEntry(
         candidate: ExamScheduleEntry,
         session: String,
-        existingEntries: List<ExamScheduleEntry>
+        existingEntries: List<ExamScheduleEntry>,
+        aliasSet: NameAliasSet = NameAliasSet.EMPTY
     ): String? {
         if (candidate.className.trim().isEmpty()) return "Please choose a class."
         if (candidate.subjectName.trim().isEmpty()) return "Please choose a subject."
@@ -483,14 +484,14 @@ object ExamScheduleEngine {
 
         val peers = existingEntries.filter { it.entryId != candidate.entryId }
         val sameSubject = peers.firstOrNull {
-            it.className.equals(candidate.className, ignoreCase = true) &&
-                it.subjectName.equals(candidate.subjectName, ignoreCase = true)
+            aliasSet.classesMatch(it.className, candidate.className) &&
+                aliasSet.subjectsMatch(it.subjectName, candidate.subjectName)
         }
         if (sameSubject != null) {
             return "${candidate.subjectName} is already scheduled for Class ${candidate.className} on ${sameSubject.dateIso}."
         }
         val clash = peers.firstOrNull {
-            it.className.equals(candidate.className, ignoreCase = true) &&
+            aliasSet.classesMatch(it.className, candidate.className) &&
                 it.dateIso == candidate.dateIso &&
                 timesOverlap(candidate.startTime, candidate.endTime, it.startTime, it.endTime)
         }
@@ -500,10 +501,14 @@ object ExamScheduleEngine {
         return null
     }
 
-    fun validateAllEntries(entries: List<ExamScheduleEntry>, session: String): List<String> {
+    fun validateAllEntries(
+        entries: List<ExamScheduleEntry>,
+        session: String,
+        aliasSet: NameAliasSet = NameAliasSet.EMPTY
+    ): List<String> {
         val errors = mutableListOf<String>()
         entries.forEachIndexed { idx, entry ->
-            val err = validateEntry(entry, session, entries.take(idx))
+            val err = validateEntry(entry, session, entries.take(idx), aliasSet)
             if (err != null) errors += err
         }
         return errors
@@ -2013,7 +2018,8 @@ object TransportEngine {
         overridesByStudentDocId: Map<String, StudentFeeOverride>,
         receipts: List<FeeReceiptRecord>,
         routeIdFilter: String? = null,
-        classNameFilter: String? = null
+        classNameFilter: String? = null,
+        aliasSet: NameAliasSet = NameAliasSet.EMPTY
     ): TransportDuesSummary {
         val cleanMonth = monthCode.trim().uppercase(Locale.US)
         val receiptsByStudent = receipts.groupBy { it.studentId }
@@ -2026,7 +2032,7 @@ object TransportEngine {
         for ((stuDocId, student) in studentsWithDocIds) {
             if (!student.isActiveStatus || !student.usesTransport) continue
             if (!student.session.equals(structure.session, ignoreCase = true)) continue
-            if (!classNameFilter.isNullOrBlank() && !student.className.equals(classNameFilter, ignoreCase = true)) continue
+            if (!classNameFilter.isNullOrBlank() && !aliasSet.classesMatch(student.className, classNameFilter)) continue
 
             val route = resolveRoute(student, routes)
             if (!routeIdFilter.isNullOrBlank()) {
@@ -2043,7 +2049,8 @@ object TransportEngine {
                 studentDocId = stuDocId,
                 override = overridesByStudentDocId[stuDocId],
                 receiptsForStudent = receiptsByStudent[stuDocId].orEmpty(),
-                routes = routes
+                routes = routes,
+                aliasSet = aliasSet
             )
             val tCell = acct.monthRows
                 .firstOrNull { it.monthCode.equals(cleanMonth, ignoreCase = true) }

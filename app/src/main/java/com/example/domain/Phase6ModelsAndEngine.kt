@@ -675,7 +675,8 @@ object AutoGenerateEngine {
         classAssignments: List<ClassSectionAssignment>,
         subjectRules: List<SubjectRule>,
         onProgress: (AutoGenerateProgress) -> Unit = {},
-        isCancelled: () -> Boolean = { false }
+        isCancelled: () -> Boolean = { false },
+        aliasSet: NameAliasSet = NameAliasSet.EMPTY
     ): AutoGenerateResult {
         val startMs = System.currentTimeMillis()
         val timeLimitMs = (config.timeLimitSeconds.coerceIn(2, 120)) * 1000L
@@ -691,8 +692,8 @@ object AutoGenerateEngine {
             return when (config.scopeMode) {
                 AutoGenerateScopeMode.WHOLE_SCHOOL -> true
                 AutoGenerateScopeMode.SINGLE_CLASS_SECTION ->
-                    cls.equals(config.className, ignoreCase = true) &&
-                        sec.equals(config.section, ignoreCase = true)
+                    aliasSet.classesMatch(cls, config.className) &&
+                        aliasSet.sectionsMatch(sec, config.section, config.className)
             }
         }
 
@@ -715,10 +716,10 @@ object AutoGenerateEngine {
             matchesTargetScope(assign.schoolId, assign.className, assign.section)
         }.sortedWith(compareBy({ it.className.lowercase() }, { it.section.lowercase() }))
 
-        // Build subject rule lookup per school and subject
+        // Build subject rule lookup per school and subject (alias-aware)
         fun resolveRule(subj: String): SubjectRule? {
             return subjectRules.firstOrNull {
-                it.schoolId == schoolId && it.subjectName.equals(subj, ignoreCase = true)
+                it.schoolId == schoolId && aliasSet.subjectsMatch(it.subjectName, subj)
             }
         }
 
@@ -746,13 +747,13 @@ object AutoGenerateEngine {
 
         for (assign in targetAssignments) {
             val fixedForClass = fixedInScope.filter {
-                it.className.equals(assign.className, ignoreCase = true) &&
-                    it.section.equals(assign.section, ignoreCase = true)
+                aliasSet.classesMatch(it.className, assign.className) &&
+                    aliasSet.sectionsMatch(it.section, assign.section, assign.className)
             }
             for (row in assign.subjectAssignments) {
                 if (row.periodsPerWeek <= 0) continue
                 val alreadyPlacedCount = fixedForClass.count {
-                    it.subjectName.equals(row.subjectName, ignoreCase = true)
+                    aliasSet.subjectsMatch(it.subjectName, row.subjectName)
                 }
                 val remainingNeeded = (row.periodsPerWeek - alreadyPlacedCount).coerceAtLeast(0)
                 if (remainingNeeded == 0) continue
@@ -1623,7 +1624,8 @@ object SubstitutionEngine {
         allDayCellsAcrossSchools: List<TimetableCell>,
         allSubstitutionsInSession: List<SubstitutionRecord>,
         periodStructuresBySchool: Map<String, SchoolPeriodStructure>,
-        classAssignments: List<ClassSectionAssignment>
+        classAssignments: List<ClassSectionAssignment>,
+        aliasSet: NameAliasSet = NameAliasSet.EMPTY
     ): Pair<List<SubstituteCandidate>, List<SubstituteCandidate>> {
         val monthKey = Phase6DateUtils.monthPrefix(date)
         val currentSubDocId = SubstitutionRecord.makeSubstitutionDocId(
@@ -1653,11 +1655,11 @@ object SubstitutionEngine {
 
             // Check if teacher teaches the same subject (from TeacherProfile.subjects OR Phase 4 assignments)
             val teachesSubjectInProfile = teacher.subjects.any {
-                it.equals(targetSubjectName, ignoreCase = true)
+                aliasSet.subjectsMatch(it, targetSubjectName)
             }
             val teachesSubjectInAssignments = classAssignments.any { ca ->
                 ca.subjectAssignments.any {
-                    it.teacherId == teacher.id && it.subjectName.equals(targetSubjectName, ignoreCase = true)
+                    it.teacherId == teacher.id && aliasSet.subjectsMatch(it.subjectName, targetSubjectName)
                 }
             }
             val teachesSameSubject = teachesSubjectInProfile || teachesSubjectInAssignments
@@ -1665,14 +1667,14 @@ object SubstitutionEngine {
             // Check if teacher already teaches that class (in Phase 4 assignments or weekly timetable)
             val teachesClassInAssignment = classAssignments.any { ca ->
                 ca.schoolId == targetSchoolId &&
-                    ca.className.equals(targetClassName, ignoreCase = true) &&
-                    ca.section.equals(targetSection, ignoreCase = true) &&
+                    aliasSet.classesMatch(ca.className, targetClassName) &&
+                    aliasSet.sectionsMatch(ca.section, targetSection, targetClassName) &&
                     (ca.classTeacherId == teacher.id || ca.subjectAssignments.any { it.teacherId == teacher.id })
             }
             val teachesClassInTimetable = allDayCellsAcrossSchools.any { c ->
                 c.schoolId == targetSchoolId &&
-                    c.className.equals(targetClassName, ignoreCase = true) &&
-                    c.section.equals(targetSection, ignoreCase = true) &&
+                    aliasSet.classesMatch(c.className, targetClassName) &&
+                    aliasSet.sectionsMatch(c.section, targetSection, targetClassName) &&
                     c.teacherId == teacher.id
             }
             val teachesThatClass = teachesClassInAssignment || teachesClassInTimetable

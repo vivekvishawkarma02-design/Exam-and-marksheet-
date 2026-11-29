@@ -9,7 +9,11 @@ import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.test.assertIsDisplayed
 import androidx.compose.ui.test.getUnclippedBoundsInRoot
 import androidx.compose.ui.test.junit4.createComposeRule
+import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.semantics.SemanticsProperties
+import androidx.compose.ui.test.SemanticsMatcher
 import androidx.compose.ui.test.onAllNodesWithTag
+import androidx.compose.ui.test.onAllNodesWithText
 import androidx.compose.ui.test.onNodeWithTag
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
@@ -145,7 +149,7 @@ class SettingsReorganisationN2RobolectricTest {
             "report_card_print_options",
             "exams_open_for_teachers",
             "student_attendance_rules",
-            "theme_and_simple_look",
+            "appearance_dark_mode_and_glass",
             "app_display_language",
             "json_offline_backup_restore",
             "marks_csv_import_template",
@@ -375,5 +379,46 @@ class SettingsReorganisationN2RobolectricTest {
             assertTrue("${entry.id} right (${bounds.right}) must fit within 320dp", bounds.right <= 320.5.dp)
             assertTrue("${entry.id} height (${bounds.height}) must be >= 48dp", bounds.height >= 48.dp)
         }
+    }
+
+    @Test
+    fun appearanceGroupDetail_containsOnlyTwoAppearanceSwitchesAndNoLegacyThemeOrPreviewControls() {
+        val ownerState = makeState(OrgRole.OWNER)
+        composeRule.setContent {
+            val baseDensity = LocalDensity.current
+            CompositionLocalProvider(LocalDensity provides Density(baseDensity.density, fontScale = 1.5f)) {
+                SchoolAppTheme {
+                    Box(modifier = Modifier.width(320.dp)) {
+                        SettingsGroupDetailScreen(
+                            group = SettingsGroupId.APPEARANCE_LANGUAGE,
+                            uiState = ownerState,
+                            onBack = {}
+                        )
+                    }
+                }
+            }
+        }
+        composeRule.waitForIdle()
+
+        composeRule.onNodeWithTag("settings_group_detail_appearance_language").assertIsDisplayed()
+        composeRule.onNodeWithTag("settings_appearance_card").assertIsDisplayed()
+
+        // ONLY two switches in the Appearance section
+        val allSwitches = composeRule.onAllNodes(
+            SemanticsMatcher.expectValue(SemanticsProperties.Role, Role.Switch)
+        ).fetchSemanticsNodes()
+        assertEquals("Appearance group must have ONLY two switches", 2, allSwitches.size)
+
+        composeRule.onNodeWithTag("appearance_dark_mode_switch").assertIsDisplayed()
+        composeRule.onNodeWithTag("appearance_liquid_glass_switch").assertIsDisplayed()
+
+        // No Light/Dark/System radio/chip controls, no "Simple look", no "Design Preview"
+        assertEquals(0, composeRule.onAllNodesWithTag("appearance_theme_system").fetchSemanticsNodes().size)
+        assertEquals(0, composeRule.onAllNodesWithTag("appearance_theme_light").fetchSemanticsNodes().size)
+        assertEquals(0, composeRule.onAllNodesWithTag("appearance_theme_dark").fetchSemanticsNodes().size)
+        assertEquals(0, composeRule.onAllNodesWithTag("appearance_simple_look_switch").fetchSemanticsNodes().size)
+        assertEquals(0, composeRule.onAllNodesWithText("Simple look", substring = true, ignoreCase = true).fetchSemanticsNodes().size)
+        assertEquals(0, composeRule.onAllNodesWithText("Design Preview", substring = true, ignoreCase = true).fetchSemanticsNodes().size)
+        assertEquals(0, composeRule.onAllNodesWithTag("settings_about_design_preview_button").fetchSemanticsNodes().size)
     }
 }

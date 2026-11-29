@@ -47,6 +47,7 @@ import androidx.compose.material.icons.filled.Edit
 import androidx.compose.material.icons.filled.ExitToApp
 import androidx.compose.material.icons.filled.FactCheck
 import androidx.compose.material.icons.filled.FamilyRestroom
+import androidx.compose.material.icons.filled.RestoreFromTrash
 import androidx.compose.material.icons.filled.Person
 import androidx.compose.material.icons.filled.PersonAdd
 import androidx.compose.material.icons.filled.PictureAsPdf
@@ -325,6 +326,10 @@ fun Phase9StudentRegisterScreen(
         }
     }
 
+    val activeAliasSet = remember(uiState.schoolRecordsByDocId, activeSchoolDocId, uiState.schoolClasses, uiState.subjects) {
+        uiState.aliasSetForSchool(activeSchoolDocId)
+    }
+
     val filteredStudents = remember(
         schoolStudents,
         searchQuery,
@@ -332,9 +337,10 @@ fun Phase9StudentRegisterScreen(
         selectedClassFilter,
         selectedSectionFilter,
         transportFilter,
-        siblingGroupFilter
+        siblingGroupFilter,
+        activeAliasSet
     ) {
-        StudentRegisterEngine.filterStudents(
+        val base = StudentRegisterEngine.filterStudents(
             students = schoolStudents,
             searchQuery = searchQuery,
             classNameFilter = selectedClassFilter,
@@ -342,6 +348,7 @@ fun Phase9StudentRegisterScreen(
             statusFilter = when (statusFilter) {
                 StudentRegisterStatus.ACTIVE -> StudentRegisterStatusFilter.ACTIVE_ONLY
                 StudentRegisterStatus.LEFT -> StudentRegisterStatusFilter.LEFT_ONLY
+                StudentRegisterStatus.ARCHIVED -> StudentRegisterStatusFilter.ARCHIVED_ONLY
                 null -> StudentRegisterStatusFilter.ALL
             },
             transportFilter = when (transportFilter) {
@@ -349,12 +356,16 @@ fun Phase9StudentRegisterScreen(
                 false -> StudentTransportFilter.NON_TRANSPORT
                 null -> StudentTransportFilter.ALL
             },
-            siblingGroupIdFilter = siblingGroupFilter
+            siblingGroupIdFilter = siblingGroupFilter,
+            aliasSet = activeAliasSet
         )
+        if (statusFilter == null) base.filter { !it.isArchived } else base
     }
 
     val activeCount = remember(schoolStudents) { schoolStudents.count { it.isActiveStatus } }
-    val leftCount = remember(schoolStudents) { schoolStudents.count { !it.isActiveStatus } }
+    val leftCount = remember(schoolStudents) { schoolStudents.count { it.isLeft } }
+    val archivedCount = remember(schoolStudents) { schoolStudents.count { it.isArchived } }
+    val nonArchivedCount = activeCount + leftCount
     val transportCount = remember(schoolStudents) { schoolStudents.count { it.isActiveStatus && it.usesTransport } }
 
     if (pdfState.isGenerating || pdfState.generatedFile != null || pdfState.error != null) {
@@ -474,10 +485,18 @@ fun Phase9StudentRegisterScreen(
                 label = { Text("Left ($leftCount)", maxLines = 1, overflow = TextOverflow.Ellipsis) },
                 modifier = Modifier.testTag("register_filter_left")
             )
+            if (uiState.isAdmin || archivedCount > 0) {
+                FilterChip(
+                    selected = statusFilter == StudentRegisterStatus.ARCHIVED,
+                    onClick = { statusFilter = StudentRegisterStatus.ARCHIVED },
+                    label = { Text("Archived ($archivedCount)", maxLines = 1, overflow = TextOverflow.Ellipsis) },
+                    modifier = Modifier.testTag("register_filter_archived")
+                )
+            }
             FilterChip(
                 selected = statusFilter == null,
                 onClick = { statusFilter = null },
-                label = { Text("All (${schoolStudents.size})", maxLines = 1, overflow = TextOverflow.Ellipsis) },
+                label = { Text("All ($nonArchivedCount)", maxLines = 1, overflow = TextOverflow.Ellipsis) },
                 modifier = Modifier.testTag("register_filter_all")
             )
             FilterChip(
@@ -601,6 +620,7 @@ fun Phase9StudentRegisterScreen(
                         transportRoutes = uiState.transportRoutes.filter { it.schoolId == activeSchoolDocId },
                         siblings = siblings,
                         canEditRegister = canEditRegister,
+                        isAdmin = uiState.isAdmin,
                         canViewFees = uiState.canViewFees,
                         canViewCoScholastic = canViewCoScholastic,
                         idCardSelectionMode = idCardSelectionMode,
@@ -619,6 +639,7 @@ fun Phase9StudentRegisterScreen(
                         onChangeClassSection = { classChangeTarget = student },
                         onChangeStatus = { statusChangeTarget = student },
                         onDeleteStudent = { deletingStudent = student },
+                        onRestoreStudent = { viewModel.restoreStudent(student) },
                         onLinkSiblings = { siblingLinkTarget = student },
                         onFilterBySiblingGroup = { grp -> siblingGroupFilter = grp },
                         onPrintAdmissionForm = { viewModel.generateStudentAdmissionFormPdf(student) },
@@ -693,12 +714,21 @@ fun Phase9StudentRegisterScreen(
     }
 
     deletingStudent?.let { st ->
-        ConfirmDangerDialog(
-            title = "Delete Student?",
-            message = "Delete ${st.name} (Adm No. ${st.admNo}) along with all their marks, attendance, and co-scholastic records? This cannot be undone.",
-            confirmLabel = "Delete",
-            onConfirm = {
-                viewModel.deleteStudent(st)
+        val summary = remember(st, uiState.allMarks, uiState.feeReceipts, uiState.studentAttendanceSheets, uiState.schoolCertificates, uiState.promotionRecords) {
+            viewModel.previewStudentDeletion(st)
+        }
+        EntitySafeDeleteDialog(
+            summary = summary,
+            isAdmin = uiState.isAdmin,
+            alternativeActionLabel = if (!st.isArchived && !summary.canHardDelete) "Archive Student" else null,
+            onAlternativeAction = if (!st.isArchived && !summary.canHardDelete) {
+                {
+                    viewModel.archiveStudent(st)
+                    deletingStudent = null
+                }
+            } else null,
+            onConfirmHardDelete = {
+                viewModel.confirmHardDeleteStudent(st)
                 deletingStudent = null
             },
             onDismiss = { deletingStudent = null }
@@ -1003,6 +1033,7 @@ private fun StudentRegisterCard(
     transportRoutes: List<TransportRouteRecord> = emptyList(),
     siblings: List<StudentEntity>,
     canEditRegister: Boolean,
+    isAdmin: Boolean = false,
     canViewFees: Boolean,
     canViewCoScholastic: Boolean = false,
     idCardSelectionMode: Boolean,
@@ -1012,6 +1043,7 @@ private fun StudentRegisterCard(
     onChangeClassSection: () -> Unit,
     onChangeStatus: () -> Unit,
     onDeleteStudent: () -> Unit = {},
+    onRestoreStudent: () -> Unit = {},
     onLinkSiblings: () -> Unit,
     onFilterBySiblingGroup: (String) -> Unit,
     onPrintAdmissionForm: () -> Unit,
@@ -1029,6 +1061,7 @@ private fun StudentRegisterCard(
     onOpenProfile: () -> Unit = {}
 ) {
     val isActive = student.isActiveStatus
+    val isArchived = student.isArchived
     val photoBitmap = remember(student.photoBase64) {
         decodeBase64Thumbnail(student.photoBase64)
     }
@@ -1092,12 +1125,24 @@ private fun StudentRegisterCard(
                         )
                         Surface(
                             shape = RoundedCornerShape(12.dp),
-                            color = if (isActive) Color(0xFFE8F5E9) else Color(0xFFFFEBEE)
+                            color = when {
+                                isActive -> Color(0xFFE8F5E9)
+                                isArchived -> Color(0xFFFFF3E0)
+                                else -> Color(0xFFFFEBEE)
+                            }
                         ) {
                             Text(
-                                text = if (isActive) "Active" else "Left",
+                                text = when {
+                                    isActive -> "Active"
+                                    isArchived -> "Archived"
+                                    else -> "Left"
+                                },
                                 style = MaterialTheme.typography.labelSmall,
-                                color = if (isActive) Color(0xFF1B5E20) else Color(0xFFB71C1C),
+                                color = when {
+                                    isActive -> Color(0xFF1B5E20)
+                                    isArchived -> Color(0xFFE65100)
+                                    else -> Color(0xFFB71C1C)
+                                },
                                 fontWeight = FontWeight.Bold,
                                 modifier = Modifier.padding(horizontal = 8.dp, vertical = 2.dp)
                             )
@@ -1197,10 +1242,14 @@ private fun StudentRegisterCard(
                 }
                 if (!isActive) {
                     Text(
-                        text = "Left on ${student.leftDate.ifBlank { "—" }} • Reason: ${student.leftReason.ifBlank { "—" }}",
+                        text = if (isArchived) {
+                            "Archived on ${student.leftDate.ifBlank { "—" }} • Hidden from lists & dues (${student.leftReason.ifBlank { "History preserved" }})"
+                        } else {
+                            "Left on ${student.leftDate.ifBlank { "—" }} • Reason: ${student.leftReason.ifBlank { "—" }}"
+                        },
                         style = MaterialTheme.typography.bodySmall,
                         fontWeight = FontWeight.SemiBold,
-                        color = Color(0xFFB71C1C)
+                        color = if (isArchived) Color(0xFFE65100) else Color(0xFFB71C1C)
                     )
                 }
                 if (siblings.isNotEmpty() || student.siblingGroupId.isNotBlank()) {
@@ -1362,10 +1411,26 @@ private fun StudentRegisterCard(
                             .testTag("register_remarks_${student.admNo}")
                     )
                 }
-                if (canEditRegister) {
+                if (isArchived && isAdmin) {
+                    AssistChip(
+                        onClick = onRestoreStudent,
+                        label = { Text("Restore to Active") },
+                        leadingIcon = {
+                            Icon(
+                                Icons.Default.RestoreFromTrash,
+                                contentDescription = null,
+                                modifier = Modifier.size(16.dp)
+                            )
+                        },
+                        modifier = Modifier
+                            .heightIn(min = 48.dp)
+                            .testTag("register_restore_${student.admNo}")
+                    )
+                }
+                if (canEditRegister && isAdmin && !isArchived) {
                     AssistChip(
                         onClick = onDeleteStudent,
-                        label = { Text("Delete", color = MaterialTheme.colorScheme.error) },
+                        label = { Text("Archive / Delete", color = MaterialTheme.colorScheme.error) },
                         leadingIcon = {
                             Icon(
                                 Icons.Default.DeleteOutline,

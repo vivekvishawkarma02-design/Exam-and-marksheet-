@@ -1162,16 +1162,18 @@ object StudentAttendanceEngine {
         thresholdPercent: Int = 75,
         schoolIdFilter: String? = null,
         classNameFilter: String? = null,
-        sectionFilter: String? = null
+        sectionFilter: String? = null,
+        aliasSet: NameAliasSet = NameAliasSet.EMPTY
     ): List<LowAttendanceStudentRow> {
         val safeThreshold = thresholdPercent.coerceIn(1, 100).toDouble()
         return students
             .filter { (schId, _, pair) ->
                 val st = pair.second
                 st.session.equals(session, ignoreCase = true) &&
+                    !st.isArchived &&
                     (schoolIdFilter.isNullOrBlank() || schId == schoolIdFilter) &&
-                    (classNameFilter.isNullOrBlank() || st.className.equals(classNameFilter, ignoreCase = true)) &&
-                    (sectionFilter.isNullOrBlank() || st.section.equals(sectionFilter, ignoreCase = true))
+                    (classNameFilter.isNullOrBlank() || aliasSet.classesMatch(st.className, classNameFilter)) &&
+                    (sectionFilter.isNullOrBlank() || aliasSet.sectionsMatch(st.section, sectionFilter, st.className))
             }
             .mapNotNull { (schId, schName, pair) ->
                 val (stuDocId, student) = pair

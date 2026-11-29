@@ -2,6 +2,7 @@ package com.example.ui.theme
 
 import android.app.ActivityManager
 import android.content.Context
+import android.content.res.Configuration
 import android.os.Build
 import androidx.compose.runtime.Immutable
 import androidx.compose.runtime.staticCompositionLocalOf
@@ -9,22 +10,11 @@ import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
 
-enum class ThemeMode(val wireValue: String, val label: String) {
-    SYSTEM("system", "System"),
-    LIGHT("light", "Light"),
-    DARK("dark", "Dark");
-
-    companion object {
-        fun fromWire(value: String?): ThemeMode =
-            entries.firstOrNull { it.wireValue.equals(value, ignoreCase = true) } ?: SYSTEM
-    }
-}
-
 @Immutable
 data class AppearanceSettings(
-    val themeMode: ThemeMode = ThemeMode.SYSTEM,
-    val simpleLook: Boolean = false,
-    val isDefaultSimpleLook: Boolean = false,
+    val darkMode: Boolean = false,
+    val liquidGlass: Boolean = true,
+    val defaultLiquidGlass: Boolean = true,
     val isBlurSupportedByDevice: Boolean = true,
     val isLowRamDevice: Boolean = false
 )
@@ -35,15 +25,20 @@ object DeviceCapabilityDetector {
     fun isBlurApiSupported(sdkInt: Int = Build.VERSION.SDK_INT): Boolean =
         sdkInt >= Build.VERSION_CODES.S
 
-    fun shouldDefaultToSimpleLook(
+    fun isSystemInDarkMode(context: Context): Boolean {
+        val uiMode = context.resources.configuration.uiMode and Configuration.UI_MODE_NIGHT_MASK
+        return uiMode == Configuration.UI_MODE_NIGHT_YES
+    }
+
+    fun defaultLiquidGlassEnabled(
         sdkInt: Int,
         isLowRamDevice: Boolean,
         totalMemoryBytes: Long = 0L
     ): Boolean {
-        if (sdkInt < Build.VERSION_CODES.S) return true
-        if (isLowRamDevice) return true
-        if (totalMemoryBytes in 1L until LOW_RAM_TOTAL_BYTES) return true
-        return false
+        if (sdkInt < Build.VERSION_CODES.S) return false
+        if (isLowRamDevice) return false
+        if (totalMemoryBytes in 1L until LOW_RAM_TOTAL_BYTES) return false
+        return true
     }
 
     fun inspectDevice(context: Context, sdkInt: Int = Build.VERSION.SDK_INT): DeviceCapabilitySnapshot {
@@ -57,7 +52,7 @@ object DeviceCapabilityDetector {
             info.totalMem
         }.getOrDefault(0L)
         val blurSupported = isBlurApiSupported(sdkInt)
-        val defaultSimple = shouldDefaultToSimpleLook(
+        val defaultGlass = defaultLiquidGlassEnabled(
             sdkInt = sdkInt,
             isLowRamDevice = isLowRam,
             totalMemoryBytes = totalMem
@@ -65,7 +60,7 @@ object DeviceCapabilityDetector {
         return DeviceCapabilitySnapshot(
             blurSupportedByDevice = blurSupported,
             isLowRamDevice = isLowRam || (totalMem in 1L until LOW_RAM_TOTAL_BYTES),
-            defaultSimpleLook = defaultSimple
+            defaultLiquidGlass = defaultGlass
         )
     }
 }
@@ -74,62 +69,128 @@ object DeviceCapabilityDetector {
 data class DeviceCapabilitySnapshot(
     val blurSupportedByDevice: Boolean,
     val isLowRamDevice: Boolean,
-    val defaultSimpleLook: Boolean
+    val defaultLiquidGlass: Boolean
 )
 
 interface AppearanceController {
     val settings: StateFlow<AppearanceSettings>
-    fun setThemeMode(mode: ThemeMode)
-    fun setSimpleLook(enabled: Boolean)
-    fun resetToDeviceDefault()
+    fun setDarkMode(enabled: Boolean)
+    fun setLiquidGlass(enabled: Boolean)
 }
 
 /**
- * Local SharedPreferences-backed store for Appearance settings (Theme Mode & Simple Look).
+ * Local SharedPreferences-backed store for Appearance settings (Dark mode & Liquid glass).
+ *
+ * Migration & first-launch behavior:
+ * - Dark mode:
+ *   - Legacy `d1_theme_mode`: `"dark"` -> On (`true`), `"light"` -> Off (`false`),
+ *     `"system"` -> resolved once from the phone's current night mode and persisted.
+ *   - First launch (no stored preference): follows the phone's current night mode once,
+ *     persists the resolved On/Off choice, and always uses the stored choice thereafter.
+ * - Liquid glass:
+ *   - Legacy `d1_simple_look`: inverted (`true` -> Liquid glass Off, `false` -> Liquid glass On)
+ *     and persisted under the new key.
+ *   - First launch: defaults On on capable devices (Android 12+ and sufficient RAM),
+ *     defaults Off on older or low-memory devices.
  */
-class AppearancePrefsStore(context: Context) : AppearanceController {
+class AppearancePrefsStore(
+    context: Context,
+    private val systemDarkProvider: () -> Boolean = {
+        DeviceCapabilityDetector.isSystemInDarkMode(context.applicationContext)
+    },
+    private val capability: DeviceCapabilitySnapshot = DeviceCapabilityDetector.inspectDevice(context.applicationContext)
+) : AppearanceController {
     private val appContext = context.applicationContext
     private val prefs = appContext.getSharedPreferences(PREFS_NAME, Context.MODE_PRIVATE)
-    private val capability = DeviceCapabilityDetector.inspectDevice(appContext)
 
-    private val _settings = MutableStateFlow(readCurrent())
+    private val _settings = MutableStateFlow(resolveAndMigrateInitial())
     override val settings: StateFlow<AppearanceSettings> = _settings.asStateFlow()
 
-    private fun readCurrent(): AppearanceSettings {
-        val themeMode = ThemeMode.fromWire(prefs.getString(KEY_THEME_MODE, null))
-        val simpleLook = if (prefs.contains(KEY_SIMPLE_LOOK)) {
-            prefs.getBoolean(KEY_SIMPLE_LOOK, capability.defaultSimpleLook)
+    private fun resolveAndMigrateInitial(): AppearanceSettings {
+        val editor = prefs.edit()
+        var needsWrite = false
+
+        val darkMode: Boolean = if (prefs.contains(KEY_DARK_MODE)) {
+            prefs.getBoolean(KEY_DARK_MODE, false)
+        } else if (prefs.contains(LEGACY_KEY_THEME_MODE)) {
+            val legacyValue = prefs.getString(LEGACY_KEY_THEME_MODE, null)?.trim()?.lowercase()
+            val migratedDark = when (legacyValue) {
+                "dark" -> true
+                "light" -> false
+                else -> systemDarkProvider()
+            }
+            editor.putBoolean(KEY_DARK_MODE, migratedDark)
+            editor.remove(LEGACY_KEY_THEME_MODE)
+            needsWrite = true
+            migratedDark
         } else {
-            capability.defaultSimpleLook
+            val initialDark = systemDarkProvider()
+            editor.putBoolean(KEY_DARK_MODE, initialDark)
+            needsWrite = true
+            initialDark
         }
+
+        val liquidGlass: Boolean = if (prefs.contains(KEY_LIQUID_GLASS)) {
+            prefs.getBoolean(KEY_LIQUID_GLASS, capability.defaultLiquidGlass)
+        } else if (prefs.contains(LEGACY_KEY_SIMPLE_LOOK)) {
+            val legacySimpleLook = prefs.getBoolean(
+                LEGACY_KEY_SIMPLE_LOOK,
+                !capability.defaultLiquidGlass
+            )
+            val migratedLiquidGlass = !legacySimpleLook
+            editor.putBoolean(KEY_LIQUID_GLASS, migratedLiquidGlass)
+            editor.remove(LEGACY_KEY_SIMPLE_LOOK)
+            needsWrite = true
+            migratedLiquidGlass
+        } else {
+            capability.defaultLiquidGlass
+        }
+
+        if (needsWrite) {
+            editor.apply()
+        }
+
         return AppearanceSettings(
-            themeMode = themeMode,
-            simpleLook = simpleLook,
-            isDefaultSimpleLook = capability.defaultSimpleLook,
+            darkMode = darkMode,
+            liquidGlass = liquidGlass,
+            defaultLiquidGlass = capability.defaultLiquidGlass,
             isBlurSupportedByDevice = capability.blurSupportedByDevice,
             isLowRamDevice = capability.isLowRamDevice
         )
     }
 
-    override fun setThemeMode(mode: ThemeMode) {
-        prefs.edit().putString(KEY_THEME_MODE, mode.wireValue).apply()
-        _settings.value = readCurrent()
+    private fun readStored(): AppearanceSettings {
+        val darkMode = prefs.getBoolean(KEY_DARK_MODE, false)
+        val liquidGlass = if (prefs.contains(KEY_LIQUID_GLASS)) {
+            prefs.getBoolean(KEY_LIQUID_GLASS, capability.defaultLiquidGlass)
+        } else {
+            capability.defaultLiquidGlass
+        }
+        return AppearanceSettings(
+            darkMode = darkMode,
+            liquidGlass = liquidGlass,
+            defaultLiquidGlass = capability.defaultLiquidGlass,
+            isBlurSupportedByDevice = capability.blurSupportedByDevice,
+            isLowRamDevice = capability.isLowRamDevice
+        )
     }
 
-    override fun setSimpleLook(enabled: Boolean) {
-        prefs.edit().putBoolean(KEY_SIMPLE_LOOK, enabled).apply()
-        _settings.value = readCurrent()
+    override fun setDarkMode(enabled: Boolean) {
+        prefs.edit().putBoolean(KEY_DARK_MODE, enabled).apply()
+        _settings.value = readStored()
     }
 
-    override fun resetToDeviceDefault() {
-        prefs.edit().remove(KEY_SIMPLE_LOOK).remove(KEY_THEME_MODE).apply()
-        _settings.value = readCurrent()
+    override fun setLiquidGlass(enabled: Boolean) {
+        prefs.edit().putBoolean(KEY_LIQUID_GLASS, enabled).apply()
+        _settings.value = readStored()
     }
 
     companion object {
-        private const val PREFS_NAME = "school_report_appearance_prefs"
-        private const val KEY_THEME_MODE = "d1_theme_mode"
-        private const val KEY_SIMPLE_LOOK = "d1_simple_look"
+        const val PREFS_NAME = "school_report_appearance_prefs"
+        const val KEY_DARK_MODE = "appearance_dark_mode"
+        const val KEY_LIQUID_GLASS = "appearance_liquid_glass"
+        const val LEGACY_KEY_THEME_MODE = "d1_theme_mode"
+        const val LEGACY_KEY_SIMPLE_LOOK = "d1_simple_look"
     }
 }
 

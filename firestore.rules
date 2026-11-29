@@ -165,9 +165,11 @@ service cloud.firestore {
       let canFullEdit = isAdmin ||
         ('students' in m.permissions && m.permissions.students == 'edit') ||
         ('studentRegister' in m.permissions && m.permissions.studentRegister == 'edit');
+      let touchesArchive = ('status' in request.resource.data && request.resource.data.status == 'ARCHIVED') ||
+        ('status' in resource.data && resource.data.status == 'ARCHIVED');
       return memberExists(orgId) && m.status == 'active' &&
         (isAdmin || m.allSchools == true || schoolId in m.schools) && (
-        (canFullEdit && changed.hasOnly([
+        (canFullEdit && (!touchesArchive || isAdmin) && changed.hasOnly([
           'classId', 'session', 'admNo', 'name', 'fatherName', 'motherName',
           'dob', 'mobile', 'secondMobile', 'address', 'photoBase64', 'className', 'section',
           'rollNo', 'admissionDate', 'previousSchool', 'siblingGroupId',
@@ -486,13 +488,14 @@ service cloud.firestore {
       return hasKeysOpt(data,
           ['schoolKey', 'name', 'address', 'mobile', 'email', 'logoBase64', 'active', 'classGroups', 'classes', 'createdAt', 'updatedAt'],
           ['printClassTeacherNameOnReports', 'checkReportCardsReadyBeforeBatch', 'openExamsForTeachers',
-           'classTeacherNamesBySection', 'autoFillReportAttendance', 'classTeacherAttendanceEditDaysBack']) &&
+           'classTeacherNamesBySection', 'autoFillReportAttendance', 'classTeacherAttendanceEditDaysBack', 'renameAliases']) &&
         data.schoolKey == schoolId && strR(data.name, 1, 120) && strM(data.address, 300) &&
         strM(data.mobile, 40) && strM(data.email, 160) && strM(data.logoBase64, 220000) &&
         data.active is bool && listM(data.classGroups, 30) && listM(data.classes, 60) &&
         optBool(data, 'printClassTeacherNameOnReports') && optBool(data, 'checkReportCardsReadyBeforeBatch') &&
         (!('openExamsForTeachers' in data) || isValidStringList(data.openExamsForTeachers, 4)) &&
         (!('classTeacherNamesBySection' in data) || mapM(data.classTeacherNamesBySection, 120)) &&
+        (!('renameAliases' in data) || listM(data.renameAliases, 200)) &&
         optBool(data, 'autoFillReportAttendance') && optInt(data, 'classTeacherAttendanceEditDaysBack', 0, 365) && hasTs(data);
     }
 
@@ -541,7 +544,7 @@ service cloud.firestore {
         (!('transportOverrideRemark' in data) || (data.transportOverrideRemark is string && data.transportOverrideRemark.size() <= 240)) &&
         (!('transportPriorMonthlyAmount' in data) || (data.transportPriorMonthlyAmount is int && data.transportPriorMonthlyAmount >= 0 && data.transportPriorMonthlyAmount <= 500000)) &&
         (!('transportFeeEffectiveFromMonth' in data) || (data.transportFeeEffectiveFromMonth is string && data.transportFeeEffectiveFromMonth.size() <= 10)) &&
-        (!('status' in data) || data.status in ['ACTIVE', 'LEFT']) &&
+        (!('status' in data) || data.status in ['ACTIVE', 'LEFT', 'ARCHIVED']) &&
         (!('leftDate' in data) || (data.leftDate is string && data.leftDate.size() <= 40)) &&
         (!('leftReason' in data) || (data.leftReason is string && data.leftReason.size() <= 300)) &&
         data.sample is bool &&
@@ -1622,6 +1625,7 @@ service cloud.firestore {
             ? ((existsAfter(orgPath(orgId)) && getAfter(orgPath(orgId)).data.ownerUid == request.auth.uid) || hasModuleEdit(orgId, 'settings'))
             : (incoming().schoolKey == existing().schoolKey && sameCr() &&
                 canAccessSchool(orgId, schoolId) && (
+                  (isOrgAdmin(orgId) && diffOnly(['classGroups', 'classes', 'renameAliases', 'updatedAt'])) ||
                   (hasModuleEdit(orgId, 'settings') && diffOnly([
                     'name', 'address', 'mobile', 'email', 'logoBase64', 'active', 'classGroups', 'classes',
                     'printClassTeacherNameOnReports', 'checkReportCardsReadyBeforeBatch', 'openExamsForTeachers',

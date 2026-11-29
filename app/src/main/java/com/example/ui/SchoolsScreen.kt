@@ -77,6 +77,9 @@ import com.example.data.SchoolClassEntity
 import com.example.data.SchoolEntity
 import com.example.data.SchoolTemplateSource
 import com.example.domain.AppModule
+import com.example.domain.NameAliasResolver
+import com.example.domain.RenameAliasRecord
+import com.example.domain.RenameTargetType
 import com.example.ui.theme.AbsentAmber
 import com.example.ui.theme.AbsentAmberContainer
 import com.example.ui.theme.PassGreen
@@ -740,9 +743,16 @@ private fun SchoolClassesManagerDialog(
     val classes = uiState.classesForSchool(school.id)
     val groups = uiState.classGroupsForSchool(school.id)
     val groupById = remember(groups) { groups.associateBy { it.id } }
+    val schoolDocId = uiState.schoolDocIdByLongId[school.id] ?: uiState.activeSchoolDocId
+    val schoolRec = uiState.schoolRecordsByDocId[schoolDocId]
+    val aliasSet = uiState.aliasSetForSchool(schoolDocId)
+    val propagationState by viewModel.propagationState.collectAsStateWithLifecycle()
 
     var showAddClassDialog by remember { mutableStateOf(false) }
     var editingClass by remember { mutableStateOf<SchoolClassEntity?>(null) }
+    var deletingClass by remember { mutableStateOf<SchoolClassEntity?>(null) }
+    var showSectionRenameDialog by remember { mutableStateOf(false) }
+    var activePropagationAlias by remember { mutableStateOf<RenameAliasRecord?>(null) }
     var showAddGroupDialog by remember { mutableStateOf(false) }
 
     AlertDialog(
@@ -766,7 +776,7 @@ private fun SchoolClassesManagerDialog(
             Column(
                 modifier = Modifier
                     .fillMaxWidth()
-                    .heightIn(max = 440.dp)
+                    .heightIn(max = 460.dp)
                     .verticalScroll(rememberScrollState()),
                 verticalArrangement = Arrangement.spacedBy(8.dp)
             ) {
@@ -779,6 +789,7 @@ private fun SchoolClassesManagerDialog(
                         enabled = groups.isNotEmpty(),
                         modifier = Modifier
                             .weight(1f)
+                            .heightIn(min = 48.dp)
                             .testTag("add_class_button")
                     ) {
                         Icon(Icons.Default.Add, contentDescription = null, modifier = Modifier.size(16.dp))
@@ -789,11 +800,26 @@ private fun SchoolClassesManagerDialog(
                         onClick = { showAddGroupDialog = true },
                         modifier = Modifier
                             .weight(1f)
+                            .heightIn(min = 48.dp)
                             .testTag("add_class_group_button")
                     ) {
                         Icon(Icons.Default.Add, contentDescription = null, modifier = Modifier.size(16.dp))
                         Spacer(modifier = Modifier.width(4.dp))
                         Text("Add Group", maxLines = 1)
+                    }
+                }
+
+                if (uiState.isAdmin && classes.isNotEmpty()) {
+                    OutlinedButton(
+                        onClick = { showSectionRenameDialog = true },
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .heightIn(min = 48.dp)
+                            .testTag("rename_section_alias_button")
+                    ) {
+                        Icon(Icons.Default.Edit, contentDescription = null, modifier = Modifier.size(16.dp))
+                        Spacer(modifier = Modifier.width(6.dp))
+                        Text("Rename Section with Alias", maxLines = 1, overflow = TextOverflow.Ellipsis)
                     }
                 }
 
@@ -840,17 +866,55 @@ private fun SchoolClassesManagerDialog(
                             IconButton(onClick = { editingClass = sc }) {
                                 Icon(Icons.Default.Edit, contentDescription = "Edit class", modifier = Modifier.size(18.dp))
                             }
-                            IconButton(onClick = { viewModel.deleteSchoolClass(sc) }) {
+                            IconButton(
+                                onClick = { deletingClass = sc },
+                                enabled = uiState.isAdmin
+                            ) {
                                 Icon(
                                     Icons.Default.DeleteOutline,
                                     contentDescription = "Delete class",
-                                    tint = if (stCount == 0) MaterialTheme.colorScheme.error else MaterialTheme.colorScheme.outline,
+                                    tint = if (stCount == 0 && uiState.isAdmin) MaterialTheme.colorScheme.error else MaterialTheme.colorScheme.outline,
                                     modifier = Modifier.size(18.dp)
                                 )
                             }
                         }
                         if (idx < classes.lastIndex) {
                             HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant)
+                        }
+                    }
+                }
+
+                val savedAliases = schoolRec?.renameAliases.orEmpty()
+                if (uiState.isAdmin && savedAliases.isNotEmpty()) {
+                    HorizontalDivider()
+                    Text(
+                        text = "Saved Name Aliases (${savedAliases.size})",
+                        style = MaterialTheme.typography.labelLarge,
+                        fontWeight = FontWeight.Bold,
+                        color = MaterialTheme.colorScheme.primary
+                    )
+                    savedAliases.takeLast(6).reversed().forEach { al ->
+                        Row(
+                            modifier = Modifier.fillMaxWidth(),
+                            verticalAlignment = Alignment.CenterVertically,
+                            horizontalArrangement = Arrangement.SpaceBetween
+                        ) {
+                            Text(
+                                text = "${al.targetType.label}: ${al.oldName} → ${al.newName}",
+                                style = MaterialTheme.typography.bodySmall,
+                                modifier = Modifier.weight(1f),
+                                maxLines = 1,
+                                overflow = TextOverflow.Ellipsis
+                            )
+                            TextButton(
+                                onClick = {
+                                    viewModel.clearPropagationState()
+                                    activePropagationAlias = al
+                                },
+                                modifier = Modifier.heightIn(min = 48.dp)
+                            ) {
+                                Text("Sync")
+                            }
                         }
                     }
                 }
@@ -865,10 +929,21 @@ private fun SchoolClassesManagerDialog(
         ClassFormDialog(
             existing = editingClass,
             groups = groups,
+            existingClassNames = classes.map { it.name },
+            aliasSet = aliasSet,
+            isAdmin = uiState.isAdmin,
             onSave = { className, groupId, onResult ->
                 val target = editingClass
                 if (target == null) {
                     viewModel.addSchoolClass(school.id, groupId, className, onResult)
+                } else if (!className.trim().equals(target.name.trim(), ignoreCase = true)) {
+                    viewModel.renameClassWithAlias(target, className, groupId) { ok, err, savedAlias ->
+                        onResult(ok, err)
+                        if (ok && savedAlias != null) {
+                            viewModel.clearPropagationState()
+                            activePropagationAlias = savedAlias
+                        }
+                    }
                 } else {
                     viewModel.updateSchoolClass(target, className, groupId, onResult)
                 }
@@ -876,6 +951,79 @@ private fun SchoolClassesManagerDialog(
             onDismiss = {
                 showAddClassDialog = false
                 editingClass = null
+            }
+        )
+    }
+
+    deletingClass?.let { sc ->
+        val summary = remember(sc, uiState.allStudents, uiState.allMarks, uiState.feeStructures, uiState.classAssignments, uiState.timetableCells) {
+            viewModel.previewClassDeletion(sc)
+        }
+        EntitySafeDeleteDialog(
+            summary = summary,
+            isAdmin = uiState.isAdmin,
+            onConfirmHardDelete = {
+                viewModel.confirmDeleteSchoolClass(sc)
+                deletingClass = null
+            },
+            onDismiss = { deletingClass = null }
+        )
+    }
+
+    if (showSectionRenameDialog) {
+        SectionRenamePickerDialog(
+            schoolName = school.name,
+            classes = classes.map { it.name },
+            sectionsProvider = { clsName -> uiState.sectionsForSchoolClass(school.id, clsName) },
+            aliasSet = aliasSet,
+            isAdmin = uiState.isAdmin,
+            onConfirmSectionRename = { clsScope, oldSec, newSec ->
+                viewModel.renameSectionWithAlias(
+                    schoolId = school.id,
+                    className = clsScope,
+                    oldSection = oldSec,
+                    newSection = newSec
+                ) { ok, _, savedAlias ->
+                    if (ok) {
+                        showSectionRenameDialog = false
+                        if (savedAlias != null) {
+                            viewModel.clearPropagationState()
+                            activePropagationAlias = savedAlias
+                        }
+                    }
+                }
+            },
+            onDismiss = { showSectionRenameDialog = false }
+        )
+    }
+
+    activePropagationAlias?.let { alias ->
+        val plan = remember(
+            alias,
+            uiState.allStudents,
+            uiState.allMarks,
+            uiState.feeStructures,
+            uiState.classAssignments,
+            uiState.subjectRules,
+            uiState.timetableCells,
+            uiState.substitutions,
+            uiState.studentAttendanceSheets,
+            uiState.examSchedules,
+            uiState.allTeacherScopes,
+            uiState.filter.session
+        ) {
+            viewModel.buildCurrentSessionPropagationPlan(alias)
+        }
+        PropagationOfferAndRunDialog(
+            alias = alias,
+            plan = plan,
+            propagationState = propagationState,
+            isAdmin = uiState.isAdmin,
+            onExportBackupUri = { uri -> viewModel.exportBackupToUri(uri, allSchools = true) },
+            onStartPropagation = { viewModel.runCurrentSessionPropagation(plan) },
+            onDismiss = {
+                viewModel.clearPropagationState()
+                activePropagationAlias = null
             }
         )
     }
@@ -895,6 +1043,9 @@ private fun SchoolClassesManagerDialog(
 private fun ClassFormDialog(
     existing: SchoolClassEntity?,
     groups: List<ClassGroupEntity>,
+    existingClassNames: List<String> = emptyList(),
+    aliasSet: com.example.domain.NameAliasSet = com.example.domain.NameAliasSet.EMPTY,
+    isAdmin: Boolean = true,
     onSave: (String, Long, (Boolean, String?) -> Unit) -> Unit,
     onDismiss: () -> Unit
 ) {
@@ -908,11 +1059,31 @@ private fun ClassFormDialog(
         ?: groups.firstOrNull()?.name
         ?: "Select Group"
 
+    val isRenaming = existing != null && name.trim().isNotBlank() &&
+        !name.trim().equals(existing.name.trim(), ignoreCase = true)
+    val renameValidation = remember(isRenaming, name, existing?.name, existingClassNames, aliasSet) {
+        if (!isRenaming || existing == null) null
+        else NameAliasResolver.validateNameOrRename(
+            targetType = RenameTargetType.CLASS,
+            oldName = existing.name,
+            newName = name.trim(),
+            existingCurrentNames = existingClassNames,
+            aliasSet = aliasSet
+        )
+    }
+
     AlertDialog(
         onDismissRequest = onDismiss,
         title = { Text(if (existing == null) "Add Class" else "Edit Class") },
         text = {
             Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
+                if (isRenaming && !isAdmin) {
+                    Text(
+                        text = "Only Owner or Admin can rename classes.",
+                        style = MaterialTheme.typography.bodySmall,
+                        color = MaterialTheme.colorScheme.error
+                    )
+                }
                 OutlinedTextField(
                     value = name,
                     onValueChange = { name = it },
@@ -930,6 +1101,25 @@ private fun ClassFormDialog(
                         groups.firstOrNull { it.name == chosen }?.let { selectedGroupId = it.id }
                     }
                 )
+                if (renameValidation != null && !renameValidation.isAllowed && renameValidation.blockingReason != null) {
+                    Text(
+                        text = renameValidation.blockingReason,
+                        style = MaterialTheme.typography.bodySmall,
+                        color = MaterialTheme.colorScheme.error
+                    )
+                } else if (renameValidation?.warningMessage != null) {
+                    Text(
+                        text = renameValidation.warningMessage,
+                        style = MaterialTheme.typography.bodySmall,
+                        color = MaterialTheme.colorScheme.tertiary
+                    )
+                } else if (isRenaming) {
+                    Text(
+                        text = "Renaming saves a school alias so past marks, attendance & fee structures stay linked.",
+                        style = MaterialTheme.typography.bodySmall,
+                        color = MaterialTheme.colorScheme.primary
+                    )
+                }
                 if (error != null) {
                     Text(error!!, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.error)
                 }
@@ -946,6 +1136,7 @@ private fun ClassFormDialog(
                         if (ok) onDismiss() else error = err
                     }
                 },
+                enabled = (!isRenaming || (isAdmin && renameValidation?.isAllowed != false)),
                 modifier = Modifier.testTag("save_class_button")
             ) {
                 Text("Save")

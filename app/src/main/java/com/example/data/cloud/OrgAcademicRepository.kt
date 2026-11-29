@@ -11,10 +11,24 @@ import com.example.domain.AppModule
 import com.example.domain.DefaultSubjects
 import com.example.domain.MarkComponent
 import com.example.domain.MemberAccessProfile
+import com.example.domain.ClassSectionAssignment
+import com.example.domain.CurrentSessionPropagationPlan
+import com.example.domain.CurrentSessionPropagationPlanner
+import com.example.domain.ExamScheduleRecord
+import com.example.domain.FeeStructureConfig
+import com.example.domain.NameAliasSet
 import com.example.domain.OfflineSyncEngine
 import com.example.domain.OrgAccessEvaluator
 import com.example.domain.Phase7AccessEvaluator
+import com.example.domain.RenameAliasRecord
+import com.example.domain.RenameTargetType
 import com.example.domain.SchoolAcademicBundleForPending
+import com.example.domain.StudentAttendanceSheet
+import com.example.domain.SubjectRule
+import com.example.domain.SubstitutionRecord
+import com.example.domain.TeacherAccessScope
+import com.example.domain.TimetableCell
+import com.example.domain.TimetableEngine
 import com.example.util.OperationType
 import com.example.util.friendlyFirestoreErrorMessage
 import com.example.util.handleFirestoreError
@@ -26,6 +40,7 @@ import com.google.firebase.firestore.DocumentSnapshot
 import com.google.firebase.firestore.FieldValue
 import com.google.firebase.firestore.FirebaseFirestore
 import com.google.firebase.firestore.MetadataChanges
+import com.google.firebase.firestore.WriteBatch
 import com.google.firebase.firestore.snapshots
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.flow.Flow
@@ -35,6 +50,7 @@ import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.flow.flowOf
 import kotlinx.coroutines.flow.map
+import kotlinx.coroutines.tasks.await
 import java.util.UUID
 
 data class CloudSchoolsSnapshot(
@@ -476,6 +492,50 @@ class OrgAcademicRepository(
     }
 
     /**
+     * Task N5: Owner/Admin-only safe rename write that updates classes/classGroups alongside
+     * the append-only `renameAliases` history on the school document.
+     */
+    fun saveSchoolRenameWithAlias(
+        orgId: String,
+        schoolDocId: String,
+        schoolName: String,
+        updatedGroups: List<CloudClassGroupItem>,
+        updatedClasses: List<CloudSchoolClassItem>,
+        updatedAliases: List<RenameAliasRecord>,
+        auditAction: String,
+        auditSummary: String
+    ): Result<Unit> {
+        val path = "organisations/$orgId/schools/$schoolDocId"
+        return try {
+            requireUid()
+            val payload = mapOf(
+                "classGroups" to updatedGroups.map { it.toMap() },
+                "classes" to updatedClasses.map { it.toMap() },
+                "renameAliases" to updatedAliases.takeLast(200).map { it.toMap() },
+                "updatedAt" to FieldValue.serverTimestamp()
+            )
+            val ref = db.collection("organisations").document(orgId)
+                .collection("schools").document(schoolDocId)
+            val task = ref.update(payload)
+            attachSyncListeners(task, OperationType.UPDATE, path) { ref.update(payload) }
+            orgRepo.logAuditNonBlocking(
+                orgId = orgId,
+                action = auditAction,
+                targetType = "school",
+                targetId = schoolDocId,
+                summary = "$auditSummary ($schoolName)".take(300),
+                schoolId = schoolDocId
+            )
+            Result.success(Unit)
+        } catch (e: CancellationException) {
+            throw e
+        } catch (e: Exception) {
+            handleFirestoreError(e, OperationType.UPDATE, path)
+            Result.failure(e)
+        }
+    }
+
+    /**
      * Phase 7: Per-school optional report-card switches (OFF by default) & open exams for teacher marks entry.
      */
     fun updateSchoolReportCardLinks(
@@ -665,7 +725,12 @@ class OrgAcademicRepository(
             val ref = db.collection("organisations").document(orgId)
                 .collection("schools").document(schoolDocId)
                 .collection("students").document(docId)
-            val normalizedStatus = if (student.status.equals("LEFT", ignoreCase = true)) "LEFT" else "ACTIVE"
+            val normalizedStatus = when {
+                student.status.equals("LEFT", ignoreCase = true) -> "LEFT"
+                student.status.equals("ARCHIVED", ignoreCase = true) -> "ARCHIVED"
+                else -> "ACTIVE"
+            }
+            val preserveLeftFields = normalizedStatus == "LEFT" || normalizedStatus == "ARCHIVED"
             val extendedFields = mapOf(
                 "secondMobile" to student.secondMobile.trim().take(40),
                 "admissionDate" to student.admissionDate.trim().take(40),
@@ -685,8 +750,8 @@ class OrgAcademicRepository(
                 "transportPriorMonthlyAmount" to (if (student.usesTransport) student.transportPriorMonthlyAmount.coerceIn(0, 500_000).toLong() else 0L),
                 "transportFeeEffectiveFromMonth" to (if (student.usesTransport) student.transportFeeEffectiveFromMonth.trim().uppercase().take(10) else ""),
                 "status" to normalizedStatus,
-                "leftDate" to (if (normalizedStatus == "LEFT") student.leftDate.trim().take(40) else ""),
-                "leftReason" to (if (normalizedStatus == "LEFT") student.leftReason.trim().take(300) else "")
+                "leftDate" to (if (preserveLeftFields) student.leftDate.trim().take(40) else ""),
+                "leftReason" to (if (preserveLeftFields) student.leftReason.trim().take(300) else "")
             )
             if (existingDocId.isNullOrBlank()) {
                 val payload = mapOf(
@@ -971,6 +1036,579 @@ class OrgAcademicRepository(
         } catch (e: Exception) {
             handleFirestoreError(e, OperationType.DELETE, path)
             Result.failure(e)
+        }
+    }
+
+    /**
+     * Task N5: Soft-archives or restores a student without modifying receipts, marks, or attendance.
+     */
+    fun archiveOrRestoreStudent(
+        orgId: String,
+        schoolDocId: String,
+        studentDocId: String,
+        studentName: String,
+        archive: Boolean,
+        reason: String = "",
+        archivedDateIso: String = ""
+    ): Result<Unit> {
+        val path = "organisations/$orgId/schools/$schoolDocId/students/$studentDocId"
+        return try {
+            requireUid()
+            val ref = db.collection("organisations").document(orgId)
+                .collection("schools").document(schoolDocId)
+                .collection("students").document(studentDocId)
+            val updates = if (archive) {
+                mapOf<String, Any>(
+                    "status" to "ARCHIVED",
+                    "leftDate" to archivedDateIso.trim().take(40),
+                    "leftReason" to reason.trim().ifBlank { "Archived safely" }.take(300),
+                    "updatedAt" to FieldValue.serverTimestamp()
+                )
+            } else {
+                mapOf<String, Any>(
+                    "status" to "ACTIVE",
+                    "leftDate" to "",
+                    "leftReason" to "",
+                    "updatedAt" to FieldValue.serverTimestamp()
+                )
+            }
+            val task = ref.update(updates)
+            attachSyncListeners(task, OperationType.UPDATE, path) { ref.update(updates) }
+            orgRepo.logAuditNonBlocking(
+                orgId = orgId,
+                action = if (archive) "STUDENT_ARCHIVED" else "STUDENT_RESTORED",
+                targetType = "student",
+                targetId = studentDocId,
+                summary = if (archive) {
+                    "Archived student '$studentName' (history & receipts preserved)"
+                } else {
+                    "Restored archived student '$studentName' to Active"
+                },
+                schoolId = schoolDocId
+            )
+            Result.success(Unit)
+        } catch (e: CancellationException) {
+            throw e
+        } catch (e: Exception) {
+            handleFirestoreError(e, OperationType.UPDATE, path)
+            Result.failure(e)
+        }
+    }
+
+    /**
+     * Task N5: Executes optional current-session propagation sequentially in batches of <= 400 ops.
+     * - Strictly idempotent and resumable: running twice skips already-canonical docs (0 ops).
+     * - Stops immediately on first failure with a clear error message.
+     * - Never touches past sessions or immutable/legal collections.
+     */
+    suspend fun executeCurrentSessionPropagationChunked(
+        orgId: String,
+        plan: CurrentSessionPropagationPlan,
+        aliasSet: NameAliasSet,
+        schoolRecord: CloudSchoolRecord?,
+        marksByDocId: Map<String, CloudMarkRecord>,
+        feeStructuresById: Map<String, FeeStructureConfig>,
+        classAssignmentsById: Map<String, ClassSectionAssignment>,
+        subjectRulesById: Map<String, SubjectRule>,
+        timetableCellsById: Map<String, TimetableCell>,
+        substitutionsById: Map<String, SubstitutionRecord>,
+        attendanceSheetsById: Map<String, StudentAttendanceSheet>,
+        examSchedulesById: Map<String, ExamScheduleRecord>,
+        teacherScopesByUid: Map<String, TeacherAccessScope>,
+        onProgress: (doneOps: Int, totalOps: Int, stepLabel: String) -> Unit
+    ): Result<Int> {
+        val uid = auth.currentUser?.uid ?: return Result.failure(IllegalStateException("User must be signed in."))
+        val editorName = orgRepo.currentEditorName().take(120).ifBlank { "Admin" }
+        val nowMs = System.currentTimeMillis()
+        val orgRef = db.collection("organisations").document(orgId)
+        val schoolRef = orgRef.collection("schools").document(plan.schoolId)
+        val targetNew = plan.newName.trim()
+        if (targetNew.isEmpty()) return Result.failure(IllegalArgumentException("Target name is blank."))
+
+        val opsWithCost = mutableListOf<Pair<Pair<String, (WriteBatch) -> Unit>, Int>>()
+        fun addStep(label: String, cost: Int = 1, op: (WriteBatch) -> Unit) {
+            opsWithCost.add((label to op) to cost)
+        }
+
+        // 1. Students (current session only)
+        for (stuDocId in plan.studentIdsToUpdate) {
+            val ref = schoolRef.collection("students").document(stuDocId)
+            val fields = when (plan.targetType) {
+                RenameTargetType.CLASS -> mapOf(
+                    "className" to targetNew.take(40),
+                    "updatedAt" to FieldValue.serverTimestamp()
+                )
+                RenameTargetType.SECTION -> mapOf(
+                    "section" to targetNew.uppercase().take(10),
+                    "updatedAt" to FieldValue.serverTimestamp()
+                )
+                RenameTargetType.SUBJECT -> continue
+            }
+            addStep("Updating students", 1) { batch -> batch.update(ref, fields) }
+        }
+
+        // 2. Marks (current session only)
+        val claimedMarkIds = marksByDocId.keys.toMutableSet()
+        for (markDocId in plan.markDocIdsToRewrite) {
+            val rec = marksByDocId[markDocId] ?: continue
+            val oldRef = schoolRef.collection("marks").document(markDocId)
+            if (plan.targetType == RenameTargetType.CLASS) {
+                val updates = mapOf<String, Any>(
+                    "className" to targetNew.take(40),
+                    "updatedByUid" to uid,
+                    "updatedByName" to editorName,
+                    "clientEditedAtMs" to nowMs,
+                    "updatedAt" to FieldValue.serverTimestamp()
+                )
+                addStep("Updating marks class label", 1) { batch -> batch.update(oldRef, updates) }
+            } else if (plan.targetType == RenameTargetType.SUBJECT) {
+                val newMarkDocId = makeMarkDocId(rec.studentDocId, targetNew, rec.entity.componentKey)
+                if (newMarkDocId == markDocId) continue
+                val targetExists = !claimedMarkIds.add(newMarkDocId)
+                if (targetExists) {
+                    addStep("Cleaning legacy subject marks", 1) { batch -> batch.delete(oldRef) }
+                } else {
+                    val newRef = schoolRef.collection("marks").document(newMarkDocId)
+                    val payload = mapOf<String, Any>(
+                        "studentId" to rec.studentDocId,
+                        "schoolId" to plan.schoolId,
+                        "className" to rec.className.take(40),
+                        "subjectName" to targetNew.take(80),
+                        "componentKey" to rec.entity.componentKey,
+                        "rawValue" to rec.entity.rawValue.take(16),
+                        "updatedByUid" to uid,
+                        "updatedByName" to editorName,
+                        "clientEditedAtMs" to nowMs,
+                        "createdAt" to (rec.createdAt ?: FieldValue.serverTimestamp()),
+                        "updatedAt" to FieldValue.serverTimestamp()
+                    )
+                    addStep("Migrating marks to new subject", 2) { batch ->
+                        batch.set(newRef, payload)
+                        batch.delete(oldRef)
+                    }
+                }
+            }
+        }
+
+        // 3. Fee Structures (current session only, class rename only)
+        if (plan.targetType == RenameTargetType.CLASS) {
+            val matchesOldClass: (String) -> Boolean = { cls ->
+                aliasSet.classesMatch(cls, targetNew) && cls.trim() != targetNew
+            }
+            for (fsId in plan.feeStructureIdsToUpdate) {
+                val fs = feeStructuresById[fsId] ?: continue
+                val updatedTuition = linkedMapOf<String, Map<String, Int>>()
+                fs.tuitionByClassAndMonth.forEach { (clsKey, months) ->
+                    if (!matchesOldClass(clsKey)) updatedTuition[clsKey] = months
+                }
+                fs.tuitionByClassAndMonth.forEach { (clsKey, months) ->
+                    if (matchesOldClass(clsKey) && !updatedTuition.containsKey(targetNew)) {
+                        updatedTuition[targetNew] = months
+                    }
+                }
+                val updatedExamFees = fs.examFees.map { cfg ->
+                    val updatedAmounts = linkedMapOf<String, Int>()
+                    cfg.amountByClass.forEach { (clsKey, amt) ->
+                        if (!matchesOldClass(clsKey)) updatedAmounts[clsKey] = amt
+                    }
+                    cfg.amountByClass.forEach { (clsKey, amt) ->
+                        if (matchesOldClass(clsKey) && !updatedAmounts.containsKey(targetNew)) {
+                            updatedAmounts[targetNew] = amt
+                        }
+                    }
+                    cfg.copy(amountByClass = updatedAmounts)
+                }
+                val updatedFrozen = linkedMapOf<String, Int>()
+                fs.frozenPastCellAmountsByClass.forEach { (compositeKey, amt) ->
+                    val cls = compositeKey.substringBefore("|", "")
+                    if (cls.isEmpty() || !matchesOldClass(cls)) updatedFrozen[compositeKey] = amt
+                }
+                fs.frozenPastCellAmountsByClass.forEach { (compositeKey, amt) ->
+                    val cls = compositeKey.substringBefore("|", "")
+                    val rest = compositeKey.substringAfter("|", "")
+                    if (cls.isNotEmpty() && matchesOldClass(cls) && rest.isNotEmpty()) {
+                        val nextKey = "$targetNew|$rest"
+                        if (!updatedFrozen.containsKey(nextKey)) updatedFrozen[nextKey] = amt
+                    }
+                }
+                val updatedCfg = fs.copy(
+                    tuitionByClassAndMonth = updatedTuition,
+                    examFees = updatedExamFees,
+                    frozenPastCellAmountsByClass = updatedFrozen
+                )
+                val ref = orgRef.collection("feeStructures").document(fsId)
+                val payload = updatedCfg.toFirestoreMap(uid, editorName, nowMs) + ("updatedAt" to FieldValue.serverTimestamp())
+                addStep("Updating fee structure", 1) { batch -> batch.update(ref, payload) }
+            }
+        }
+
+        // 4. Class & Subject Assignments
+        val claimedAssignIds = classAssignmentsById.keys.toMutableSet()
+        for (assignId in plan.classAssignmentIdsToRewrite) {
+            val ca = classAssignmentsById[assignId] ?: continue
+            val newCls = if (plan.targetType == RenameTargetType.CLASS) targetNew else ca.className
+            val newSec = if (plan.targetType == RenameTargetType.SECTION) targetNew.uppercase() else ca.section
+            val newSubs = if (plan.targetType == RenameTargetType.SUBJECT) {
+                val merged = linkedMapOf<String, com.example.domain.SubjectTeacherAssignment>()
+                ca.subjectAssignments.forEach { sa ->
+                    val mappedName = if (aliasSet.subjectsMatch(sa.subjectName, targetNew)) targetNew else sa.subjectName
+                    val key = mappedName.trim().lowercase()
+                    val prev = merged[key]
+                    if (prev == null || (prev.teacherId.isBlank() && sa.teacherId.isNotBlank())) {
+                        merged[key] = sa.copy(subjectName = mappedName)
+                    }
+                }
+                merged.values.toList()
+            } else ca.subjectAssignments
+            val newDocId = Phase4Repository.makeAssignmentDocId(ca.schoolId, newCls, newSec)
+            val subjectsPayload = newSubs.take(40).map { sa ->
+                mapOf(
+                    "subjectName" to sa.subjectName.trim().take(80),
+                    "teacherId" to sa.teacherId.trim().take(128),
+                    "periodsPerWeek" to sa.periodsPerWeek.coerceIn(0, 60).toLong()
+                )
+            }
+            val baseFields = mapOf<String, Any>(
+                "schoolId" to ca.schoolId,
+                "className" to newCls.trim().take(40),
+                "section" to newSec.trim().uppercase().take(10),
+                "classTeacherId" to ca.classTeacherId.trim().take(128),
+                "subjectAssignments" to subjectsPayload,
+                "updatedByUid" to uid,
+                "updatedAt" to FieldValue.serverTimestamp()
+            )
+            val oldRef = orgRef.collection("classAssignments").document(assignId)
+            if (newDocId == assignId) {
+                addStep("Updating class assignments", 1) { batch -> batch.update(oldRef, baseFields) }
+            } else {
+                val targetExists = !claimedAssignIds.add(newDocId)
+                if (targetExists) {
+                    addStep("Cleaning duplicate class assignment", 1) { batch -> batch.delete(oldRef) }
+                } else {
+                    val newRef = orgRef.collection("classAssignments").document(newDocId)
+                    val createPayload = baseFields + ("createdAt" to FieldValue.serverTimestamp())
+                    addStep("Migrating class assignments", 2) { batch ->
+                        batch.set(newRef, createPayload)
+                        batch.delete(oldRef)
+                    }
+                }
+            }
+        }
+
+        // 5. Subject Rules (subject rename only; subjectName is locked on update)
+        if (plan.targetType == RenameTargetType.SUBJECT) {
+            val claimedRuleIds = subjectRulesById.keys.toMutableSet()
+            for (ruleId in plan.subjectRuleIdsToRewrite) {
+                val rule = subjectRulesById[ruleId] ?: continue
+                val newDocId = Phase4Repository.makeSubjectRuleDocId(rule.schoolId, targetNew)
+                if (newDocId == ruleId) continue
+                val oldRef = orgRef.collection("subjectRules").document(ruleId)
+                val targetExists = !claimedRuleIds.add(newDocId)
+                if (targetExists) {
+                    addStep("Cleaning duplicate subject rule", 1) { batch -> batch.delete(oldRef) }
+                } else {
+                    val newRef = orgRef.collection("subjectRules").document(newDocId)
+                    val fullPayload = mapOf<String, Any>(
+                        "schoolId" to rule.schoolId,
+                        "subjectName" to targetNew.take(80),
+                        "preferredTimeOfDay" to rule.preferredTimeOfDay.wireValue,
+                        "allowDoublePeriod" to rule.allowDoublePeriod,
+                        "maxOncePerDay" to rule.maxOncePerDay,
+                        "updatedByUid" to uid,
+                        "createdAt" to FieldValue.serverTimestamp(),
+                        "updatedAt" to FieldValue.serverTimestamp()
+                    )
+                    addStep("Migrating subject rules", 2) { batch ->
+                        batch.set(newRef, fullPayload)
+                        batch.delete(oldRef)
+                    }
+                }
+            }
+        }
+
+        // 6. Timetable Cells (current session only)
+        val claimedTtIds = timetableCellsById.keys.toMutableSet()
+        for (cellId in plan.timetableCellIdsToRewrite) {
+            val tc = timetableCellsById[cellId] ?: continue
+            val oldRef = orgRef.collection("timetableCells").document(cellId)
+            if (plan.targetType == RenameTargetType.SUBJECT) {
+                val updates = mapOf<String, Any>(
+                    "subjectName" to targetNew.take(80),
+                    "updatedByUid" to uid,
+                    "updatedByName" to editorName,
+                    "clientEditedAtMs" to nowMs,
+                    "updatedAt" to FieldValue.serverTimestamp()
+                )
+                addStep("Updating timetable subject", 1) { batch -> batch.update(oldRef, updates) }
+            } else {
+                val newCls = if (plan.targetType == RenameTargetType.CLASS) targetNew else tc.className
+                val newSec = if (plan.targetType == RenameTargetType.SECTION) targetNew.uppercase() else tc.section
+                val newDocId = TimetableEngine.makeCellDocId(
+                    schoolId = tc.schoolId,
+                    session = tc.session,
+                    className = newCls,
+                    section = newSec,
+                    day = tc.day,
+                    slotId = tc.slotId
+                )
+                if (newDocId == cellId) continue
+                val targetExists = !claimedTtIds.add(newDocId)
+                if (targetExists) {
+                    addStep("Cleaning duplicate timetable cell", 1) { batch -> batch.delete(oldRef) }
+                } else {
+                    val newRef = orgRef.collection("timetableCells").document(newDocId)
+                    val fullPayload = mapOf<String, Any>(
+                        "schoolId" to tc.schoolId,
+                        "session" to tc.session.trim().take(30),
+                        "className" to newCls.trim().take(40),
+                        "section" to newSec.trim().take(10),
+                        "day" to tc.day.wireValue,
+                        "slotId" to tc.slotId.trim().take(64),
+                        "subjectName" to tc.subjectName.trim().take(80),
+                        "teacherId" to tc.teacherId.trim().take(128),
+                        "teacherName" to tc.teacherName.trim().take(120),
+                        "locked" to tc.locked,
+                        "updatedByUid" to uid,
+                        "updatedByName" to editorName,
+                        "clientEditedAtMs" to nowMs,
+                        "createdAt" to FieldValue.serverTimestamp(),
+                        "updatedAt" to FieldValue.serverTimestamp()
+                    )
+                    addStep("Migrating timetable cells", 2) { batch ->
+                        batch.set(newRef, fullPayload)
+                        batch.delete(oldRef)
+                    }
+                }
+            }
+        }
+
+        // 7. Substitutions (current session only)
+        val claimedSubIds = substitutionsById.keys.toMutableSet()
+        for (subId in plan.substitutionIdsToRewrite) {
+            val sub = substitutionsById[subId] ?: continue
+            val oldRef = orgRef.collection("substitutions").document(subId)
+            if (plan.targetType == RenameTargetType.SUBJECT) {
+                val updates = mapOf<String, Any>(
+                    "subjectName" to targetNew.take(80),
+                    "updatedByUid" to uid,
+                    "updatedByName" to editorName,
+                    "clientEditedAtMs" to nowMs,
+                    "updatedAt" to FieldValue.serverTimestamp()
+                )
+                addStep("Updating substitutions", 1) { batch -> batch.update(oldRef, updates) }
+            } else {
+                val newCls = if (plan.targetType == RenameTargetType.CLASS) targetNew else sub.className
+                val newSec = if (plan.targetType == RenameTargetType.SECTION) targetNew.uppercase() else sub.section
+                val newDocId = SubstitutionRecord.makeSubstitutionDocId(sub.date, sub.schoolId, newCls, newSec, sub.slotId)
+                if (newDocId == subId) continue
+                val targetExists = !claimedSubIds.add(newDocId)
+                if (targetExists) {
+                    addStep("Cleaning duplicate substitution", 1) { batch -> batch.delete(oldRef) }
+                } else {
+                    val newRef = orgRef.collection("substitutions").document(newDocId)
+                    val updatedSub = sub.copy(className = newCls, section = newSec)
+                    val fullPayload = updatedSub.toFirestoreMap(
+                        actorUid = uid,
+                        actorName = editorName,
+                        editedAtMs = nowMs,
+                        createdAtValue = FieldValue.serverTimestamp(),
+                        updatedAtValue = FieldValue.serverTimestamp()
+                    )
+                    addStep("Migrating substitutions", 2) { batch ->
+                        batch.set(newRef, fullPayload)
+                        batch.delete(oldRef)
+                    }
+                }
+            }
+        }
+
+        // 8. Attendance Sheets (current session only; className/section locked on update -> set + delete)
+        val claimedAttIds = attendanceSheetsById.keys.toMutableSet()
+        for (attId in plan.attendanceSheetIdsToRewrite) {
+            val sheet = attendanceSheetsById[attId] ?: continue
+            val newCls = if (plan.targetType == RenameTargetType.CLASS) targetNew else sheet.className
+            val newSec = if (plan.targetType == RenameTargetType.SECTION) targetNew.uppercase() else sheet.section
+            val newDocId = StudentAttendanceSheet.makeDocId(sheet.schoolId, sheet.session, newCls, newSec, sheet.date)
+            if (newDocId == attId) continue
+            val oldRef = orgRef.collection("studentAttendance").document(attId)
+            val targetExists = !claimedAttIds.add(newDocId)
+            if (targetExists) {
+                addStep("Cleaning duplicate attendance sheet", 1) { batch -> batch.delete(oldRef) }
+            } else {
+                val newRef = orgRef.collection("studentAttendance").document(newDocId)
+                val updatedSheet = sheet.copy(className = newCls, section = newSec)
+                val fullPayload = updatedSheet.toFirestoreMap(
+                    actorUid = uid,
+                    actorName = editorName,
+                    editedAtMs = nowMs,
+                    createdAtValue = FieldValue.serverTimestamp(),
+                    updatedAtValue = FieldValue.serverTimestamp()
+                )
+                addStep("Migrating attendance sheets", 2) { batch ->
+                    batch.set(newRef, fullPayload)
+                    batch.delete(oldRef)
+                }
+            }
+        }
+
+        // 9. Exam Schedules (current session only)
+        for (examId in plan.examScheduleIdsToUpdate) {
+            val ex = examSchedulesById[examId] ?: continue
+            val updatedEntries = ex.entries.map { entry ->
+                when (plan.targetType) {
+                    RenameTargetType.CLASS ->
+                        if (aliasSet.classesMatch(entry.className, targetNew)) entry.copy(className = targetNew) else entry
+                    RenameTargetType.SUBJECT ->
+                        if (aliasSet.subjectsMatch(entry.subjectName, targetNew)) entry.copy(subjectName = targetNew) else entry
+                    RenameTargetType.SECTION -> entry
+                }
+            }
+            val updatedExam = ex.copy(entries = updatedEntries)
+            val ref = orgRef.collection("examSchedules").document(examId)
+            val payload = updatedExam.toFirestoreMap(uid, editorName, nowMs) + ("updatedAt" to FieldValue.serverTimestamp())
+            addStep("Updating exam schedules", 1) { batch -> batch.update(ref, payload) }
+        }
+
+        // 10. Teacher Permission Scopes
+        for (memberUid in plan.teacherScopeMemberUidsToUpdate) {
+            val scope = teacherScopesByUid[memberUid] ?: continue
+            val updatedSubjectKeys = scope.assignedClassSectionSubjects.map { token ->
+                val p = token.split("|")
+                if (p.size != 4 || p[0] != plan.schoolId) {
+                    token
+                } else {
+                    val cls = p[1]
+                    val sec = p[2]
+                    val subj = p[3]
+                    when (plan.targetType) {
+                        RenameTargetType.CLASS -> if (aliasSet.classesMatch(cls, targetNew)) {
+                            TeacherAccessScope.makeSubjectScopeKey(p[0], targetNew, sec, subj)
+                        } else token
+                        RenameTargetType.SECTION -> {
+                            val inScope = plan.classNameScope.isBlank() || aliasSet.classesMatch(cls, plan.classNameScope)
+                            if (inScope && aliasSet.sectionsMatch(sec, targetNew, cls)) {
+                                TeacherAccessScope.makeSubjectScopeKey(p[0], cls, targetNew, subj)
+                            } else token
+                        }
+                        RenameTargetType.SUBJECT -> if (aliasSet.subjectsMatch(subj, targetNew)) {
+                            TeacherAccessScope.makeSubjectScopeKey(p[0], cls, sec, targetNew)
+                        } else token
+                    }
+                }
+            }.distinct()
+            val updatedCtKeys = scope.classTeacherSections.map { token ->
+                val p = token.split("|")
+                if (p.size != 3 || p[0] != plan.schoolId) {
+                    token
+                } else {
+                    val cls = p[1]
+                    val sec = p[2]
+                    when (plan.targetType) {
+                        RenameTargetType.CLASS -> if (aliasSet.classesMatch(cls, targetNew)) {
+                            TeacherAccessScope.makeClassTeacherSectionKey(p[0], targetNew, sec)
+                        } else token
+                        RenameTargetType.SECTION -> {
+                            val inScope = plan.classNameScope.isBlank() || aliasSet.classesMatch(cls, plan.classNameScope)
+                            if (inScope && aliasSet.sectionsMatch(sec, targetNew, cls)) {
+                                TeacherAccessScope.makeClassTeacherSectionKey(p[0], cls, targetNew)
+                            } else token
+                        }
+                        RenameTargetType.SUBJECT -> token
+                    }
+                }
+            }.distinct()
+            val updatedScope = scope.copy(
+                assignedClassSectionSubjects = updatedSubjectKeys,
+                classTeacherSections = updatedCtKeys,
+                updatedByUid = uid
+            )
+            val scopeRef = orgRef.collection("teacherScopes").document(memberUid)
+            val payload = updatedScope.toFirestoreMap(uid, FieldValue.serverTimestamp())
+            addStep("Updating teacher permission scopes", 1) { batch -> batch.set(scopeRef, payload) }
+        }
+
+        // 11. School classTeacherNamesBySection keys (when Class or Section renamed)
+        if (schoolRecord != null && plan.targetType != RenameTargetType.SUBJECT && schoolRecord.classTeacherNamesBySection.isNotEmpty()) {
+            val nextCtMap = linkedMapOf<String, String>()
+            var ctChanged = false
+            schoolRecord.classTeacherNamesBySection.forEach { (k, v) ->
+                val cls = k.substringBefore("|", "")
+                val sec = k.substringAfter("|", "")
+                val nextKey = when (plan.targetType) {
+                    RenameTargetType.CLASS ->
+                        if (cls.isNotEmpty() && aliasSet.classesMatch(cls, targetNew) && cls != targetNew) "$targetNew|$sec" else k
+                    RenameTargetType.SECTION -> {
+                        val inScope = plan.classNameScope.isBlank() || aliasSet.classesMatch(cls, plan.classNameScope)
+                        if (inScope && sec.isNotEmpty() && aliasSet.sectionsMatch(sec, targetNew, cls) && !sec.equals(targetNew, false)) {
+                            "$cls|${targetNew.uppercase()}"
+                        } else k
+                    }
+                    RenameTargetType.SUBJECT -> k
+                }
+                if (nextKey != k) ctChanged = true
+                if (!nextCtMap.containsKey(nextKey)) nextCtMap[nextKey] = v
+            }
+            if (ctChanged) {
+                val cleanCtMap = nextCtMap.entries.take(120).associate { (k, v) -> k.take(60) to v.trim().take(120) }
+                addStep("Updating class teacher index", 1) { batch ->
+                    batch.update(
+                        schoolRef,
+                        mapOf(
+                            "classTeacherNamesBySection" to cleanCtMap,
+                            "updatedAt" to FieldValue.serverTimestamp()
+                        )
+                    )
+                }
+            }
+        }
+
+        val totalOps = opsWithCost.sumOf { it.second }
+        if (totalOps == 0) {
+            onProgress(0, 0, "All current-session records already match '$targetNew'.")
+            return Result.success(0)
+        }
+
+        val chunks = CurrentSessionPropagationPlanner.chunkOperations(
+            itemsWithCost = opsWithCost,
+            maxOpsPerBatch = CurrentSessionPropagationPlan.SAFE_BATCH_OP_LIMIT
+        )
+        val costByStep = opsWithCost.toMap()
+
+        var doneOps = 0
+        return try {
+            for ((batchIdx, chunk) in chunks.withIndex()) {
+                val stepLabel = "${chunk.first().first} (batch ${batchIdx + 1} of ${chunks.size})"
+                onProgress(doneOps, totalOps, stepLabel)
+                val batch = db.batch()
+                var chunkOps = 0
+                for (op in chunk) {
+                    op.second(batch)
+                    chunkOps += costByStep[op] ?: 1
+                }
+                batch.commit().await()
+                doneOps += chunkOps
+                onProgress(doneOps, totalOps, stepLabel)
+            }
+            _lastSyncedAtMs.value = System.currentTimeMillis()
+            orgRepo.logAuditNonBlocking(
+                orgId = orgId,
+                action = "RENAME_PROPAGATED",
+                targetType = plan.targetType.wireValue.lowercase(),
+                targetId = plan.schoolId,
+                summary = "Propagated ${plan.targetType.label} '${plan.oldName}' -> '$targetNew' in session ${plan.session}: ${plan.totalDocsToUpdate} doc(s), $doneOps write op(s)",
+                schoolId = plan.schoolId
+            )
+            onProgress(totalOps, totalOps, "Updated ${plan.totalDocsToUpdate} record(s) to '$targetNew'.")
+            Result.success(doneOps)
+        } catch (e: CancellationException) {
+            throw e
+        } catch (e: Exception) {
+            handleFirestoreError(e, OperationType.WRITE, "organisations/$orgId/schools/${plan.schoolId}")
+            val msg = friendlyFirestoreErrorMessage(
+                e,
+                "Propagation stopped at $doneOps / $totalOps ops: ${e.message ?: "Write error"}. Re-run to resume safely."
+            )
+            Result.failure(IllegalStateException(msg, e))
         }
     }
 
@@ -1758,6 +2396,9 @@ class OrgAcademicRepository(
             }
             ?.toMap()
             .orEmpty()
+        val parsedAliases = (doc.get("renameAliases") as? List<*>)
+            ?.mapNotNull { RenameAliasRecord.fromMap(it) }
+            ?: emptyList()
         return CloudSchoolRecord(
             docId = doc.id,
             stableId = StableDocId.toLong(doc.id),
@@ -1775,7 +2416,8 @@ class OrgAcademicRepository(
             openExamsForTeachers = parsedOpenExams,
             classTeacherNamesBySection = parsedCtMap,
             autoFillReportAttendance = doc.getBoolean("autoFillReportAttendance") ?: false,
-            classTeacherAttendanceEditDaysBack = (doc.getLong("classTeacherAttendanceEditDaysBack") ?: 7L).toInt().coerceIn(0, 365)
+            classTeacherAttendanceEditDaysBack = (doc.getLong("classTeacherAttendanceEditDaysBack") ?: 7L).toInt().coerceIn(0, 365),
+            renameAliases = parsedAliases
         )
     }
 
@@ -1784,7 +2426,11 @@ class OrgAcademicRepository(
         val stableStudentId = StableDocId.toLong(doc.id)
         val stableClassId = if (classDocId.isNotBlank()) StableDocId.toLong("${schoolDocId}_cls_$classDocId") else 0L
         val rawStatus = doc.getString("status").orEmpty().uppercase()
-        val parsedStatus = if (rawStatus == "LEFT") "LEFT" else "ACTIVE"
+        val parsedStatus = when (rawStatus) {
+            "LEFT" -> "LEFT"
+            "ARCHIVED" -> "ARCHIVED"
+            else -> "ACTIVE"
+        }
         return CloudStudentRecord(
             docId = doc.id,
             schoolDocId = schoolDocId,

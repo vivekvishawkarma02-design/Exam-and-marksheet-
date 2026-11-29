@@ -116,7 +116,9 @@ fun Phase8DailyAttendanceTab(
 
     val schoolStudents = remember(uiState.allStudents, selectedSchoolLongId, uiState.filter.session) {
         uiState.allStudents.filter {
-            it.schoolId == selectedSchoolLongId && it.session == uiState.filter.session
+            it.schoolId == selectedSchoolLongId &&
+                it.session == uiState.filter.session &&
+                !it.isArchived
         }
     }
 

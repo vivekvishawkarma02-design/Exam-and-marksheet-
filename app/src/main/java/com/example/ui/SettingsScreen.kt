@@ -92,7 +92,6 @@ fun SettingsScreen(
     onOpenZipBackupExport: () -> Unit = {},
     onSignOut: () -> Unit = {},
     onDeleteAccountClick: () -> Unit = {},
-    onOpenDesignPreview: (() -> Unit)? = null,
     onBack: (() -> Unit)? = null,
     modifier: Modifier = Modifier
 ) {
@@ -114,7 +113,6 @@ fun SettingsScreen(
             action == SettingsJumpAction.OPEN_SCHOOLS -> onManageSchools()
             action == SettingsJumpAction.OPEN_SUBSCRIPTION -> onOpenSubscriptionScreen()
             action == SettingsJumpAction.OPEN_ZIP_BACKUP_EXPORT -> onOpenZipBackupExport()
-            action == SettingsJumpAction.OPEN_DESIGN_PREVIEW -> onOpenDesignPreview?.invoke()
             else -> {}
         }
     }
@@ -146,7 +144,6 @@ fun SettingsScreen(
             onOpenZipBackupExport = onOpenZipBackupExport,
             onSignOut = onSignOut,
             onDeleteAccountClick = onDeleteAccountClick,
-            onOpenDesignPreview = onOpenDesignPreview,
             modifier = modifier
         )
         return
@@ -487,7 +484,6 @@ fun SettingsAboutAndLegalCard(
     versionName: String,
     versionCode: Int,
     onOpenLegalDoc: (LegalDocType) -> Unit,
-    onOpenDesignPreview: (() -> Unit)? = null,
     modifier: Modifier = Modifier
 ) {
     Card(
@@ -593,18 +589,6 @@ fun SettingsAboutAndLegalCard(
                     Icon(Icons.Default.DeleteOutline, contentDescription = null, modifier = Modifier.size(16.dp))
                     Spacer(modifier = Modifier.width(6.dp))
                     Text("Delete Account Info")
-                }
-                if (BuildConfig.DEBUG && onOpenDesignPreview != null) {
-                    TextButton(
-                        onClick = onOpenDesignPreview,
-                        modifier = Modifier
-                            .heightIn(min = 48.dp)
-                            .testTag("settings_about_design_preview_button")
-                    ) {
-                        Icon(Icons.Default.Palette, contentDescription = null, modifier = Modifier.size(16.dp))
-                        Spacer(modifier = Modifier.width(6.dp))
-                        Text("Design Preview (Debug)")
-                    }
                 }
             }
         }

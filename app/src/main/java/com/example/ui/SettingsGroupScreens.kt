@@ -90,6 +90,8 @@ import com.example.data.SubjectEntity
 import com.example.data.cloud.LocalMigrationSummary
 import com.example.domain.AppModule
 import com.example.domain.ExamType
+import com.example.domain.RenameAliasRecord
+import com.example.domain.RenameTargetType
 import kotlinx.coroutines.flow.MutableStateFlow
 import com.example.ui.designsystem.GlassBackdropCanvas
 import com.example.ui.designsystem.GlassCard
@@ -125,7 +127,6 @@ fun SettingsGroupDetailScreen(
     onOpenZipBackupExport: () -> Unit = { onExecuteAction(SettingsJumpAction.OPEN_ZIP_BACKUP_EXPORT) },
     onSignOut: () -> Unit = {},
     onDeleteAccountClick: () -> Unit = {},
-    onOpenDesignPreview: (() -> Unit)? = null,
     modifier: Modifier = Modifier
 ) {
     BackHandler(onBack = onBack)
@@ -212,8 +213,7 @@ fun SettingsGroupDetailScreen(
                         onOpenSubscriptionScreen = onOpenSubscriptionScreen,
                         onOpenZipBackupExport = onOpenZipBackupExport,
                         onSignOut = onSignOut,
-                        onDeleteAccountClick = onDeleteAccountClick,
-                        onOpenDesignPreview = onOpenDesignPreview
+                        onDeleteAccountClick = onDeleteAccountClick
                     )
                 }
 
@@ -563,8 +563,14 @@ private fun SettingsClassesSubjectsGroupContent(
 ) {
     val hi = uiState.phase10HindiLabels
     val canEditSettings = uiState.canEdit(AppModule.SETTINGS)
+    val isAdmin = uiState.isAdmin
     val activeSchool = uiState.activeSchool
+    val activeSchoolDocId = uiState.activeSchoolDocId
+    val schoolRec = uiState.schoolRecordsByDocId[activeSchoolDocId]
+    val aliasSet = uiState.aliasSetForSchool(activeSchoolDocId)
     val schoolGroups = uiState.activeSchoolGroups
+    val propagationState by (viewModel?.propagationState ?: remember { MutableStateFlow(PropagationProgressState()) })
+        .collectAsStateWithLifecycle()
 
     var selectedGroupId by remember(activeSchool.id, schoolGroups) {
         mutableLongStateOf(schoolGroups.firstOrNull()?.id ?: 0L)
@@ -576,6 +582,7 @@ private fun SettingsClassesSubjectsGroupContent(
     var showAddSubjectDialog by remember { mutableStateOf(false) }
     var renamingSubject by remember { mutableStateOf<SubjectEntity?>(null) }
     var deletingSubject by remember { mutableStateOf<SubjectEntity?>(null) }
+    var activePropagationAlias by remember { mutableStateOf<RenameAliasRecord?>(null) }
 
     val linkedEntries = remember(uiState) {
         SettingsCatalog.entriesForGroup(SettingsGroupId.CLASSES_SUBJECTS, uiState)
@@ -730,18 +737,18 @@ private fun SettingsClassesSubjectsGroupContent(
                         }
                         IconButton(
                             onClick = { renamingSubject = subject },
-                            enabled = canEditSettings
+                            enabled = canEditSettings && isAdmin
                         ) {
                             Icon(Icons.Default.Edit, contentDescription = "Rename subject", modifier = Modifier.size(18.dp))
                         }
                         IconButton(
                             onClick = { deletingSubject = subject },
-                            enabled = canEditSettings
+                            enabled = canEditSettings && isAdmin
                         ) {
                             Icon(
                                 Icons.Default.DeleteOutline,
                                 contentDescription = "Delete subject",
-                                tint = MaterialTheme.colorScheme.error,
+                                tint = if (isAdmin) MaterialTheme.colorScheme.error else MaterialTheme.colorScheme.outline,
                                 modifier = Modifier.size(18.dp)
                             )
                         }
@@ -763,6 +770,39 @@ private fun SettingsClassesSubjectsGroupContent(
                     Icon(Icons.Default.Add, contentDescription = null, modifier = Modifier.size(18.dp))
                     Spacer(modifier = Modifier.width(6.dp))
                     Text("Add Subject to ${selectedGroup.shortLabel}")
+                }
+            }
+            if (isAdmin && schoolRec?.renameAliases?.isNotEmpty() == true) {
+                HorizontalDivider()
+                Text(
+                    text = "Saved Class / Section / Subject Aliases (${schoolRec.renameAliases.size})",
+                    style = MaterialTheme.typography.labelLarge,
+                    fontWeight = FontWeight.Bold,
+                    color = MaterialTheme.colorScheme.primary
+                )
+                schoolRec.renameAliases.takeLast(5).reversed().forEach { al ->
+                    Row(
+                        modifier = Modifier.fillMaxWidth(),
+                        verticalAlignment = Alignment.CenterVertically,
+                        horizontalArrangement = Arrangement.SpaceBetween
+                    ) {
+                        Text(
+                            text = "${al.targetType.label}: ${al.oldName} → ${al.newName}",
+                            style = MaterialTheme.typography.bodySmall,
+                            modifier = Modifier.weight(1f),
+                            maxLines = 1,
+                            overflow = TextOverflow.Ellipsis
+                        )
+                        TextButton(
+                            onClick = {
+                                viewModel?.clearPropagationState()
+                                activePropagationAlias = al
+                            },
+                            modifier = Modifier.heightIn(min = 48.dp)
+                        ) {
+                            Text("Sync Session")
+                        }
+                    }
                 }
             }
         }
@@ -793,30 +833,79 @@ private fun SettingsClassesSubjectsGroupContent(
     }
 
     renamingSubject?.let { sub ->
-        SingleInputDialog(
-            title = "Rename Subject",
-            label = "Subject Name",
-            initialValue = sub.name,
-            confirmLabel = "Rename",
-            onConfirm = {
-                viewModel?.renameSubject(sub, it)
-                renamingSubject = null
+        SafeRenameAliasDialog(
+            title = "Rename Subject Safely",
+            entityLabel = "Subject",
+            oldName = sub.name,
+            targetType = RenameTargetType.SUBJECT,
+            existingCurrentNames = groupSubjects.map { it.name },
+            aliasSet = aliasSet,
+            uppercaseResult = true,
+            isAdmin = isAdmin,
+            onConfirmRename = { newName ->
+                viewModel?.renameSubjectWithAlias(sub, newName) { ok, _, savedAlias ->
+                    if (ok) {
+                        renamingSubject = null
+                        if (savedAlias != null) {
+                            viewModel.clearPropagationState()
+                            activePropagationAlias = savedAlias
+                        }
+                    }
+                }
             },
             onDismiss = { renamingSubject = null }
         )
     }
 
     deletingSubject?.let { sub ->
-        ConfirmDangerDialog(
-            title = "Remove Subject?",
-            message = "Remove '${sub.name}' from ${selectedGroup?.name ?: "this group"}?",
-            confirmLabel = "Remove",
-            onConfirm = {
-                viewModel?.deleteSubject(sub)
-                deletingSubject = null
-            },
-            onDismiss = { deletingSubject = null }
-        )
+        val summary = remember(sub, uiState.allMarks, uiState.subjectRules, uiState.classAssignments, uiState.timetableCells) {
+            viewModel?.previewSubjectDeletion(sub)
+        }
+        if (summary != null) {
+            EntitySafeDeleteDialog(
+                summary = summary,
+                isAdmin = isAdmin,
+                onConfirmHardDelete = {
+                    viewModel?.confirmDeleteSubject(sub)
+                    deletingSubject = null
+                },
+                onDismiss = { deletingSubject = null }
+            )
+        }
+    }
+
+    activePropagationAlias?.let { alias ->
+        val vm = viewModel
+        if (vm != null) {
+            val plan = remember(
+                alias,
+                uiState.allStudents,
+                uiState.allMarks,
+                uiState.feeStructures,
+                uiState.classAssignments,
+                uiState.subjectRules,
+                uiState.timetableCells,
+                uiState.substitutions,
+                uiState.studentAttendanceSheets,
+                uiState.examSchedules,
+                uiState.allTeacherScopes,
+                uiState.filter.session
+            ) {
+                vm.buildCurrentSessionPropagationPlan(alias)
+            }
+            PropagationOfferAndRunDialog(
+                alias = alias,
+                plan = plan,
+                propagationState = propagationState,
+                isAdmin = isAdmin,
+                onExportBackupUri = { uri -> vm.exportBackupToUri(uri, allSchools = true) },
+                onStartPropagation = { vm.runCurrentSessionPropagation(plan) },
+                onDismiss = {
+                    vm.clearPropagationState()
+                    activePropagationAlias = null
+                }
+            )
+        }
     }
 }
 
@@ -1324,18 +1413,19 @@ private fun SettingsAppearanceLanguageGroupContent(
     val hi = uiState.phase10HindiLabels
 
     SectionHeader(
-        title = if (hi) "दिखावट व थीम" else "Appearance & Theme",
+        title = if (hi) "दिखावट" else "Appearance",
         subtitle = if (hi) {
-            "लाइट/डार्क थीम और सिम्पल लुक (ग्लास ब्लर चालू/बंद) चुनें।"
+            "डार्क मोड और लिक्विड ग्लास को तुरंत चालू या बंद करें।"
         } else {
-            "Choose Light, Dark, or System theme, and toggle Simple look (glass blur vs solid surfaces)."
+            "Toggle Dark mode and Liquid glass surfaces instantly."
         }
     )
 
     AppearanceSettingsCard(
         settings = appearanceSettings,
-        onThemeModeChange = appearanceController::setThemeMode,
-        onSimpleLookChange = appearanceController::setSimpleLook
+        onDarkModeChange = appearanceController::setDarkMode,
+        onLiquidGlassChange = appearanceController::setLiquidGlass,
+        isHindi = hi
     )
 
     SectionHeader(
@@ -1427,8 +1517,7 @@ private fun SettingsDataBackupAccountGroupContent(
     onOpenSubscriptionScreen: () -> Unit,
     onOpenZipBackupExport: () -> Unit,
     onSignOut: () -> Unit,
-    onDeleteAccountClick: () -> Unit,
-    onOpenDesignPreview: (() -> Unit)?
+    onDeleteAccountClick: () -> Unit
 ) {
     val context = LocalContext.current
     val activity = remember(context) { context.findActivityOrNull() }
@@ -1957,8 +2046,7 @@ private fun SettingsDataBackupAccountGroupContent(
     SettingsAboutAndLegalCard(
         versionName = BuildConfig.VERSION_NAME,
         versionCode = BuildConfig.VERSION_CODE,
-        onOpenLegalDoc = onOpenLegalDoc,
-        onOpenDesignPreview = if (BuildConfig.DEBUG) onOpenDesignPreview else null
+        onOpenLegalDoc = onOpenLegalDoc
     )
 
     // 7. Debug-only developer tools (Strictly excluded from production release builds)

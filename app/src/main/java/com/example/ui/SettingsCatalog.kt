@@ -197,8 +197,8 @@ enum class SettingsGroupId(
         route = AppRoutes.ROUTE_SETTINGS_APPEARANCE,
         titleEn = "Appearance & Language",
         titleHi = "दिखावट व भाषा",
-        descriptionEn = "Light / Dark / System theme, Simple look (glass toggle) & Hindi / English labels",
-        descriptionHi = "लाइट / डार्क / सिस्टम थीम, सिम्पल लुक (ग्लास टॉगल) व हिंदी / अंग्रेज़ी भाषा",
+        descriptionEn = "Dark mode, Liquid glass & Hindi / English labels",
+        descriptionHi = "डार्क मोड, लिक्विड ग्लास व हिंदी / अंग्रेज़ी भाषा",
         icon = Icons.Default.Palette,
         testTag = "settings_group_appearance_language",
         controllingModule = null,
@@ -250,8 +250,7 @@ enum class SettingsJumpAction {
     OPEN_REMARK_CATEGORIES,
     OPEN_BIRTHDAY_SETTINGS,
     OPEN_ZIP_BACKUP_EXPORT,
-    OPEN_SUBSCRIPTION,
-    OPEN_DESIGN_PREVIEW
+    OPEN_SUBSCRIPTION
 }
 
 data class SettingsEntryMeta(
@@ -716,16 +715,16 @@ object SettingsCatalog {
 
         // ==================== GROUP 7: APPEARANCE & LANGUAGE ====================
         SettingsEntryMeta(
-            id = "theme_and_simple_look",
+            id = "appearance_dark_mode_and_glass",
             group = SettingsGroupId.APPEARANCE_LANGUAGE,
-            titleEn = "Theme Mode (Light / Dark / System) & Simple Look",
-            titleHi = "थीम मोड (लाइट / डार्क / सिस्टम) व सिम्पल लुक",
-            helperEn = "Choose Light, Dark, or System theme, and turn Simple look ON for solid surfaces without glass blur.",
-            helperHi = "लाइट, डार्क या सिस्टम थीम चुनें, और बिना ग्लास ब्लर के ठोस सतहों के लिए सिम्पल लुक चालू करें।",
-            keywordsEn = "appearance theme light dark system simple look liquid glass blur contrast",
-            keywordsHi = "दिखावट थीम लाइट डार्क सिस्टम सिम्पल लुक ग्लास",
+            titleEn = "Dark Mode & Liquid Glass",
+            titleHi = "डार्क मोड व लिक्विड ग्लास",
+            helperEn = "Switch Dark mode or Liquid glass surfaces on or off.",
+            helperHi = "डार्क मोड या लिक्विड ग्लास सतह चालू या बंद करें।",
+            keywordsEn = "appearance dark mode liquid glass solid surfaces contrast",
+            keywordsHi = "दिखावट डार्क मोड लिक्विड ग्लास ठोस सतह",
             controllingModule = null,
-            testTag = "settings_entry_theme_simple_look",
+            testTag = "settings_entry_appearance_switches",
             icon = Icons.Default.Palette,
             action = SettingsJumpAction.OPEN_GROUP_PAGE,
             canAccess = { true },

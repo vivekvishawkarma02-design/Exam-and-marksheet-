@@ -441,7 +441,8 @@ data class CloudSchoolRecord(
     val openExamsForTeachers: List<String> = Phase7AccessEvaluator.ALL_EXAM_KEYS,
     val classTeacherNamesBySection: Map<String, String> = emptyMap(),
     val autoFillReportAttendance: Boolean = false,
-    val classTeacherAttendanceEditDaysBack: Int = 7
+    val classTeacherAttendanceEditDaysBack: Int = 7,
+    val renameAliases: List<com.example.domain.RenameAliasRecord> = emptyList()
 ) {
     fun toSchoolEntity(): SchoolEntity = SchoolEntity(
         id = stableId,

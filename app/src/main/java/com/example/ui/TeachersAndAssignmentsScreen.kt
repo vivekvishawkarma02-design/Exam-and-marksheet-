@@ -596,16 +596,18 @@ private fun TeachersDirectoryTab(
         }
     }
 
+    var deletingTeacher by remember { mutableStateOf<TeacherProfile?>(null) }
+
     editingTeacher?.let { target ->
         TeacherDetailEditDialog(
             initialTeacher = target,
             isNew = isCreatingNew,
             canEdit = canEdit,
+            isAdmin = uiState.isAdmin,
             schoolItems = schoolItems,
             allKnownSubjects = allSubjectsForFilter,
             orgMembers = uiState.orgMembers,
             alreadyLinkedUids = linkedMemberUids - target.linkedMemberUid,
-            deleteBlockedReason = if (isCreatingNew) null else Phase4Validator.canDeleteTeacher(target.id, uiState.classAssignments),
             onSave = { updated ->
                 viewModel.saveTeacher(updated, isUpdate = !isCreatingNew) { ok, _ ->
                     if (ok) editingTeacher = null
@@ -616,11 +618,47 @@ private fun TeachersDirectoryTab(
                 editingTeacher = target.copy(active = active)
             },
             onDelete = {
-                viewModel.deleteTeacher(target) { ok, _ ->
-                    if (ok) editingTeacher = null
-                }
+                deletingTeacher = target
             },
             onDismiss = { editingTeacher = null }
+        )
+    }
+
+    deletingTeacher?.let { target ->
+        val summary = remember(
+            target,
+            uiState.classAssignments,
+            uiState.timetableCells,
+            uiState.substitutions,
+            uiState.effectivePhase12TeacherLeaves,
+            uiState.examDuties,
+            uiState.effectivePhase12TeacherAttendance,
+            uiState.staffSalaryProfiles,
+            uiState.salaryMonthlyRecords,
+            uiState.staffSalaryAdvances
+        ) {
+            viewModel.previewTeacherDeletion(target)
+        }
+        EntitySafeDeleteDialog(
+            summary = summary,
+            isAdmin = uiState.isAdmin,
+            alternativeActionLabel = if (target.active && !summary.canHardDelete) "Deactivate Teacher" else null,
+            onAlternativeAction = if (target.active && !summary.canHardDelete) {
+                {
+                    viewModel.setTeacherActive(target, false)
+                    deletingTeacher = null
+                    editingTeacher = target.copy(active = false)
+                }
+            } else null,
+            onConfirmHardDelete = {
+                viewModel.confirmHardDeleteTeacher(target) { ok, _ ->
+                    if (ok) {
+                        deletingTeacher = null
+                        editingTeacher = null
+                    }
+                }
+            },
+            onDismiss = { deletingTeacher = null }
         )
     }
 }
@@ -810,11 +848,11 @@ private fun TeacherDetailEditDialog(
     initialTeacher: TeacherProfile,
     isNew: Boolean,
     canEdit: Boolean,
+    isAdmin: Boolean = false,
     schoolItems: List<Pair<String, String>>,
     allKnownSubjects: List<String>,
     orgMembers: List<CloudMember>,
     alreadyLinkedUids: Set<String>,
-    deleteBlockedReason: String?,
     onSave: (TeacherProfile) -> Unit,
     onToggleActive: (Boolean) -> Unit,
     onDelete: () -> Unit,
@@ -839,7 +877,6 @@ private fun TeacherDetailEditDialog(
     }
     var active by remember(initialTeacher) { mutableStateOf(initialTeacher.active) }
     var linkedMemberUid by remember(initialTeacher) { mutableStateOf(initialTeacher.linkedMemberUid) }
-    var showDeleteConfirm by remember { mutableStateOf(false) }
     var errorMsg by remember { mutableStateOf<String?>(null) }
 
     val photoPicker = rememberLauncherForActivityResult(
@@ -1146,36 +1183,25 @@ private fun TeacherDetailEditDialog(
                     )
                 }
 
-                // Delete section (existing teacher only)
+                // Delete section (existing teacher only, Owner/Admin only)
                 if (canEdit && !isNew) {
                     HorizontalDivider()
-                    if (deleteBlockedReason != null) {
-                        Surface(
-                            shape = RoundedCornerShape(10.dp),
-                            color = AbsentAmberContainer,
-                            modifier = Modifier.fillMaxWidth()
-                        ) {
-                            Text(
-                                text = deleteBlockedReason,
-                                style = MaterialTheme.typography.bodySmall,
-                                color = Color(0xFF5A3200),
-                                modifier = Modifier.padding(10.dp)
-                            )
-                        }
-                    } else {
-                        OutlinedButton(
-                            onClick = { showDeleteConfirm = true },
-                            colors = ButtonDefaults.outlinedButtonColors(contentColor = FailRed),
-                            border = BorderStroke(1.dp, FailRed.copy(alpha = 0.5f)),
-                            modifier = Modifier
-                                .fillMaxWidth()
-                                .minimumInteractiveComponentSize()
-                                .testTag("teacher_delete_button")
-                        ) {
-                            Icon(Icons.Default.DeleteOutline, contentDescription = null, modifier = Modifier.size(18.dp))
-                            Spacer(modifier = Modifier.width(6.dp))
-                            Text("Delete Teacher Record")
-                        }
+                    OutlinedButton(
+                        onClick = onDelete,
+                        enabled = isAdmin,
+                        colors = ButtonDefaults.outlinedButtonColors(contentColor = FailRed),
+                        border = BorderStroke(1.dp, (if (isAdmin) FailRed else MaterialTheme.colorScheme.outline).copy(alpha = 0.5f)),
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .minimumInteractiveComponentSize()
+                            .testTag("teacher_delete_button")
+                    ) {
+                        Icon(Icons.Default.DeleteOutline, contentDescription = null, modifier = Modifier.size(18.dp))
+                        Spacer(modifier = Modifier.width(6.dp))
+                        Text(
+                            if (isAdmin) "Check Linked Records & Delete / Deactivate"
+                            else "Delete / Deactivate (Owner/Admin only)"
+                        )
                     }
                 }
 
@@ -1229,19 +1255,6 @@ private fun TeacherDetailEditDialog(
             }
         }
     )
-
-    if (showDeleteConfirm) {
-        ConfirmDangerDialog(
-            title = "Delete '${initialTeacher.name}'?",
-            message = "This teacher has no active assignments and will be permanently removed from the teachers directory.",
-            confirmLabel = "Delete",
-            onConfirm = {
-                showDeleteConfirm = false
-                onDelete()
-            },
-            onDismiss = { showDeleteConfirm = false }
-        )
-    }
 }
 
 @Composable

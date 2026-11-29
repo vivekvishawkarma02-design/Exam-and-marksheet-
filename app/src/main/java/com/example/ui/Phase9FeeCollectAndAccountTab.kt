@@ -119,9 +119,11 @@ fun Phase9FeeCollectAndAccountTab(
         uiState.feeStructureForSchool(schoolDocId, session)
     }
 
-    val schoolStudents = remember(uiState.allStudents, uiState.activeSchool.id, session) {
+    val schoolStudents = remember(uiState.allStudents, uiState.activeSchool.id, session, preselectedStudent?.id) {
         uiState.allStudents.filter {
-            it.schoolId == uiState.activeSchool.id && it.session.equals(session, ignoreCase = true)
+            it.schoolId == uiState.activeSchool.id &&
+                it.session.equals(session, ignoreCase = true) &&
+                (!it.isArchived || it.id == preselectedStudent?.id)
         }
     }
 

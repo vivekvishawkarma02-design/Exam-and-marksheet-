@@ -329,7 +329,8 @@ object TimetableEngine {
         classAssignments: List<ClassSectionAssignment>,
         subjectRules: List<SubjectRule>,
         schoolNamesById: Map<String, String>,
-        allowReplaceSameCellId: Boolean = true
+        allowReplaceSameCellId: Boolean = true,
+        aliasSet: NameAliasSet = NameAliasSet.EMPTY
     ): CellValidationOutcome {
         val hardConflicts = mutableListOf<TimetableHardConflict>()
         val softWarnings = mutableListOf<TimetableSoftWarning>()
@@ -412,8 +413,8 @@ object TimetableEngine {
         // ---------------------------------------------------------------------
         for (other in otherCells) {
             val sameClassSection = other.schoolId == candidate.schoolId &&
-                other.className.equals(candidate.className, ignoreCase = true) &&
-                other.section.equals(candidate.section, ignoreCase = true) &&
+                aliasSet.classesMatch(other.className, candidate.className) &&
+                aliasSet.sectionsMatch(other.section, candidate.section, candidate.className) &&
                 other.day == candidate.day
             if (!sameClassSection) continue
 
@@ -495,16 +496,16 @@ object TimetableEngine {
         // ---------------------------------------------------------------------
         val rule = subjectRules.firstOrNull {
             it.schoolId == candidate.schoolId &&
-                it.subjectName.trim().equals(candidate.subjectName.trim(), ignoreCase = true)
+                aliasSet.subjectsMatch(it.subjectName, candidate.subjectName)
         }
 
         // Soft 1: Same subject twice (or more) in one day for this class-section
         val sameClassDayCells = otherCells.filter {
             it.schoolId == candidate.schoolId &&
-                it.className.equals(candidate.className, ignoreCase = true) &&
-                it.section.equals(candidate.section, ignoreCase = true) &&
+                aliasSet.classesMatch(it.className, candidate.className) &&
+                aliasSet.sectionsMatch(it.section, candidate.section, candidate.className) &&
                 it.day == candidate.day &&
-                it.subjectName.trim().equals(candidate.subjectName.trim(), ignoreCase = true)
+                aliasSet.subjectsMatch(it.subjectName, candidate.subjectName)
         }
         if (sameClassDayCells.isNotEmpty()) {
             val totalSameSubjectToday = sameClassDayCells.size + 1
@@ -556,18 +557,18 @@ object TimetableEngine {
         // Soft 3: Subject weekly period count mismatch against Phase 4 class assignment
         val classAssignment = classAssignments.firstOrNull {
             it.schoolId == candidate.schoolId &&
-                it.className.equals(candidate.className, ignoreCase = true) &&
-                it.section.equals(candidate.section, ignoreCase = true)
+                aliasSet.classesMatch(it.className, candidate.className) &&
+                aliasSet.sectionsMatch(it.section, candidate.section, candidate.className)
         }
         val assignedWeekly = classAssignment?.subjectAssignments
-            ?.firstOrNull { it.subjectName.trim().equals(candidate.subjectName.trim(), ignoreCase = true) }
+            ?.firstOrNull { aliasSet.subjectsMatch(it.subjectName, candidate.subjectName) }
             ?.periodsPerWeek ?: 0
         if (assignedWeekly > 0) {
             val projectedWeekly = otherCells.count {
                 it.schoolId == candidate.schoolId &&
-                    it.className.equals(candidate.className, ignoreCase = true) &&
-                    it.section.equals(candidate.section, ignoreCase = true) &&
-                    it.subjectName.trim().equals(candidate.subjectName.trim(), ignoreCase = true)
+                    aliasSet.classesMatch(it.className, candidate.className) &&
+                    aliasSet.sectionsMatch(it.section, candidate.section, candidate.className) &&
+                    aliasSet.subjectsMatch(it.subjectName, candidate.subjectName)
             } + 1
             if (projectedWeekly > assignedWeekly) {
                 softWarnings.add(
@@ -617,7 +618,8 @@ object TimetableEngine {
         cellsInSession: List<TimetableCell>,
         teachers: List<TeacherProfile>,
         periodStructuresBySchool: Map<String, SchoolPeriodStructure>,
-        schoolNamesById: Map<String, String>
+        schoolNamesById: Map<String, String>,
+        aliasesBySchoolId: Map<String, NameAliasSet> = emptyMap()
     ): List<TimetableHardConflict> {
         val clashes = mutableListOf<TimetableHardConflict>()
         val teachersById = teachers.associateBy { it.id }
@@ -662,9 +664,10 @@ object TimetableEngine {
                     }
 
                     // Class double-booked in overlapping slot
+                    val aAlias = aliasesBySchoolId[a.schoolId] ?: NameAliasSet.EMPTY
                     val sameClass = a.schoolId == b.schoolId &&
-                        a.className.equals(b.className, ignoreCase = true) &&
-                        a.section.equals(b.section, ignoreCase = true)
+                        aAlias.classesMatch(a.className, b.className) &&
+                        aAlias.sectionsMatch(a.section, b.section, a.className)
                     if (sameClass) {
                         val schName = schoolNamesById[a.schoolId] ?: a.schoolId
                         clashes.add(
@@ -742,37 +745,42 @@ object TimetableEngine {
         section: String,
         classSubjects: List<String>,
         cellsInSession: List<TimetableCell>,
-        classAssignments: List<ClassSectionAssignment>
+        classAssignments: List<ClassSectionAssignment>,
+        aliasSet: NameAliasSet = NameAliasSet.EMPTY
     ): List<SubjectWeeklyProgress> {
         val assignment = classAssignments.firstOrNull {
             it.schoolId == schoolId &&
-                it.className.equals(className, ignoreCase = true) &&
-                it.section.equals(section, ignoreCase = true)
+                aliasSet.classesMatch(it.className, className) &&
+                aliasSet.sectionsMatch(it.section, section, className)
         }
         val assignedMap = assignment?.subjectAssignments
-            ?.associate { it.subjectName.trim().lowercase() to it.periodsPerWeek }
+            ?.associate { aliasSet.canonicalSubjectName(it.subjectName).lowercase() to it.periodsPerWeek }
             .orEmpty()
 
         val classCells = cellsInSession.filter {
             it.schoolId == schoolId &&
                 it.session.equals(session, ignoreCase = true) &&
-                it.className.equals(className, ignoreCase = true) &&
-                it.section.equals(section, ignoreCase = true)
+                aliasSet.classesMatch(it.className, className) &&
+                aliasSet.sectionsMatch(it.section, section, className)
         }
-        val placedCounts = classCells.groupingBy { it.subjectName.trim().lowercase() }.eachCount()
+        val placedCounts = classCells.groupingBy {
+            aliasSet.canonicalSubjectName(it.subjectName).lowercase()
+        }.eachCount()
 
         val allSubjects = buildList {
-            classSubjects.forEach { add(it) }
+            classSubjects.map { aliasSet.canonicalSubjectName(it) }.forEach { add(it) }
             assignment?.subjectAssignments?.forEach { sa ->
-                if (none { it.equals(sa.subjectName, ignoreCase = true) }) add(sa.subjectName)
+                val canon = aliasSet.canonicalSubjectName(sa.subjectName)
+                if (none { aliasSet.subjectsMatch(it, canon) }) add(canon)
             }
             classCells.forEach { c ->
-                if (none { it.equals(c.subjectName, ignoreCase = true) }) add(c.subjectName)
+                val canon = aliasSet.canonicalSubjectName(c.subjectName)
+                if (none { aliasSet.subjectsMatch(it, canon) }) add(canon)
             }
         }
 
         return allSubjects.map { sub ->
-            val key = sub.trim().lowercase()
+            val key = aliasSet.canonicalSubjectName(sub).lowercase()
             SubjectWeeklyProgress(
                 subjectName = sub,
                 placedCount = placedCounts[key] ?: 0,
@@ -801,16 +809,17 @@ object TimetableEngine {
         cellsInSession: List<TimetableCell>,
         periodStructuresBySchool: Map<String, SchoolPeriodStructure>,
         classAssignments: List<ClassSectionAssignment>,
-        schoolNamesById: Map<String, String>
+        schoolNamesById: Map<String, String>,
+        aliasSet: NameAliasSet = NameAliasSet.EMPTY
     ): List<TeacherPickerOption> {
         val assignedTeacherIds = classAssignments
             .filter {
                 it.schoolId == schoolId &&
-                    it.className.equals(className, ignoreCase = true) &&
-                    it.section.equals(section, ignoreCase = true)
+                    aliasSet.classesMatch(it.className, className) &&
+                    aliasSet.sectionsMatch(it.section, section, className)
             }
             .flatMap { it.subjectAssignments }
-            .filter { it.subjectName.trim().equals(subjectName.trim(), ignoreCase = true) && it.teacherId.isNotBlank() }
+            .filter { aliasSet.subjectsMatch(it.subjectName, subjectName) && it.teacherId.isNotBlank() }
             .map { it.teacherId }
             .toSet()
 
@@ -824,7 +833,7 @@ object TimetableEngine {
         return teachers.map { teacher ->
             val tier = when {
                 teacher.id in assignedTeacherIds -> 0
-                subjectName.isNotBlank() && teacher.subjects.any { it.trim().equals(subjectName.trim(), ignoreCase = true) } -> 1
+                subjectName.isNotBlank() && teacher.subjects.any { aliasSet.subjectsMatch(it, subjectName) } -> 1
                 else -> 2
             }
             val teacherDayCells = otherDayCells.filter { it.teacherId == teacher.id }

@@ -798,6 +798,7 @@ fun Phase8TermSummaryTab(
             .filter {
                 it.schoolId == schLongId &&
                     it.session == uiState.filter.session &&
+                    !it.isArchived &&
                     it.className.equals(selectedClassName, ignoreCase = true) &&
                     it.section.equals(normSec, ignoreCase = true)
             }

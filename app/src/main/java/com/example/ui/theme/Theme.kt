@@ -82,25 +82,18 @@ val AppShapes = Shapes(
 @Composable
 fun SchoolAppTheme(
     darkTheme: Boolean = isSystemInDarkTheme(),
-    themeMode: ThemeMode? = null,
-    simpleLook: Boolean? = null,
+    liquidGlass: Boolean? = null,
     reduceMotion: Boolean? = null,
     content: @Composable () -> Unit
 ) {
     val context = LocalContext.current
-    val systemDark = isSystemInDarkTheme()
-    val resolvedDark = when (themeMode) {
-        ThemeMode.LIGHT -> false
-        ThemeMode.DARK -> true
-        ThemeMode.SYSTEM -> systemDark
-        null -> darkTheme
-    }
+    val resolvedDark = darkTheme
 
     val capability = remember(context) { DeviceCapabilityDetector.inspectDevice(context) }
-    val resolvedSimpleLook = simpleLook ?: capability.defaultSimpleLook
-    val glassStyle = remember(resolvedSimpleLook, capability) {
+    val resolvedLiquidGlass = liquidGlass ?: capability.defaultLiquidGlass
+    val glassStyle = remember(resolvedLiquidGlass, capability) {
         GlassStyleConfig(
-            simpleLook = resolvedSimpleLook,
+            liquidGlass = resolvedLiquidGlass,
             blurSupportedByDevice = capability.blurSupportedByDevice,
             isLowRamDevice = capability.isLowRamDevice
         )

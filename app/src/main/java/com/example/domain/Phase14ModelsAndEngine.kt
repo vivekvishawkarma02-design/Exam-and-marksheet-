@@ -767,7 +767,7 @@ object PromotionEngine {
         val classRank = classOrder.mapIndexed { i, c -> c.lowercase(Locale.US) to i }.toMap()
 
         val rawDrafts = studentsInFromSession
-            .filter { (_, st) -> st.session.equals(fromSession, ignoreCase = true) }
+            .filter { (_, st) -> st.session.equals(fromSession, ignoreCase = true) && !st.isArchived }
             .sortedWith(
                 compareBy<Pair<String, StudentEntity>> { classRank[it.second.className.lowercase(Locale.US)] ?: Int.MAX_VALUE }
                     .thenBy { it.second.className.lowercase(Locale.US) }
@@ -1234,6 +1234,7 @@ object PromotionEngine {
             val outgoingProm = matchedProms.firstOrNull { it.fromSession.equals(st.session, ignoreCase = true) }
             val statusLabel = when {
                 outgoingProm != null -> outgoingProm.decision.labelEn
+                st.isArchived -> "Archived"
                 !st.isActiveStatus -> "Left School"
                 else -> "Active"
             }

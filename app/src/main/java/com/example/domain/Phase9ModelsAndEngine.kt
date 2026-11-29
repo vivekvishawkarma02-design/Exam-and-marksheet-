@@ -19,17 +19,22 @@ import kotlin.math.roundToInt
 
 enum class StudentRegisterStatus(val code: String, val label: String) {
     ACTIVE("ACTIVE", "Active"),
-    LEFT("LEFT", "Left School");
+    LEFT("LEFT", "Left School"),
+    ARCHIVED("ARCHIVED", "Archived");
 
     companion object {
-        fun fromRaw(raw: String?): StudentRegisterStatus =
-            if (raw.equals("LEFT", ignoreCase = true)) LEFT else ACTIVE
+        fun fromRaw(raw: String?): StudentRegisterStatus = when {
+            raw.equals("LEFT", ignoreCase = true) -> LEFT
+            raw.equals("ARCHIVED", ignoreCase = true) -> ARCHIVED
+            else -> ACTIVE
+        }
     }
 }
 
 enum class StudentRegisterStatusFilter(val label: String) {
     ACTIVE_ONLY("Active Only"),
     LEFT_ONLY("Left Only"),
+    ARCHIVED_ONLY("Archived Only"),
     ALL("All Students")
 }
 
@@ -100,11 +105,13 @@ data class ExamFeeHeadConfig(
     val monthCode: String,   // Month in which this exam fee falls (e.g. JUL, OCT, DEC, FEB)
     val amountByClass: Map<String, Int> = emptyMap()
 ) {
-    fun amountForClass(className: String): Int {
+    fun amountForClass(className: String, aliasSet: NameAliasSet = NameAliasSet.EMPTY): Int {
         val direct = amountByClass[className]
         if (direct != null) return direct.coerceAtLeast(0)
         val matchedKey = amountByClass.keys.firstOrNull { it.equals(className, ignoreCase = true) }
-        return (matchedKey?.let { amountByClass[it] } ?: 0).coerceAtLeast(0)
+        if (matchedKey != null) return (amountByClass[matchedKey] ?: 0).coerceAtLeast(0)
+        val viaAlias = aliasSet.findByClassNameKey(amountByClass, className)
+        return (viaAlias ?: 0).coerceAtLeast(0)
     }
 
     fun toMap(): Map<String, Any> = mapOf(
@@ -145,9 +152,9 @@ data class OptionalFeeCatalogueItem(
     val openingStock: Int = 0,
     val lowStockLevel: Int = 5
 ) {
-    fun appliesToClass(className: String): Boolean {
+    fun appliesToClass(className: String, aliasSet: NameAliasSet = NameAliasSet.EMPTY): Boolean {
         if (classFilter.isEmpty()) return true
-        return classFilter.any { it.equals(className, ignoreCase = true) }
+        return classFilter.any { it.equals(className, ignoreCase = true) || aliasSet.classesMatch(it, className) }
     }
 
     fun toMap(): Map<String, Any> = mapOf(
@@ -257,9 +264,14 @@ data class FeeStructureConfig(
     val clientEditedAtMs: Long = 0L,
     val hasPendingWrites: Boolean = false
 ) {
-    fun rawClassTuitionForMonth(className: String, monthCode: String): Int {
+    fun rawClassTuitionForMonth(
+        className: String,
+        monthCode: String,
+        aliasSet: NameAliasSet = NameAliasSet.EMPTY
+    ): Int {
         val classMap = tuitionByClassAndMonth[className]
             ?: tuitionByClassAndMonth.entries.firstOrNull { it.key.equals(className, ignoreCase = true) }?.value
+            ?: aliasSet.findByClassNameKey(tuitionByClassAndMonth, className)
             ?: return 0
         val specific = classMap[monthCode.uppercase(Locale.US)]
         if (specific != null) return specific.coerceAtLeast(0)
@@ -269,22 +281,30 @@ data class FeeStructureConfig(
     fun frozenKey(className: String, monthCode: String, headType: FeeHeadType): String =
         "${className.trim().lowercase(Locale.US)}|${monthCode.trim().uppercase(Locale.US)}|${headType.key}"
 
-    fun scheduledClassAmountForCell(className: String, monthCode: String, headType: FeeHeadType): Int {
+    fun scheduledClassAmountForCell(
+        className: String,
+        monthCode: String,
+        headType: FeeHeadType,
+        aliasSet: NameAliasSet = NameAliasSet.EMPTY
+    ): Int {
         val mCode = monthCode.trim().uppercase(Locale.US)
         val fKey = frozenKey(className, mCode, headType)
         val frozen = frozenPastCellAmountsByClass[fKey]
+            ?: aliasSet.equivalentClassNames(className).firstNotNullOfOrNull { eqCls ->
+                frozenPastCellAmountsByClass[frozenKey(eqCls, mCode, headType)]
+            }
         if (frozen != null) return frozen.coerceAtLeast(0)
 
         return when (headType) {
             FeeHeadType.TUITION -> {
                 if (chargedTuitionMonths.none { it.equals(mCode, ignoreCase = true) }) 0
-                else rawClassTuitionForMonth(className, mCode)
+                else rawClassTuitionForMonth(className, mCode, aliasSet)
             }
             FeeHeadType.TRANSPORT -> 0 // Transport comes from student's own transportMonthlyAmount
             FeeHeadType.EXAM_UT1, FeeHeadType.EXAM_UT2, FeeHeadType.EXAM_HY, FeeHeadType.EXAM_YEARLY -> {
                 val cfg = examFees.firstOrNull { it.examHeadKey.equals(headType.key, ignoreCase = true) }
                 if (cfg != null && cfg.monthCode.equals(mCode, ignoreCase = true)) {
-                    cfg.amountForClass(className)
+                    cfg.amountForClass(className, aliasSet)
                 } else 0
             }
             FeeHeadType.PREVIOUS_SESSION_DUE -> 0
@@ -1206,15 +1226,21 @@ object StudentRegisterEngine {
         sectionFilter: String? = null,
         statusFilter: StudentRegisterStatusFilter = StudentRegisterStatusFilter.ACTIVE_ONLY,
         transportFilter: StudentTransportFilter = StudentTransportFilter.ALL,
-        siblingGroupIdFilter: String? = null
+        siblingGroupIdFilter: String? = null,
+        aliasSet: NameAliasSet = NameAliasSet.EMPTY
     ): List<StudentEntity> {
         val q = searchQuery.trim().lowercase(Locale.US)
         return students.filter { st ->
-            val matchesClass = classNameFilter.isNullOrBlank() || st.className.equals(classNameFilter, ignoreCase = true)
-            val matchesSection = sectionFilter.isNullOrBlank() || st.section.equals(sectionFilter, ignoreCase = true)
+            val matchesClass = classNameFilter.isNullOrBlank() ||
+                st.className.equals(classNameFilter, ignoreCase = true) ||
+                aliasSet.classesMatch(st.className, classNameFilter)
+            val matchesSection = sectionFilter.isNullOrBlank() ||
+                st.section.equals(sectionFilter, ignoreCase = true) ||
+                aliasSet.sectionsMatch(st.section, sectionFilter, st.className)
             val matchesStatus = when (statusFilter) {
                 StudentRegisterStatusFilter.ACTIVE_ONLY -> st.isActiveStatus
-                StudentRegisterStatusFilter.LEFT_ONLY -> !st.isActiveStatus
+                StudentRegisterStatusFilter.LEFT_ONLY -> st.isLeft
+                StudentRegisterStatusFilter.ARCHIVED_ONLY -> st.isArchived
                 StudentRegisterStatusFilter.ALL -> true
             }
             val matchesTransport = when (transportFilter) {
@@ -1283,7 +1309,8 @@ object FeeCollectionEngine {
         studentDocId: String,
         override: StudentFeeOverride?,
         receiptsForStudent: List<FeeReceiptRecord>,
-        routes: List<TransportRouteRecord> = emptyList()
+        routes: List<TransportRouteRecord> = emptyList(),
+        aliasSet: NameAliasSet = NameAliasSet.EMPTY
     ): StudentFeeAccountSummary {
         val activeReceipts = receiptsForStudent.filter {
             it.schoolId == structure.schoolId &&
@@ -1372,7 +1399,8 @@ object FeeCollectionEngine {
                 monthCode = monthUpper,
                 headType = FeeHeadType.TUITION,
                 paidByCellKey = paidByCellKey,
-                concByCellKey = concByCellKey
+                concByCellKey = concByCellKey,
+                aliasSet = aliasSet
             )
             val inTransportWindow = student.usesTransport && (mIdx in startIdx..endIdx)
             val scheduledTransportAmountForMonth = when {
@@ -1390,7 +1418,8 @@ object FeeCollectionEngine {
                     paidByCellKey = paidByCellKey,
                     concByCellKey = concByCellKey,
                     inTransportChargeWindow = inTransportWindow,
-                    resolvedTransportRateForMonth = scheduledTransportAmountForMonth
+                    resolvedTransportRateForMonth = scheduledTransportAmountForMonth,
+                    aliasSet = aliasSet
                 )
             } else null
 
@@ -1402,7 +1431,8 @@ object FeeCollectionEngine {
                     monthCode = monthUpper,
                     headType = examHead,
                     paidByCellKey = paidByCellKey,
-                    concByCellKey = concByCellKey
+                    concByCellKey = concByCellKey,
+                    aliasSet = aliasSet
                 )
                 if (cell.state != FeeCellState.NOT_APPLICABLE) cell else null
             }
@@ -1497,7 +1527,8 @@ object FeeCollectionEngine {
         paidByCellKey: Map<String, Int>,
         concByCellKey: Map<String, Int>,
         inTransportChargeWindow: Boolean = student.usesTransport,
-        resolvedTransportRateForMonth: Int = student.transportMonthlyAmount.coerceAtLeast(0)
+        resolvedTransportRateForMonth: Int = student.transportMonthlyAmount.coerceAtLeast(0),
+        aliasSet: NameAliasSet = NameAliasSet.EMPTY
     ): StudentFeeGridCell {
         val cellKey = "$monthCode|${headType.key}"
         val paid = (paidByCellKey[cellKey] ?: 0).coerceAtLeast(0)
@@ -1510,7 +1541,7 @@ object FeeCollectionEngine {
                 structure.chargedTransportMonths.any { it.equals(monthCode, ignoreCase = true) }
             FeeHeadType.EXAM_UT1, FeeHeadType.EXAM_UT2, FeeHeadType.EXAM_HY, FeeHeadType.EXAM_YEARLY -> {
                 val cfg = structure.examFees.firstOrNull { it.examHeadKey.equals(headType.key, ignoreCase = true) }
-                cfg != null && cfg.monthCode.equals(monthCode, ignoreCase = true) && cfg.amountForClass(student.className) > 0
+                cfg != null && cfg.monthCode.equals(monthCode, ignoreCase = true) && cfg.amountForClass(student.className, aliasSet) > 0
             }
             FeeHeadType.PREVIOUS_SESSION_DUE -> false
         }
@@ -1523,7 +1554,7 @@ object FeeCollectionEngine {
             !isChargedMonth -> 0
             overriddenAmount != null -> overriddenAmount.coerceAtLeast(0)
             headType == FeeHeadType.TRANSPORT -> resolvedTransportRateForMonth.coerceAtLeast(0)
-            else -> structure.scheduledClassAmountForCell(student.className, monthCode, headType)
+            else -> structure.scheduledClassAmountForCell(student.className, monthCode, headType, aliasSet)
         }
 
         // Months already paid or partly paid are NEVER removed from the grid
@@ -1958,15 +1989,18 @@ object FeeReportsAndQueueEngine {
         monthFilter: String? = null,
         feeHeadFilter: FeeHeadType? = null,
         minimumDueAmount: Int = 1,
-        includeLeftStudents: Boolean = false
+        includeLeftStudents: Boolean = false,
+        routes: List<TransportRouteRecord> = emptyList(),
+        aliasSet: NameAliasSet = NameAliasSet.EMPTY
     ): List<StudentDuesListRow> {
         val receiptsByStudent = receipts.groupBy { it.studentId }
         return studentsWithDocIds
             .filter { (_, st) ->
                 st.session.equals(structure.session, ignoreCase = true) &&
+                    !st.isArchived &&
                     (includeLeftStudents || st.isActiveStatus) &&
-                    (classNameFilter.isNullOrBlank() || st.className.equals(classNameFilter, ignoreCase = true)) &&
-                    (sectionFilter.isNullOrBlank() || st.section.equals(sectionFilter, ignoreCase = true))
+                    (classNameFilter.isNullOrBlank() || aliasSet.classesMatch(st.className, classNameFilter)) &&
+                    (sectionFilter.isNullOrBlank() || aliasSet.sectionsMatch(st.section, sectionFilter, st.className))
             }
             .mapNotNull { (stuDocId, student) ->
                 val account = FeeCollectionEngine.computeStudentFeeAccount(
@@ -1974,7 +2008,9 @@ object FeeReportsAndQueueEngine {
                     student = student,
                     studentDocId = stuDocId,
                     override = overridesByStudentDocId[stuDocId],
-                    receiptsForStudent = receiptsByStudent[stuDocId].orEmpty()
+                    receiptsForStudent = receiptsByStudent[stuDocId].orEmpty(),
+                    routes = routes,
+                    aliasSet = aliasSet
                 )
                 val matchingCells = account.allCells.filter { cell ->
                     cell.remainingDue > 0 &&

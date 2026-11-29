@@ -312,7 +312,8 @@ object ResultAnalysisAccessEvaluator {
         allClasses: List<String>,
         subjectsByClass: Map<String, List<String>>,
         allStudents: List<StudentEntity>,
-        allMarks: List<MarkEntity>
+        allMarks: List<MarkEntity>,
+        aliasSet: NameAliasSet = NameAliasSet.EMPTY
     ): ResultAnalysisScopedData {
         if (!canViewResultAnalysis(member, schoolDocId)) {
             return ResultAnalysisScopedData(
@@ -329,7 +330,7 @@ object ResultAnalysisAccessEvaluator {
         val sessionStudents = allStudents.filter { st ->
             st.schoolId == schoolStableId &&
                 st.session.equals(session, ignoreCase = true) &&
-                (st.isActiveStatus || !sessionMarksByStudent[st.id].isNullOrEmpty())
+                (st.isActiveStatus || (!st.isArchived && !sessionMarksByStudent[st.id].isNullOrEmpty()))
         }
 
         val isTeacher = Phase7AccessEvaluator.isTeacherRestricted(member)
@@ -338,14 +339,17 @@ object ResultAnalysisAccessEvaluator {
             val subjectsByClsSec = linkedMapOf<Pair<String, String>, List<String>>()
             for (cls in allClasses) {
                 val secs = sessionStudents
-                    .filter { it.className.equals(cls, ignoreCase = true) }
-                    .map { it.section.trim().uppercase().ifBlank { "A" } }
+                    .filter { aliasSet.classesMatch(it.className, cls) }
+                    .map { aliasSet.canonicalSectionName(it.section.trim().ifBlank { "A" }, cls) }
                     .distinct()
                     .sorted()
                     .ifEmpty { listOf("A") }
                 sectionsByClass[cls] = secs
-                val subs = subjectsByClass[cls].orEmpty()
+                val subs = (aliasSet.findByClassNameKey(subjectsByClass, cls) ?: subjectsByClass[cls].orEmpty())
+                    .map { aliasSet.canonicalSubjectName(it) }
+                    .distinct()
                 secs.forEach { sec ->
+                    subjectsByClsSec[aliasSet.canonicalClassName(cls).lowercase(Locale.US) to sec] = subs
                     subjectsByClsSec[cls.lowercase(Locale.US) to sec] = subs
                 }
             }
@@ -365,7 +369,8 @@ object ResultAnalysisAccessEvaluator {
             member = member,
             teacherScope = teacherScope,
             schoolDocId = schoolDocId,
-            allSchoolClasses = allClasses
+            allSchoolClasses = allClasses,
+            aliasSet = aliasSet
         )
         val sectionsByClass = linkedMapOf<String, List<String>>()
         val subjectsByClsSec = linkedMapOf<Pair<String, String>, List<String>>()
@@ -373,8 +378,8 @@ object ResultAnalysisAccessEvaluator {
 
         for (cls in allowedClasses) {
             val rawSections = sessionStudents
-                .filter { it.className.equals(cls, ignoreCase = true) }
-                .map { it.section.trim().uppercase().ifBlank { "A" } }
+                .filter { aliasSet.classesMatch(it.className, cls) }
+                .map { aliasSet.canonicalSectionName(it.section.trim().ifBlank { "A" }, cls) }
                 .distinct()
                 .sorted()
                 .ifEmpty { DefaultSchoolTemplate.defaultSections }
@@ -383,8 +388,12 @@ object ResultAnalysisAccessEvaluator {
                 teacherScope = teacherScope,
                 schoolDocId = schoolDocId,
                 className = cls,
-                allSections = rawSections
+                allSections = rawSections,
+                aliasSet = aliasSet
             )
+            val classSubs = (aliasSet.findByClassNameKey(subjectsByClass, cls) ?: subjectsByClass[cls].orEmpty())
+                .map { aliasSet.canonicalSubjectName(it) }
+                .distinct()
             val nonEmptySecs = allowedSecs.filter { sec ->
                 val subs = Phase7AccessEvaluator.allowedSubjectsForMarks(
                     member = member,
@@ -392,11 +401,13 @@ object ResultAnalysisAccessEvaluator {
                     schoolDocId = schoolDocId,
                     className = cls,
                     section = sec,
-                    allSubjects = subjectsByClass[cls].orEmpty()
+                    allSubjects = classSubs,
+                    aliasSet = aliasSet
                 )
                 if (subs.isNotEmpty()) {
-                    val key = cls.lowercase(Locale.US) to sec.uppercase(Locale.US)
+                    val key = aliasSet.canonicalClassName(cls).lowercase(Locale.US) to sec.uppercase(Locale.US)
                     subjectsByClsSec[key] = subs
+                    subjectsByClsSec[cls.lowercase(Locale.US) to sec.uppercase(Locale.US)] = subs
                     allowedPairKeys.add(key)
                     true
                 } else {
@@ -410,15 +421,18 @@ object ResultAnalysisAccessEvaluator {
 
         val finalClasses = allowedClasses.filter { it in sectionsByClass }
         val scopedStudents = sessionStudents.filter { st ->
-            val key = st.className.trim().lowercase(Locale.US) to st.section.trim().uppercase(Locale.US).ifBlank { "A" }
-            key in allowedPairKeys
+            val canonCls = aliasSet.canonicalClassName(st.className)
+            val canonSec = aliasSet.canonicalSectionName(st.section.trim().ifBlank { "A" }, canonCls)
+            (canonCls.lowercase(Locale.US) to canonSec) in allowedPairKeys
         }
         val studentById = scopedStudents.associateBy { it.id }
         val scopedMarks = allMarks.filter { mark ->
             val st = studentById[mark.studentId] ?: return@filter false
-            val key = st.className.trim().lowercase(Locale.US) to st.section.trim().uppercase(Locale.US).ifBlank { "A" }
+            val canonCls = aliasSet.canonicalClassName(st.className)
+            val canonSec = aliasSet.canonicalSectionName(st.section.trim().ifBlank { "A" }, canonCls)
+            val key = canonCls.lowercase(Locale.US) to canonSec
             val allowedSubs = subjectsByClsSec[key].orEmpty()
-            allowedSubs.any { it.equals(mark.subjectName.trim(), ignoreCase = true) }
+            allowedSubs.any { aliasSet.subjectsMatch(it, mark.subjectName) }
         }
 
         return ResultAnalysisScopedData(
@@ -441,11 +455,14 @@ object Phase17ResultAnalysisEngine {
 
     fun subjectsForStudent(
         student: StudentEntity,
-        scopedData: ResultAnalysisScopedData
+        scopedData: ResultAnalysisScopedData,
+        aliasSet: NameAliasSet = NameAliasSet.EMPTY
     ): List<String> {
-        val sec = student.section.trim().uppercase(Locale.US).ifBlank { "A" }
-        return scopedData.subjectsByClassSection[student.className.trim().lowercase(Locale.US) to sec]
-            .orEmpty()
+        val canonCls = aliasSet.canonicalClassName(student.className)
+        val canonSec = aliasSet.canonicalSectionName(student.section.trim().ifBlank { "A" }, canonCls)
+        return scopedData.subjectsByClassSection[canonCls.lowercase(Locale.US) to canonSec]
+            ?: scopedData.subjectsByClassSection[student.className.trim().lowercase(Locale.US) to student.section.trim().uppercase(Locale.US).ifBlank { "A" }]
+            ?: emptyList()
     }
 
     fun evaluateStudentForExam(
@@ -661,27 +678,31 @@ object Phase17ResultAnalysisEngine {
         comparisonMode: ClassComparisonMode = ClassComparisonMode.BY_SECTION,
         classAssignments: List<ClassSectionAssignment> = emptyList(),
         teachers: List<TeacherProfile> = emptyList(),
-        classOrder: List<String> = emptyList()
+        classOrder: List<String> = emptyList(),
+        aliasSet: NameAliasSet = NameAliasSet.EMPTY
     ): ResultAnalysisBundle {
         val cleanClass = selectedClass?.trim()?.takeIf { it.isNotEmpty() && !it.equals("ALL", ignoreCase = true) }
         val cleanSection = selectedSection?.trim()?.uppercase(Locale.US)?.takeIf { it.isNotEmpty() && it != "ALL" }
 
         val marksByStudentLookup: Map<Long, Map<Pair<String, String>, String>> = scopedData.scopedMarks
             .groupBy { it.studentId }
-            .mapValues { (_, list) -> list.associate { (it.subjectName to it.componentKey) to it.rawValue } }
+            .mapValues { (_, list) ->
+                val raw = list.associate { (it.subjectName to it.componentKey) to it.rawValue }
+                aliasSet.resolveMarksMapWithAliases(raw)
+            }
 
         val filteredStudents = scopedData.scopedStudents
             .filter { st ->
-                val clsOk = cleanClass == null || st.className.equals(cleanClass, ignoreCase = true)
-                val secOk = cleanSection == null || st.section.trim().uppercase(Locale.US) == cleanSection
+                val clsOk = cleanClass == null || aliasSet.classesMatch(st.className, cleanClass)
+                val secOk = cleanSection == null || aliasSet.sectionsMatch(st.section, cleanSection, st.className)
                 clsOk && secOk
             }
-            .sortedWith(compareBy<StudentEntity>({ classSortIndex(it.className, classOrder) }, { it.section }, { it.rollNo }, { it.name.lowercase(Locale.US) }))
+            .sortedWith(compareBy<StudentEntity>({ classSortIndex(aliasSet.canonicalClassName(it.className), classOrder) }, { aliasSet.canonicalSectionName(it.section, it.className) }, { it.rollNo }, { it.name.lowercase(Locale.US) }))
 
         val evaluatedInFilter = filteredStudents.map { st ->
             evaluateStudentForExam(
                 student = st,
-                subjects = subjectsForStudent(st, scopedData),
+                subjects = subjectsForStudent(st, scopedData, aliasSet),
                 marksBySubjectAndKey = marksByStudentLookup[st.id].orEmpty(),
                 examFilter = examFilter,
                 passPercent = passPercent
@@ -695,7 +716,7 @@ object Phase17ResultAnalysisEngine {
             scopedData.scopedStudents.map { st ->
                 evaluateStudentForExam(
                     student = st,
-                    subjects = subjectsForStudent(st, scopedData),
+                    subjects = subjectsForStudent(st, scopedData, aliasSet),
                     marksBySubjectAndKey = marksByStudentLookup[st.id].orEmpty(),
                     examFilter = examFilter,
                     passPercent = passPercent
@@ -712,7 +733,7 @@ object Phase17ResultAnalysisEngine {
         val topperPool = when (topperScope) {
             TopperScope.SECTION -> evaluatedInFilter
             TopperScope.CLASS -> if (cleanClass != null) {
-                evaluatedAllSchool.filter { it.student.className.equals(cleanClass, ignoreCase = true) }
+                evaluatedAllSchool.filter { aliasSet.classesMatch(it.student.className, cleanClass) }
             } else {
                 evaluatedInFilter
             }
@@ -729,7 +750,8 @@ object Phase17ResultAnalysisEngine {
             schoolDocId = schoolDocId,
             classAssignments = classAssignments,
             teachers = teachers,
-            passPercent = passPercent
+            passPercent = passPercent,
+            aliasSet = aliasSet
         )
 
         val weakStudents = computeWeakStudents(
@@ -890,7 +912,8 @@ object Phase17ResultAnalysisEngine {
         schoolDocId: String,
         classAssignments: List<ClassSectionAssignment>,
         teachers: List<TeacherProfile>,
-        passPercent: Int
+        passPercent: Int,
+        aliasSet: NameAliasSet = NameAliasSet.EMPTY
     ): List<SubjectAnalysisRow> {
         if (evaluatedStudents.isEmpty()) return emptyList()
         val teacherById = teachers.associateBy { it.id }
@@ -901,8 +924,9 @@ object Phase17ResultAnalysisEngine {
 
         for (stuRes in evaluatedStudents) {
             for (subMetric in stuRes.subjects) {
-                val key = subMetric.subjectName.trim().lowercase(Locale.US)
-                canonicalNames.putIfAbsent(key, subMetric.subjectName.trim())
+                val canon = aliasSet.canonicalSubjectName(subMetric.subjectName)
+                val key = canon.lowercase(Locale.US)
+                canonicalNames.putIfAbsent(key, canon)
                 metricsBySubject.getOrPut(key) { mutableListOf() }.add(stuRes.student to subMetric)
             }
         }
@@ -923,14 +947,17 @@ object Phase17ResultAnalysisEngine {
             val maxPerStu = appeared.firstOrNull()?.second?.maxMarks ?: pairs.firstOrNull()?.second?.maxMarks ?: 0
 
             val classSecPairsInSubject = pairs.map {
-                it.first.className.trim() to it.first.section.trim().uppercase(Locale.US).ifBlank { "A" }
+                val c = aliasSet.canonicalClassName(it.first.className)
+                val s = aliasSet.canonicalSectionName(it.first.section.trim().ifBlank { "A" }, c)
+                c to s
             }.distinct()
             val teacherLabel = resolveSubjectTeachersLabel(
                 schoolDocId = schoolDocId,
                 subjectName = displayName,
                 classSections = classSecPairsInSubject,
                 classAssignments = classAssignments,
-                teacherById = teacherById
+                teacherById = teacherById,
+                aliasSet = aliasSet
             )
 
             SubjectAnalysisRow(
@@ -950,7 +977,6 @@ object Phase17ResultAnalysisEngine {
                 lowestPercent = lowItem?.second?.percentage ?: 0.0
             )
         }.sortedWith(
-            // Sort weakest subject first! (Subjects with 0 appeared pushed after active subjects? Wait: active subjects weakest-first, pending-only at bottom)
             compareBy<SubjectAnalysisRow>(
                 { it.appearedCount == 0 },
                 { it.passPercent },
@@ -966,17 +992,18 @@ object Phase17ResultAnalysisEngine {
         subjectName: String,
         classSections: List<Pair<String, String>>,
         classAssignments: List<ClassSectionAssignment>,
-        teacherById: Map<String, TeacherProfile>
+        teacherById: Map<String, TeacherProfile>,
+        aliasSet: NameAliasSet = NameAliasSet.EMPTY
     ): String {
         val entries = linkedSetOf<Pair<String, String>>() // teacherName to "className-section"
         for ((cls, sec) in classSections) {
             val ca = classAssignments.firstOrNull {
                 it.schoolId == schoolDocId &&
-                    it.className.equals(cls, ignoreCase = true) &&
-                    it.section.equals(sec, ignoreCase = true)
+                    aliasSet.classesMatch(it.className, cls) &&
+                    aliasSet.sectionsMatch(it.section, sec, cls)
             } ?: continue
             val sa = ca.subjectAssignments.firstOrNull {
-                it.subjectName.equals(subjectName, ignoreCase = true)
+                aliasSet.subjectsMatch(it.subjectName, subjectName)
             } ?: continue
             val tName = (teacherById[sa.teacherId]?.name ?: sa.teacherId).trim()
             if (tName.isNotEmpty()) {
@@ -1118,10 +1145,14 @@ object Phase17ResultAnalysisEngine {
         student: StudentEntity,
         scopedData: ResultAnalysisScopedData,
         marksForStudent: List<MarkEntity>,
-        passPercent: Int = 33
+        passPercent: Int = 33,
+        aliasSet: NameAliasSet = NameAliasSet.EMPTY
     ): StudentProgressReport {
-        val subjects = subjectsForStudent(student, scopedData)
-        val marksMap = marksForStudent.associate { (it.subjectName to it.componentKey) to it.rawValue }
+        val subjects = subjectsForStudent(student, scopedData, aliasSet)
+        val marksMap = aliasSet.resolveMarksMapWithAliases(
+            rawMarks = marksForStudent.associate { (it.subjectName to it.componentKey) to it.rawValue },
+            preferredSubjects = subjects
+        )
 
         val evalByExam = ResultAnalysisExamFilter.entries.associateWith { exam ->
             evaluateStudentForExam(

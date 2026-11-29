@@ -24,8 +24,8 @@ class MainActivity : ComponentActivity() {
             val appearanceSettings by appearanceStore.settings.collectAsStateWithLifecycle()
             CompositionLocalProvider(LocalAppearanceController provides appearanceStore) {
                 SchoolAppTheme(
-                    themeMode = appearanceSettings.themeMode,
-                    simpleLook = appearanceSettings.simpleLook
+                    darkTheme = appearanceSettings.darkMode,
+                    liquidGlass = appearanceSettings.liquidGlass
                 ) {
                     SchoolReportCardApp()
                 }

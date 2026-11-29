@@ -125,8 +125,7 @@ enum class SectionCardGroup(
     FINANCE_ACCOUNTS("Fees & Accounts", "शुल्क व लेखा"),
     FINANCE_OPS("Campus Operations", "परिसर संचालन"),
     MANAGE_ORG("Organisation & Members", "संगठन व सदस्य"),
-    MANAGE_DATA("Subscription & Backup", "सदस्यता व बैकअप"),
-    MANAGE_TOOLS("Developer Tools", "डेवलपर टूल्स")
+    MANAGE_DATA("Subscription & Backup", "सदस्यता व बैकअप")
 }
 
 data class RouteInfo(
@@ -896,26 +895,6 @@ object AppNavigationRegistry {
                 }
             }
         ),
-        RouteInfo(
-            route = AppRoutes.ROUTE_DESIGN_PREVIEW,
-            parentSection = NavSection.MANAGE,
-            isTopLevelDestination = false,
-            titleEn = "Design Preview (Debug)",
-            titleHi = "डिज़ाइन प्रीव्यू (Debug)",
-            controllingModule = null,
-            needsSchool = false,
-            group = SectionCardGroup.MANAGE_TOOLS,
-            sortOrder = 90,
-            icon = Icons.Default.Palette,
-            testTag = "section_card_design_preview",
-            viewOnlyDescriptionEn = "Inspect D1 glass components, dark mode & 320dp layout",
-            editDescriptionEn = "Inspect D1 glass components, dark mode & 320dp layout",
-            viewOnlyDescriptionHi = "D1 ग्लास कंपोनेंट्स व लेआउट प्रीव्यू देखें",
-            editDescriptionHi = "D1 ग्लास कंपोनेंट्स व लेआउट प्रीव्यू देखें",
-            canEditResolver = { false },
-            canAccess = { BuildConfig.DEBUG }
-        ),
-
         // ==================== SETTINGS GROUP SUB-ROUTES (8) ====================
         RouteInfo(
             route = AppRoutes.ROUTE_SETTINGS_SCHOOL_PROFILE,

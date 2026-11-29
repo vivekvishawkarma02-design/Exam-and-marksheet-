@@ -3,6 +3,7 @@ package com.example.data.cloud
 import com.example.domain.AppModule
 import com.example.domain.ClassSectionAssignment
 import com.example.domain.DayOfWeekCode
+import com.example.domain.EntityLinkedRecordsSummary
 import com.example.domain.MemberAccessProfile
 import com.example.domain.OrgAccessEvaluator
 import com.example.domain.PeriodSlot
@@ -300,8 +301,16 @@ class Phase4Repository(
     fun deleteTeacher(
         orgId: String,
         teacher: TeacherProfile,
-        allAssignments: List<ClassSectionAssignment>
+        allAssignments: List<ClassSectionAssignment>,
+        blockingSummary: EntityLinkedRecordsSummary? = null
     ): Result<Unit> {
+        if (blockingSummary != null && !blockingSummary.canHardDelete) {
+            return Result.failure(
+                IllegalStateException(
+                    "Cannot delete '${teacher.name}' while ${blockingSummary.totalLinkedRecords} linked record(s) exist. Deactivate the teacher instead."
+                )
+            )
+        }
         val guardError = Phase4Validator.canDeleteTeacher(teacher.id, allAssignments)
         if (guardError != null) {
             return Result.failure(IllegalStateException(guardError))

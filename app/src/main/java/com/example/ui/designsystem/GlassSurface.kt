@@ -37,23 +37,23 @@ enum class GlassIntensity {
 }
 
 val GlassBlurActiveKey = SemanticsPropertyKey<Boolean>("GlassBlurActive")
-val GlassSimpleLookKey = SemanticsPropertyKey<Boolean>("GlassSimpleLook")
+val GlassLiquidEnabledKey = SemanticsPropertyKey<Boolean>("GlassLiquidEnabled")
 
 var SemanticsPropertyReceiver.glassBlurActive by GlassBlurActiveKey
-var SemanticsPropertyReceiver.glassSimpleLook by GlassSimpleLookKey
+var SemanticsPropertyReceiver.glassLiquidEnabled by GlassLiquidEnabledKey
 
 /**
- * Returns true only when glass styling is enabled AND the Android platform supports
+ * Returns true only when Liquid glass is enabled AND the Android platform supports
  * RenderEffect blur (Android 12 / API 31+).
  */
 fun isGlassBlurActive(
     glassStyle: GlassStyleConfig,
     sdkInt: Int = Build.VERSION.SDK_INT
-): Boolean = glassStyle.glassEnabled && sdkInt >= Build.VERSION_CODES.S
+): Boolean = glassStyle.glassEnabled && glassStyle.blurSupportedByDevice && sdkInt >= Build.VERSION_CODES.S
 
 /**
  * Ambient neutral + deep-blue/teal gradient backdrop designed to sit softly behind glass surfaces.
- * When Simple Look is active, falls back to the plain solid canvas background.
+ * When Liquid glass is off, falls back to the plain solid canvas background.
  */
 @Composable
 fun GlassBackdropCanvas(
@@ -85,12 +85,12 @@ fun GlassBackdropCanvas(
 }
 
 /**
- * Core translucent "liquid glass" container with automatic Simple Look & API < 31 fallbacks:
- * - Android 12+ (API 31+) with Simple Look OFF: blurs a dedicated backdrop layer behind crisp text,
+ * Core translucent "liquid glass" container with automatic solid & API < 31 fallbacks:
+ * - Android 12+ (API 31+) with Liquid glass ON: blurs a dedicated backdrop layer behind crisp text,
  *   overlays a high-contrast translucent tint and top specular highlight, and draws a thin light rim.
- * - Android 7–11 (API 24–30) with Simple Look OFF: renders the same layout with a calm translucent
+ * - Android 7–11 (API 24–30) with Liquid glass ON: renders the same layout with a calm translucent
  *   tinted surface and thin border (no RenderEffect blur crash or slowdown).
- * - Simple Look ON (or low-RAM default): removes all blur and renders a clean solid surface.
+ * - Liquid glass OFF (or low-RAM default): removes all blur and renders a clean solid surface.
  */
 @Composable
 fun GlassSurface(
@@ -138,7 +138,7 @@ fun GlassSurface(
             .clip(shape)
             .semantics {
                 glassBlurActive = blurActive
-                glassSimpleLook = glass.simpleLook
+                glassLiquidEnabled = glass.liquidGlass
             },
         propagateMinConstraints = true
     ) {

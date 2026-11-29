@@ -29,6 +29,7 @@ import com.example.data.cloud.CloudClassGroupItem
 import com.example.data.cloud.CloudInviteCode
 import com.example.data.cloud.CloudJoinRequest
 import com.example.data.cloud.CloudMarkEditLog
+import com.example.data.cloud.CloudMarkRecord
 import com.example.data.cloud.CloudMember
 import com.example.data.cloud.CloudOrganisation
 import com.example.data.cloud.CloudPhase4Snapshot
@@ -138,6 +139,7 @@ import com.example.domain.ClassSectionAssignment
 import com.example.domain.DayOfWeekCode
 import com.example.domain.DefaultSchoolTemplate
 import com.example.domain.DefaultSubjects
+import com.example.domain.EntityDeletionAnalyzer
 import com.example.domain.ExamType
 import com.example.domain.LeaveReason
 import com.example.domain.LeaveStatus
@@ -150,6 +152,8 @@ import com.example.domain.MarkValidationResult
 import com.example.domain.MemberAccessProfile
 import com.example.domain.MemberPermissions
 import com.example.domain.MemberStatus
+import com.example.domain.NameAliasResolver
+import com.example.domain.NameAliasSet
 import com.example.domain.OfflineSyncEngine
 import com.example.domain.OrgAccessEvaluator
 import com.example.domain.OrgRole
@@ -160,6 +164,7 @@ import com.example.domain.Phase4Validator
 import com.example.domain.Phase6ConflictNotice
 import com.example.domain.Phase6DateUtils
 import com.example.domain.Phase7AccessEvaluator
+import com.example.domain.RenameTargetType
 import com.example.domain.ReportCalculations
 import com.example.domain.ReportReadinessEngine
 import com.example.domain.ReportType
@@ -630,13 +635,33 @@ data class SchoolUiState(
         gatePasses = gatePasses
     )
 
+    fun aliasSetForSchool(schoolDocId: String = activeSchoolDocId): NameAliasSet =
+        schoolRecordsByDocId[schoolDocId]?.let { rec ->
+            NameAliasSet.fromRecords(
+                records = rec.renameAliases,
+                currentClassNames = rec.classes.map { it.name },
+                currentSubjectNames = rec.classGroups.flatMap { it.subjects }
+            )
+        } ?: NameAliasSet.EMPTY
+
+    val allAliasSetsBySchoolId: Map<String, NameAliasSet>
+        get() = schoolRecordsByDocId.mapValues { (_, rec) ->
+            NameAliasSet.fromRecords(
+                records = rec.renameAliases,
+                currentClassNames = rec.classes.map { it.name },
+                currentSubjectNames = rec.classGroups.flatMap { it.subjects }
+            )
+        }
+
     fun diaryNotWrittenTodayForActiveSchool(
         todayIso: String = Phase6DateUtils.todayIso(),
         schoolDocId: String = activeSchoolDocId
     ): List<DiaryMissingClassSection> {
         val schLongId = schoolRecordsByDocId[schoolDocId]?.stableId ?: activeSchool.id
         val clsOrder = classesForSchool(schLongId).map { it.name }
-        val activeStu = allStudents.filter { it.schoolId == schLongId && it.session == filter.session }
+        val activeStu = allStudents.filter {
+            it.schoolId == schLongId && it.session == filter.session && !it.isArchived
+        }
         return Phase18DiaryAndBirthdayEngine.computeDiaryNotWrittenToday(
             schoolId = schoolDocId,
             session = filter.session,
@@ -646,7 +671,8 @@ data class SchoolUiState(
             classAssignments = classAssignments,
             teachers = effectivePhase12Teachers,
             allDiaryEntries = classDiaryEntries,
-            classOrder = clsOrder
+            classOrder = clsOrder,
+            aliasSet = aliasSetForSchool(schoolDocId)
         )
     }
 
@@ -657,7 +683,9 @@ data class SchoolUiState(
         val schLongId = schoolRecordsByDocId[schoolDocId]?.stableId ?: activeSchool.id
         val schName = schoolRecordsByDocId[schoolDocId]?.name ?: activeSchool.name
         val clsOrder = classesForSchool(schLongId).map { it.name }
-        val activeStu = allStudents.filter { it.schoolId == schLongId && it.session == filter.session }
+        val activeStu = allStudents.filter {
+            it.schoolId == schLongId && it.session == filter.session && !it.isArchived
+        }
         val allTeachersForSchool = effectivePhase12Teachers.filter {
             it.schoolIds.isEmpty() || schoolDocId in it.schoolIds
         }
@@ -674,7 +702,8 @@ data class SchoolUiState(
             classOrder = clsOrder,
             windowDays = 7,
             schoolName = schName,
-            useHindiTemplate = phase10HindiLabels
+            useHindiTemplate = phase10HindiLabels,
+            aliasSet = aliasSetForSchool(schoolDocId)
         )
     }
 
@@ -786,7 +815,8 @@ data class SchoolUiState(
         schoolClasses = schoolClasses,
         authorizedPickups = authorizedPickups,
         defaultSchoolDocId = schoolDocId,
-        defaultSession = session
+        defaultSession = session,
+        aliasSet = aliasSetForSchool(schoolDocId)
     )
 
     /**
@@ -896,7 +926,8 @@ data class SchoolUiState(
             stockTransactions = stockTransactions,
             transportVehicleDocs = transportVehicleDocuments,
             transportRoutes = transportRoutes,
-            isFirstTimeGuideSkipped = isFirstTimeGuideSkipped
+            isFirstTimeGuideSkipped = isFirstTimeGuideSkipped,
+            aliasSet = aliasSetForSchool(activeSchDocId)
         )
     }
 
@@ -953,7 +984,8 @@ data class SchoolUiState(
             studentDocId = stuDocId,
             override = override,
             receiptsForStudent = feeReceipts,
-            routes = transportRoutes
+            routes = transportRoutes,
+            aliasSet = aliasSetForSchool(schDocId)
         )
     }
 
@@ -1074,28 +1106,39 @@ data class SchoolUiState(
         }
         return visibleSchools.map { sch ->
             val schDocId = schoolDocIdByLongId[sch.id].orEmpty()
+            val aliases = aliasSetForSchool(schDocId)
             val cal = calendarForSchool(schDocId, filter.session)
             val dayStatus = SchoolCalendarEngine.dayStatus(cal, todayIso)
-            val schStudents = allStudents.filter { it.schoolId == sch.id && it.session == filter.session }
+            val schStudents = allStudents.filter {
+                it.schoolId == sch.id && it.session == filter.session && !it.isArchived
+            }
             val sectionsFromStudents = schStudents
-                .map { it.className to it.section.uppercase().ifBlank { "A" } }
+                .map {
+                    val c = aliases.canonicalClassName(it.className)
+                    val s = aliases.canonicalSectionName(it.section.ifBlank { "A" }, c)
+                    c to s.uppercase()
+                }
                 .distinct()
             val sectionsFromAssignments = classAssignments
                 .filter { it.schoolId == schDocId }
-                .map { it.className to it.section.uppercase().ifBlank { "A" } }
+                .map {
+                    val c = aliases.canonicalClassName(it.className)
+                    val s = aliases.canonicalSectionName(it.section.ifBlank { "A" }, c)
+                    c to s.uppercase()
+                }
                 .distinct()
             val allSections = (sectionsFromStudents + sectionsFromAssignments).distinct()
                 .sortedWith(compareBy({ it.first.lowercase() }, { it.second }))
 
             val sectionStatuses = allSections.map { (cls, sec) ->
                 val secStudentsCount = schStudents.count {
-                    it.className.equals(cls, ignoreCase = true) && it.section.equals(sec, ignoreCase = true)
+                    aliases.classesMatch(it.className, cls) && aliases.sectionsMatch(it.section, sec, cls)
                 }
                 val sheet = studentAttendanceSheets.firstOrNull {
                     it.schoolId == schDocId &&
                         it.session.equals(filter.session, ignoreCase = true) &&
-                        it.className.equals(cls, ignoreCase = true) &&
-                        it.section.equals(sec, ignoreCase = true) &&
+                        aliases.classesMatch(it.className, cls) &&
+                        aliases.sectionsMatch(it.section, sec, cls) &&
                         it.date == todayIso
                 }
                 SectionDailyAttendanceStatus(
@@ -1135,21 +1178,25 @@ data class SchoolUiState(
         return scope.classTeacherSections.mapNotNull { key ->
             val parts = key.split("|")
             if (parts.size != 3) return@mapNotNull null
-            val (schDocId, cls, sec) = parts
+            val (schDocId, rawCls, rawSec) = parts
             if (!OrgAccessEvaluator.canAccessSchool(accessProfile, schDocId)) return@mapNotNull null
+            val aliases = aliasSetForSchool(schDocId)
+            val cls = aliases.canonicalClassName(rawCls)
+            val sec = aliases.canonicalSectionName(rawSec, cls)
             val schName = schoolRecordsByDocId[schDocId]?.name ?: activeSchool.name
             val schLongId = schoolRecordsByDocId[schDocId]?.stableId ?: activeSchool.id
             val secStudentsCount = allStudents.count {
                 it.schoolId == schLongId &&
                     it.session == filter.session &&
-                    it.className.equals(cls, ignoreCase = true) &&
-                    it.section.equals(sec, ignoreCase = true)
+                    !it.isArchived &&
+                    aliases.classesMatch(it.className, cls) &&
+                    aliases.sectionsMatch(it.section, sec, cls)
             }
             val sheet = studentAttendanceSheets.firstOrNull {
                 it.schoolId == schDocId &&
                     it.session.equals(filter.session, ignoreCase = true) &&
-                    it.className.equals(cls, ignoreCase = true) &&
-                    it.section.equals(sec, ignoreCase = true) &&
+                    aliases.classesMatch(it.className, cls) &&
+                    aliases.sectionsMatch(it.section, sec, cls) &&
                     it.date == todayIso
             }
             SectionDailyAttendanceStatus(
@@ -1177,13 +1224,15 @@ data class SchoolUiState(
         endDate: String
     ): List<StudentRangeAttendanceSummaryRow> {
         val schLongId = schoolRecordsByDocId[schoolDocId]?.stableId ?: activeSchool.id
+        val aliases = aliasSetForSchool(schoolDocId)
         val cal = calendarForSchool(schoolDocId, filter.session)
         val students = allStudents
             .filter {
                 it.schoolId == schLongId &&
                     it.session == filter.session &&
-                    it.className.equals(className, ignoreCase = true) &&
-                    it.section.equals(section, ignoreCase = true)
+                    !it.isArchived &&
+                    aliases.classesMatch(it.className, className) &&
+                    aliases.sectionsMatch(it.section, section, className)
             }
             .mapNotNull { st ->
                 val docId = studentDocIdFor(st.id)
@@ -1212,7 +1261,7 @@ data class SchoolUiState(
         val schName = schoolRecordsByDocId[targetSchoolDocId]?.name ?: activeSchool.name
         val schLongId = schoolRecordsByDocId[targetSchoolDocId]?.stableId ?: activeSchool.id
         val students = allStudents
-            .filter { it.schoolId == schLongId && it.session == filter.session }
+            .filter { it.schoolId == schLongId && it.session == filter.session && !it.isArchived }
             .mapNotNull { st ->
                 val docId = studentDocIdFor(st.id)
                 if (docId.isBlank()) null else Triple(targetSchoolDocId, schName, docId to st)
@@ -1228,7 +1277,8 @@ data class SchoolUiState(
             thresholdPercent = thresholdPercent,
             schoolIdFilter = targetSchoolDocId,
             classNameFilter = classNameFilter,
-            sectionFilter = sectionFilter
+            sectionFilter = sectionFilter,
+            aliasSet = aliasSetForSchool(targetSchoolDocId)
         )
     }
 
@@ -1258,11 +1308,12 @@ data class SchoolUiState(
     }
 
     fun classTeacherNameForSection(schoolDocId: String, className: String, section: String): String {
+        val aliases = aliasSetForSchool(schoolDocId)
         val normSec = section.trim().uppercase().ifBlank { "A" }
         val assignment = classAssignments.firstOrNull {
             it.schoolId == schoolDocId &&
-                it.className.equals(className.trim(), ignoreCase = true) &&
-                it.section.equals(normSec, ignoreCase = true)
+                aliases.classesMatch(it.className, className) &&
+                aliases.sectionsMatch(it.section, normSec, className)
         }
         val fromPhase4 = assignment?.classTeacherId?.takeIf { it.isNotBlank() }?.let { ctId ->
             teachers.firstOrNull { it.id == ctId }?.name?.trim()
@@ -1270,7 +1321,10 @@ data class SchoolUiState(
         if (!fromPhase4.isNullOrBlank()) return fromPhase4
         val map = schoolRecordsByDocId[schoolDocId]?.classTeacherNamesBySection.orEmpty()
         return map["${className.trim()}|$normSec"]
-            ?: map.entries.firstOrNull { it.key.equals("${className.trim()}|$normSec", ignoreCase = true) }?.value
+            ?: map.entries.firstOrNull { (k, _) ->
+                val p = k.split("|")
+                p.size == 2 && aliases.classesMatch(p[0], className) && aliases.sectionsMatch(p[1], normSec, className)
+            }?.value
             ?: ""
     }
 
@@ -1283,7 +1337,8 @@ data class SchoolUiState(
         member = accessProfile,
         teacherScope = effectiveOwnTeacherScope,
         schoolDocId = activeSchoolDocId,
-        allSchoolClasses = activeSchoolClassNames
+        allSchoolClasses = activeSchoolClassNames,
+        aliasSet = aliasSetForSchool(activeSchoolDocId)
     )
 
     fun allowedSectionsForMarks(className: String): List<String> = Phase7AccessEvaluator.allowedSectionsForMarks(
@@ -1291,7 +1346,8 @@ data class SchoolUiState(
         teacherScope = effectiveOwnTeacherScope,
         schoolDocId = activeSchoolDocId,
         className = className,
-        allSections = availableSections
+        allSections = availableSections,
+        aliasSet = aliasSetForSchool(activeSchoolDocId)
     )
 
     fun allowedSubjectsForMarks(className: String, section: String): List<String> = Phase7AccessEvaluator.allowedSubjectsForMarks(
@@ -1300,7 +1356,8 @@ data class SchoolUiState(
         schoolDocId = activeSchoolDocId,
         className = className,
         section = section,
-        allSubjects = subjectsForClass(className)
+        allSubjects = subjectsForClass(className),
+        aliasSet = aliasSetForSchool(activeSchoolDocId)
     )
 
     fun canEditCoScholasticFor(student: StudentEntity): Boolean {
@@ -1311,7 +1368,8 @@ data class SchoolUiState(
             teacherScope = effectiveOwnTeacherScope,
             schoolDocId = schDocId,
             className = student.className,
-            section = student.section
+            section = student.section,
+            aliasSet = aliasSetForSchool(schDocId)
         )
     }
 
@@ -1322,7 +1380,8 @@ data class SchoolUiState(
             teacherScope = effectiveOwnTeacherScope,
             schoolDocId = activeSchoolDocId,
             className = className,
-            section = section
+            section = section,
+            aliasSet = aliasSetForSchool(activeSchoolDocId)
         )
     }
 
@@ -1336,7 +1395,7 @@ data class SchoolUiState(
             SchoolAcademicBundleForPending(
                 schoolDocId = activeSchoolDocId,
                 schoolName = activeSchool.name,
-                students = allStudents.filter { it.schoolId == activeSchool.id },
+                students = allStudents.filter { it.schoolId == activeSchool.id && !it.isArchived },
                 marks = allMarks,
                 subjectsByClass = subsByClass
             )
@@ -1364,7 +1423,8 @@ data class SchoolUiState(
             classFilter = classFilter,
             examFilter = examFilter,
             teacherIdFilter = teacherIdFilter,
-            restrictToTeacherScope = teacherScopeForFilter
+            restrictToTeacherScope = teacherScopeForFilter,
+            aliasesBySchoolId = allAliasSetsBySchoolId
         )
     }
 
@@ -1380,7 +1440,8 @@ data class SchoolUiState(
                 session = filter.session,
                 classAssignments = classAssignments,
                 teachers = teachers.ifEmpty { listOf(teacher) },
-                restrictToTeacherScope = scope ?: TeacherAccessScope(uid = currentMember?.uid.orEmpty())
+                restrictToTeacherScope = scope ?: TeacherAccessScope(uid = currentMember?.uid.orEmpty()),
+                aliasesBySchoolId = allAliasSetsBySchoolId
             )
         } else {
             emptyList()
@@ -1480,7 +1541,8 @@ data class SchoolUiState(
         cellsInSession = activeSessionTimetableCells,
         teachers = teachers,
         periodStructuresBySchool = effectivePeriodStructuresBySchool,
-        schoolNamesById = schoolNamesByDocId
+        schoolNamesById = schoolNamesByDocId,
+        aliasesBySchoolId = allAliasSetsBySchoolId
     )
 
     fun availableTimetableTeachers(): List<TeacherProfile> {
@@ -1501,13 +1563,26 @@ data class SchoolUiState(
 
     fun sectionsForSchoolClass(schoolId: Long, className: String): List<String> {
         val schoolDocId = schoolDocIdByLongId[schoolId].orEmpty()
+        val aliases = aliasSetForSchool(schoolDocId)
         val found = linkedSetOf("A")
-        allStudents.filter { it.schoolId == schoolId && it.className.equals(className, ignoreCase = true) }
-            .forEach { if (it.section.isNotBlank()) found.add(it.section.uppercase()) }
-        classAssignments.filter { it.schoolId == schoolDocId && it.className.equals(className, ignoreCase = true) }
-            .forEach { if (it.section.isNotBlank()) found.add(it.section.uppercase()) }
-        activeSessionTimetableCells.filter { it.schoolId == schoolDocId && it.className.equals(className, ignoreCase = true) }
-            .forEach { if (it.section.isNotBlank()) found.add(it.section.uppercase()) }
+        allStudents.filter {
+            it.schoolId == schoolId && !it.isArchived && aliases.classesMatch(it.className, className)
+        }.forEach {
+            val sec = aliases.canonicalSectionName(it.section, className).uppercase()
+            if (sec.isNotBlank()) found.add(sec)
+        }
+        classAssignments.filter {
+            it.schoolId == schoolDocId && aliases.classesMatch(it.className, className)
+        }.forEach {
+            val sec = aliases.canonicalSectionName(it.section, className).uppercase()
+            if (sec.isNotBlank()) found.add(sec)
+        }
+        activeSessionTimetableCells.filter {
+            it.schoolId == schoolDocId && aliases.classesMatch(it.className, className)
+        }.forEach {
+            val sec = aliases.canonicalSectionName(it.section, className).uppercase()
+            if (sec.isNotBlank()) found.add(sec)
+        }
         return found.sorted()
     }
 
@@ -1571,7 +1646,8 @@ data class SchoolUiState(
             section = student.section,
             subjectName = subjectName,
             openExamKeys = openExams,
-            componentKey = componentKey
+            componentKey = componentKey,
+            aliasSet = aliasSetForSchool(schDocId)
         )
     }
 
@@ -1602,12 +1678,18 @@ data class SchoolUiState(
         get() = activeSchoolClasses.map { it.name }
 
     val effectiveClassName: String
-        get() = activeSchoolClasses.firstOrNull { it.name.equals(filter.className, ignoreCase = true) }?.name
-            ?: activeSchoolClasses.firstOrNull()?.name
-            ?: filter.className
+        get() {
+            val aliases = aliasSetForSchool(activeSchoolDocId)
+            return activeSchoolClasses.firstOrNull { aliases.classesMatch(it.name, filter.className) }?.name
+                ?: activeSchoolClasses.firstOrNull()?.name
+                ?: aliases.canonicalClassName(filter.className)
+        }
 
-    fun classEntityForName(className: String, schoolId: Long = activeSchool.id): SchoolClassEntity? =
-        schoolClasses.firstOrNull { it.schoolId == schoolId && it.name.equals(className, ignoreCase = true) }
+    fun classEntityForName(className: String, schoolId: Long = activeSchool.id): SchoolClassEntity? {
+        val schDocId = schoolDocIdByLongId[schoolId].orEmpty()
+        val aliases = aliasSetForSchool(schDocId)
+        return schoolClasses.firstOrNull { it.schoolId == schoolId && aliases.classesMatch(it.name, className) }
+    }
 
     fun subjectsForGroupId(classGroupId: Long): List<SubjectEntity> =
         subjects.filter { it.classGroupId == classGroupId }.sortedBy { it.sortOrder }
@@ -1622,33 +1704,40 @@ data class SchoolUiState(
                 return DefaultSubjects.forTemplateKey(group.templateKey)
             }
         }
-        return DefaultSubjects.forTemplateKey(DefaultSchoolTemplate.inferDefaultGroupKeyForClass(className))
+        val canon = aliasSetForSchool(schoolDocIdByLongId[schoolId].orEmpty()).canonicalClassName(className)
+        return DefaultSubjects.forTemplateKey(DefaultSchoolTemplate.inferDefaultGroupKeyForClass(canon))
     }
 
     fun studentCountForSchool(schoolId: Long): Int =
-        allStudents.count { it.schoolId == schoolId }
+        allStudents.count { it.schoolId == schoolId && !it.isArchived }
 
     fun classCountForSchool(schoolId: Long): Int =
         schoolClasses.count { it.schoolId == schoolId }
 
-    fun studentCountForClass(schoolClass: SchoolClassEntity): Int =
-        allStudents.count {
+    fun studentCountForClass(schoolClass: SchoolClassEntity): Int {
+        val aliases = aliasSetForSchool(schoolDocIdByLongId[schoolClass.schoolId].orEmpty())
+        return allStudents.count {
             it.schoolId == schoolClass.schoolId &&
-                (it.classId == schoolClass.id || it.className.equals(schoolClass.name, ignoreCase = true))
+                !it.isArchived &&
+                (it.classId == schoolClass.id || aliases.classesMatch(it.className, schoolClass.name))
         }
+    }
 
     val sessionStudents: List<StudentEntity>
         get() = allStudents.filter {
-            it.schoolId == activeSchool.id && it.session == filter.session
+            it.schoolId == activeSchool.id && it.session == filter.session && !it.isArchived
         }
 
     val filteredStudents: List<StudentEntity>
-        get() = sessionStudents
-            .filter {
-                it.className.equals(effectiveClassName, ignoreCase = true) &&
-                    it.section.equals(filter.section, ignoreCase = true)
-            }
-            .sortedBy { it.rollNo }
+        get() {
+            val aliases = aliasSetForSchool(activeSchoolDocId)
+            return sessionStudents
+                .filter {
+                    aliases.classesMatch(it.className, effectiveClassName) &&
+                        aliases.sectionsMatch(it.section, filter.section, effectiveClassName)
+                }
+                .sortedBy { it.rollNo }
+        }
 
     val selectedStudent: StudentEntity?
         get() = filteredStudents.firstOrNull { it.id == filter.selectedStudentId }
@@ -1656,17 +1745,26 @@ data class SchoolUiState(
 
     val availableSections: List<String>
         get() {
+            val aliases = aliasSetForSchool(activeSchoolDocId)
             val fromDb = sessionStudents
-                .filter { it.className.equals(effectiveClassName, ignoreCase = true) }
-                .map { it.section }
-            return (DefaultSchoolTemplate.defaultSections + fromDb).distinct().sorted()
+                .filter { aliases.classesMatch(it.className, effectiveClassName) }
+                .map { aliases.canonicalSectionName(it.section, effectiveClassName).uppercase() }
+            return (DefaultSchoolTemplate.defaultSections + fromDb).filter { it.isNotBlank() }.distinct().sorted()
         }
 
-    fun marksMapForStudent(studentId: Long): Map<Pair<String, String>, String> =
-        allMarks
+    fun marksMapForStudent(studentId: Long): Map<Pair<String, String>, String> {
+        val raw = allMarks
             .asSequence()
             .filter { it.studentId == studentId && it.componentKey in MarkComponent.validKeys }
             .associate { (it.subjectName to it.componentKey) to it.rawValue }
+        if (raw.isEmpty()) return raw
+        val student = allStudents.firstOrNull { it.id == studentId } ?: return raw
+        val schDocId = schoolDocIdByLongId[student.schoolId].orEmpty()
+        val aliases = aliasSetForSchool(schDocId)
+        if (aliases.aliases.isEmpty()) return raw
+        val subs = subjectsForClass(student.className, student.schoolId)
+        return aliases.resolveMarksMapWithAliases(raw, subs)
+    }
 
     fun coScholasticMapForStudent(studentId: Long, termNo: Int): Map<String, String> =
         allCoScholastic
@@ -1708,12 +1806,14 @@ data class SchoolUiState(
         className: String,
         section: String
     ): Map<Long, StudentPerformanceReport> {
+        val aliases = aliasSetForSchool(schoolDocIdByLongId[schoolId].orEmpty())
         val subs = subjectsForClass(className, schoolId)
         val classStudents = allStudents.filter {
             it.schoolId == schoolId &&
                 it.session == session &&
-                it.className.equals(className, ignoreCase = true) &&
-                it.section.equals(section, ignoreCase = true)
+                !it.isArchived &&
+                aliases.classesMatch(it.className, className) &&
+                aliases.sectionsMatch(it.section, section, className)
         }
         val rawReports = classStudents.map { st ->
             ReportCalculations.calculateStudentPerformance(
@@ -1734,15 +1834,18 @@ data class SchoolUiState(
         if (students.isEmpty()) return emptyList()
 
         val school = activeSchool
+        val aliases = aliasSetForSchool(activeSchoolDocId)
         val classesOrder = activeSchoolClasses.withIndex().associate { (idx, c) -> c.name.lowercase() to idx }
         val groupById = activeSchoolGroups.associateBy { it.id }
 
         val grouped = students.groupBy {
-            it.className.lowercase() to it.section.uppercase()
+            val c = aliases.canonicalClassName(it.className)
+            val s = aliases.canonicalSectionName(it.section, c)
+            c.lowercase() to s.uppercase()
         }
         val perfByStudentId = mutableMapOf<Long, StudentPerformanceReport>()
         grouped.forEach { (_, groupStudents) ->
-            val repClassName = groupStudents.first().className
+            val repClassName = aliases.canonicalClassName(groupStudents.first().className)
             val subs = subjectsForClass(repClassName, school.id)
             val rawReports = groupStudents.map { st ->
                 ReportCalculations.calculateStudentPerformance(
@@ -1761,9 +1864,9 @@ data class SchoolUiState(
         return students
             .sortedWith(
                 compareBy<StudentEntity>(
-                    { classesOrder[it.className.lowercase()] ?: Int.MAX_VALUE },
-                    { it.className.lowercase() },
-                    { it.section.uppercase() },
+                    { classesOrder[aliases.canonicalClassName(it.className).lowercase()] ?: Int.MAX_VALUE },
+                    { aliases.canonicalClassName(it.className).lowercase() },
+                    { aliases.canonicalSectionName(it.section, it.className).uppercase() },
                     { it.rollNo },
                     { it.name.lowercase() }
                 )
@@ -1795,6 +1898,7 @@ data class SchoolUiState(
         get() {
             val students = sessionStudents
             if (students.isEmpty()) return 0
+            val aliases = aliasSetForSchool(activeSchoolDocId)
             val activeKeys = MarkComponent.validKeys
             val compCount = activeKeys.size
             var expectedCells = 0
@@ -1805,8 +1909,10 @@ data class SchoolUiState(
                 val subs = subjectsForClass(st.className, st.schoolId)
                 expectedCells += subs.size * compCount
                 val stMarks = marksByStudent[st.id].orEmpty()
-                filledCells += stMarks.count {
-                    it.componentKey in activeKeys && it.rawValue.isNotBlank() && it.subjectName in subs
+                filledCells += stMarks.count { m ->
+                    m.componentKey in activeKeys &&
+                        m.rawValue.isNotBlank() &&
+                        subs.any { sub -> aliases.subjectsMatch(sub, m.subjectName) }
                 }
             }
             if (expectedCells == 0) return 0
@@ -1828,10 +1934,10 @@ class SchoolViewModel(
     internal val currentUserId: String,
     internal val orgRepo: OrgCloudRepository,
     internal val academicRepo: OrgAcademicRepository,
-    private val phase4Repo: Phase4Repository,
-    private val timetableRepo: TimetableRepository,
-    private val phase6Repo: Phase6Repository,
-    private val phase7Repo: Phase7Repository,
+    internal val phase4Repo: Phase4Repository,
+    internal val timetableRepo: TimetableRepository,
+    internal val phase6Repo: Phase6Repository,
+    internal val phase7Repo: Phase7Repository,
     internal val phase8Repo: Phase8Repository,
     private val localRepo: ReportCardRepository,
     internal val connectivityMonitor: NetworkConnectivityMonitor,
@@ -1853,6 +1959,12 @@ class SchoolViewModel(
     private val _timetableConflicts = MutableStateFlow<List<TimetableConflictNotice>>(emptyList())
     private val _phase6Conflicts = MutableStateFlow<List<Phase6ConflictNotice>>(emptyList())
     private val _observerRestartTick = MutableStateFlow(0)
+
+    internal val _propagationState = MutableStateFlow(PropagationProgressState())
+    val propagationState: StateFlow<PropagationProgressState> = _propagationState.asStateFlow()
+
+    internal fun currentMarksByDocId(): Map<String, CloudMarkRecord> =
+        _academicSnapshot.value.marks.associateBy { it.docId }
 
     private val _pdfState = MutableStateFlow(PdfPreviewState())
     val pdfState: StateFlow<PdfPreviewState> = _pdfState.asStateFlow()
@@ -3463,6 +3575,15 @@ class SchoolViewModel(
             onResult(false, "Class name is required.")
             return
         }
+        if (cleanName != schoolClass.name.trim()) {
+            renameClassWithAlias(
+                schoolClass = schoolClass,
+                newName = cleanName,
+                newClassGroupId = newClassGroupId,
+                onResult = { ok, err, _ -> onResult(ok, err) }
+            )
+            return
+        }
         val groupDocId = rec.classGroups.firstOrNull {
             StableDocId.toLong("${rec.docId}_grp_${it.id}") == newClassGroupId
         }?.id ?: rec.classGroups.firstOrNull()?.id ?: ""
@@ -3474,11 +3595,6 @@ class SchoolViewModel(
         viewModelScope.launch {
             academicRepo.updateSchoolRecord(orgId, rec.copy(classes = updatedClasses))
                 .onSuccess {
-                    if (_filter.value.schoolId == schoolClass.schoolId &&
-                        _filter.value.className.equals(schoolClass.name, ignoreCase = true)
-                    ) {
-                        _filter.value = _filter.value.copy(className = cleanName)
-                    }
                     emitMessage("Updated class '$cleanName'")
                     onResult(true, null)
                 }
@@ -3505,24 +3621,29 @@ class SchoolViewModel(
     }
 
     fun deleteSchoolClass(schoolClass: SchoolClassEntity) {
-        val rec = activeSchoolRecord(schoolClass.schoolId) ?: return
-        if (uiState.value.studentCountForClass(schoolClass) > 0) {
-            emitMessage("Cannot remove class '${schoolClass.name}' while students are assigned to it.")
-            return
-        }
-        val remaining = rec.classes.filterNot { StableDocId.toLong("${rec.docId}_cls_${it.id}") == schoolClass.id }
-            .mapIndexed { idx, item -> item.copy(sortOrder = idx) }
-        viewModelScope.launch {
-            academicRepo.updateSchoolRecord(orgId, rec.copy(classes = remaining))
-                .onSuccess { emitMessage("Removed class '${schoolClass.name}'") }
-                .onFailure { emitMessage(friendlyFirestoreErrorMessage(it, "Unable to remove class.")) }
-        }
+        confirmDeleteSchoolClass(schoolClass)
     }
 
     fun addSubject(schoolId: Long, classGroupId: Long, name: String) {
         val rec = activeSchoolRecord(schoolId) ?: return
         val clean = name.trim().uppercase()
         if (clean.isEmpty()) return
+        val aliases = uiState.value.aliasSetForSchool(rec.docId)
+        val groupSubjects = rec.classGroups
+            .firstOrNull { StableDocId.toLong("${rec.docId}_grp_${it.id}") == classGroupId }
+            ?.subjects
+            .orEmpty()
+        val validation = NameAliasResolver.validateNameOrRename(
+            targetType = RenameTargetType.SUBJECT,
+            oldName = null,
+            newName = clean,
+            existingCurrentNames = groupSubjects,
+            aliasSet = aliases
+        )
+        if (!validation.isAllowed) {
+            emitMessage(validation.blockingReason ?: "Subject '$clean' cannot be used.")
+            return
+        }
         val updatedGroups = rec.classGroups.map { grp ->
             if (StableDocId.toLong("${rec.docId}_grp_${grp.id}") == classGroupId) {
                 if (grp.subjects.any { it.equals(clean, ignoreCase = true) }) grp
@@ -3537,19 +3658,7 @@ class SchoolViewModel(
     }
 
     fun renameSubject(subject: SubjectEntity, newName: String) {
-        val rec = activeSchoolRecord(subject.schoolId) ?: return
-        val clean = newName.trim().uppercase()
-        if (clean.isEmpty()) return
-        val updatedGroups = rec.classGroups.map { grp ->
-            if (StableDocId.toLong("${rec.docId}_grp_${grp.id}") == subject.classGroupId) {
-                grp.copy(subjects = grp.subjects.map { if (it == subject.name) clean else it })
-            } else grp
-        }
-        viewModelScope.launch {
-            academicRepo.updateSchoolRecord(orgId, rec.copy(classGroups = updatedGroups))
-                .onSuccess { emitMessage("Renamed subject to $clean") }
-                .onFailure { emitMessage(friendlyFirestoreErrorMessage(it, "Unable to rename subject.")) }
-        }
+        renameSubjectWithAlias(subject, newName)
     }
 
     fun moveSubject(classGroupId: Long, subjectId: Long, moveUp: Boolean) {
@@ -3575,17 +3684,7 @@ class SchoolViewModel(
     }
 
     fun deleteSubject(subject: SubjectEntity) {
-        val rec = activeSchoolRecord(subject.schoolId) ?: return
-        val updatedGroups = rec.classGroups.map { grp ->
-            if (StableDocId.toLong("${rec.docId}_grp_${grp.id}") == subject.classGroupId) {
-                grp.copy(subjects = grp.subjects.filterNot { it == subject.name })
-            } else grp
-        }
-        viewModelScope.launch {
-            academicRepo.updateSchoolRecord(orgId, rec.copy(classGroups = updatedGroups))
-                .onSuccess { emitMessage("Removed subject ${subject.name}") }
-                .onFailure { emitMessage(friendlyFirestoreErrorMessage(it, "Unable to remove subject.")) }
-        }
+        confirmDeleteSubject(subject)
     }
 
     fun resetGroupSubjects(group: ClassGroupEntity) {
@@ -3675,22 +3774,7 @@ class SchoolViewModel(
     }
 
     fun deleteStudent(student: StudentEntity) {
-        if (!uiState.value.canEdit(AppModule.STUDENTS) && !uiState.value.canEditStudentRegister) {
-            emitMessage("You do not have permission to delete students.")
-            return
-        }
-        val rec = activeSchoolRecord(student.schoolId) ?: return
-        val docId = studentDocIdByLongId[student.id]?.first ?: return
-        viewModelScope.launch {
-            academicRepo.deleteStudent(orgId, rec.docId, docId, student.name)
-                .onSuccess {
-                    if (_filter.value.selectedStudentId == student.id) {
-                        _filter.value = _filter.value.copy(selectedStudentId = null)
-                    }
-                    emitMessage("Deleted ${student.name}")
-                }
-                .onFailure { emitMessage(friendlyFirestoreErrorMessage(it, "Unable to delete student.")) }
-        }
+        confirmHardDeleteStudent(student)
     }
 
     fun importStudentsFromCsvUri(uri: Uri) {
@@ -3910,7 +3994,7 @@ class SchoolViewModel(
                 }
                 val parsed = BackupAndCsvManager.parseMarksCsv(
                     csvText = csvText,
-                    students = state.allStudents.filter { it.schoolId == state.activeSchool.id },
+                    students = state.allStudents.filter { it.schoolId == state.activeSchool.id && !it.isArchived },
                     schoolClasses = state.activeSchoolClasses,
                     subjectsByGroupId = subjectsByGroupId,
                     defaultSession = state.filter.session,
@@ -4374,21 +4458,7 @@ class SchoolViewModel(
         teacher: TeacherProfile,
         onResult: (Boolean, String?) -> Unit = { _, _ -> }
     ) {
-        val state = uiState.value
-        if (!state.canEdit(AppModule.TEACHERS)) {
-            onResult(false, "You do not have edit access to Teachers and assignments.")
-            return
-        }
-        phase4Repo.deleteTeacher(orgId, teacher, state.classAssignments)
-            .onSuccess {
-                emitMessage("Deleted teacher '${teacher.name}'")
-                onResult(true, null)
-            }
-            .onFailure { err ->
-                val msg = err.message ?: friendlyFirestoreErrorMessage(err, "Could not delete teacher.")
-                emitMessage(msg)
-                onResult(false, msg)
-            }
+        confirmHardDeleteTeacher(teacher, onResult)
     }
 
     fun savePeriodStructure(
@@ -4996,7 +5066,8 @@ class SchoolViewModel(
             classAssignments = state.classAssignments,
             subjectRules = state.subjectRules,
             schoolNamesById = state.schoolNamesByDocId,
-            allowReplaceSameCellId = true
+            allowReplaceSameCellId = true,
+            aliasSet = state.aliasSetForSchool(schoolDocId)
         )
         if (!validation.canSave) {
             val errMsg = validation.hardConflicts.first().message
@@ -5247,18 +5318,19 @@ class SchoolViewModel(
         val school = state.schools.firstOrNull { it.id == schoolLongId } ?: state.activeSchool
         val session = state.filter.session
         val cleanSec = section.trim().uppercase().ifBlank { "A" }
+        val aliases = state.aliasSetForSchool(schoolDocId)
         val assignment = state.classAssignments.firstOrNull {
             it.schoolId == schoolDocId &&
-                it.className.equals(className, ignoreCase = true) &&
-                it.section.equals(cleanSec, ignoreCase = true)
+                aliases.classesMatch(it.className, className) &&
+                aliases.sectionsMatch(it.section, cleanSec, className)
         }
         val classTeacherName = assignment?.classTeacherId?.takeIf { it.isNotBlank() }?.let { ctId ->
             state.availableTimetableTeachers().firstOrNull { it.id == ctId }?.name.orEmpty()
         }.orEmpty()
         val cells = state.activeSessionTimetableCells.filter {
             it.schoolId == schoolDocId &&
-                it.className.equals(className, ignoreCase = true) &&
-                it.section.equals(cleanSec, ignoreCase = true)
+                aliases.classesMatch(it.className, className) &&
+                aliases.sectionsMatch(it.section, cleanSec, className)
         }
         val subjects = state.subjectsForClass(className, school.id)
         val progress = TimetableEngine.buildClassSubjectProgress(
@@ -5268,7 +5340,8 @@ class SchoolViewModel(
             section = cleanSec,
             classSubjects = subjects,
             cellsInSession = state.activeSessionTimetableCells,
-            classAssignments = state.classAssignments
+            classAssignments = state.classAssignments,
+            aliasSet = aliases
         )
         return ClassTimetablePrintBundle(
             school = school,
@@ -5624,7 +5697,8 @@ class SchoolViewModel(
                     onProgress = { progress ->
                         _autoGenerateProgress.value = progress
                     },
-                    isCancelled = { autoGenerateCancelFlag.get() }
+                    isCancelled = { autoGenerateCancelFlag.get() },
+                    aliasSet = state.aliasSetForSchool(config.schoolId)
                 )
                 _autoGenerateProgress.value = AutoGenerateProgress(isRunning = false)
                 _autoGenerateResult.value = res
@@ -6013,7 +6087,7 @@ class SchoolViewModel(
     // =========================================================================
     // PHASE 7: TEACHER SCOPES SYNC, REPORT CARD LINKS, WORKLOAD & ATTENDANCE
     // =========================================================================
-    private fun syncTeacherScopesAndClassTeachers(
+    internal fun syncTeacherScopesAndClassTeachers(
         teachers: List<TeacherProfile>,
         assignments: List<ClassSectionAssignment>,
         onlySchoolId: String? = null
@@ -6484,11 +6558,13 @@ class SchoolViewModel(
             return
         }
         val schLongId = state.schoolRecordsByDocId[schoolDocId]?.stableId ?: state.activeSchool.id
+        val aliases = state.aliasSetForSchool(schoolDocId)
         val secStudents = state.allStudents.filter {
             it.schoolId == schLongId &&
                 it.session == state.filter.session &&
-                it.className.equals(className, ignoreCase = true) &&
-                it.section.equals(section, ignoreCase = true)
+                !it.isArchived &&
+                aliases.classesMatch(it.className, className) &&
+                aliases.sectionsMatch(it.section, section, className)
         }
         val updates = secStudents.mapNotNull { st ->
             val stuDocId = state.studentDocIdFor(st.id)
@@ -6538,6 +6614,7 @@ class SchoolViewModel(
             .filter {
                 it.schoolId == schLongId &&
                     it.session == state.filter.session &&
+                    !it.isArchived &&
                     it.className.equals(className, ignoreCase = true) &&
                     it.section.equals(normSec, ignoreCase = true)
             }
@@ -6583,6 +6660,7 @@ class SchoolViewModel(
             .filter {
                 it.schoolId == schLongId &&
                     it.session == state.filter.session &&
+                    !it.isArchived &&
                     it.className.equals(className, ignoreCase = true) &&
                     it.section.equals(normSec, ignoreCase = true)
             }

@@ -1372,4 +1372,56 @@ test("7. Class Diary, Birthdays, Student Remarks, PTM, Gate & Remote Config equi
   await expectBool(appOwnerDb.doc("subscriptionPurchaseLocks/x").set({ a: 1 }), false, "server-only subscriptionPurchaseLocks deny");
   await expectBool(appOwnerDb.doc("rewardedAdNonces/x").set({ a: 1 }), false, "server-only rewardedAdNonces deny");
   await expectBool(appOwnerDb.doc("rewardedAdTransactions/x").set({ a: 1 }), false, "server-only rewardedAdTransactions deny");
+
+  // Task N5: renameAliases on schools (Owner/Admin only) & student ARCHIVED status (Owner/Admin only)
+  const schoolPath = `organisations/${ORG_ID}/schools/${SCHOOL_1}`;
+  const n5AliasesPayload = [
+    { id: "cls_1", targetType: "CLASS", schoolId: SCHOOL_1, oldName: "1st", newName: "Class 1", classNameScope: "", renamedAtMs: 1000, renamedByUid: OWNER_UID, renamedByName: "Owner" },
+  ];
+  await expectBool(
+    actors.EDIT.db.doc(schoolPath).update({ renameAliases: n5AliasesPayload, updatedAt: ts }),
+    false,
+    "N5 non-admin settings edit cannot write renameAliases"
+  );
+  await expectBool(
+    actors.ADMIN.db.doc(schoolPath).update({ renameAliases: n5AliasesPayload, updatedAt: ts }),
+    true,
+    "N5 Admin can write renameAliases"
+  );
+  await expectBool(
+    actors.OWNER.db.doc(schoolPath).update({ renameAliases: n5AliasesPayload, updatedAt: ts }),
+    true,
+    "N5 Owner can write renameAliases"
+  );
+
+  const n5StuPath = `organisations/${ORG_ID}/schools/${SCHOOL_1}/students/stu_n5_01`;
+  await testEnv.withSecurityRulesDisabled(async (ctx) => {
+    await ctx.firestore().doc(n5StuPath).set({
+      schoolId: SCHOOL_1, classId: "cls_1", session: "2026-2027", admNo: "N501", name: "N5 Student",
+      fatherName: "Father", motherName: "Mother", dob: "2015-01-01", mobile: "9000000001",
+      address: "Addr", photoBase64: "", className: "1st", section: "A", rollNo: 1,
+      status: "ACTIVE", leftDate: "", leftReason: "", sample: false, createdAt: ts, updatedAt: ts,
+    });
+  });
+  await expectBool(
+    actors.EDIT.db.doc(n5StuPath).update({ status: "ARCHIVED", leftDate: todayIso, leftReason: "Test", updatedAt: ts }),
+    false,
+    "N5 non-admin member cannot archive student"
+  );
+  await expectBool(
+    actors.ADMIN.db.doc(n5StuPath).update({ status: "ARCHIVED", leftDate: todayIso, leftReason: "Archived by admin", updatedAt: ts }),
+    true,
+    "N5 Admin can archive student"
+  );
+  await expectBool(
+    actors.EDIT.db.doc(n5StuPath).update({ status: "ACTIVE", leftDate: "", leftReason: "", updatedAt: ts }),
+    false,
+    "N5 non-admin member cannot restore archived student"
+  );
+  await expectBool(
+    actors.OWNER.db.doc(n5StuPath).update({ status: "ACTIVE", leftDate: "", leftReason: "", updatedAt: ts }),
+    true,
+    "N5 Owner can restore archived student"
+  );
 });
+

@@ -629,7 +629,8 @@ object Phase13TodayHomeEngine {
         // Guide pref
         isFirstTimeGuideSkipped: Boolean,
         transportVehicleDocs: List<TransportVehicleDocumentRecord> = emptyList(),
-        transportRoutes: List<TransportRouteRecord> = emptyList()
+        transportRoutes: List<TransportRouteRecord> = emptyList(),
+        aliasSet: NameAliasSet = NameAliasSet.EMPTY
     ): TodayHomeSnapshot {
         val persona = resolvePersona(
             member = member,
@@ -655,7 +656,9 @@ object Phase13TodayHomeEngine {
                 overridesByStudentDocId = overridesByStudentId,
                 receipts = schoolReceipts,
                 minimumDueAmount = 1,
-                includeLeftStudents = false
+                includeLeftStudents = false,
+                routes = transportRoutes,
+                aliasSet = aliasSet
             )
         } else {
             emptyList()
@@ -877,7 +880,7 @@ object Phase13TodayHomeEngine {
                 val sec = parts[2]
                 val schSummary = todayAttendanceSummaries.firstOrNull { it.schoolDocId == schId }
                 val secStatus = schSummary?.sectionStatuses?.firstOrNull {
-                    it.className.equals(cls, ignoreCase = true) && it.section.equals(sec, ignoreCase = true)
+                    aliasSet.classesMatch(it.className, cls) && aliasSet.sectionsMatch(it.section, sec, cls)
                 }
                 TeacherClassAttendanceTarget(
                     schoolDocId = schId,

@@ -400,6 +400,21 @@ internal fun TransportStudentsTab(
         } else {
             items(filteredList, key = { it.first.id }) { (student, display) ->
                 val isSelected = student.id in selectedIds
+                val resolvedRouteStop = remember(student, allRoutesForSchool) {
+                    com.example.domain.EntityLookup(
+                        transportRoutes = allRoutesForSchool
+                    ).resolveStudentTransport(student)
+                }
+                val displayRouteLabel = if (resolvedRouteStop.isRouteRemoved) {
+                    resolvedRouteStop.routeNameWithStatus
+                } else {
+                    display.routeName
+                }
+                val displayStopLabel = if (resolvedRouteStop.isStopRemoved) {
+                    resolvedRouteStop.stopNameWithStatus
+                } else {
+                    display.stopName
+                }
                 Card(
                     shape = RoundedCornerShape(12.dp),
                     border = BorderStroke(
@@ -450,8 +465,8 @@ internal fun TransportStudentsTab(
                                         p10Label(isHindi, "ट्रांसपोर्ट बंद है", "Not on Transport")
                                     } else {
                                         buildString {
-                                            append("${display.routeName}")
-                                            if (display.stopName.isNotBlank()) append(" • ${display.stopName}")
+                                            append(displayRouteLabel)
+                                            if (displayStopLabel.isNotBlank()) append(" • $displayStopLabel")
                                             append(" • ${display.tripType.label(isHindi)}")
                                         }
                                     },

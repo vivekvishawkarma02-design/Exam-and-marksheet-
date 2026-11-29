@@ -1746,6 +1746,7 @@ fun Phase18BirthdaysScreen(
 
     val activeSchool = uiState.activeSchool
     val activeSchoolDocId = uiState.activeSchoolDocId
+    val entityLookup = rememberEntityLookup(uiState, schoolDocId = activeSchoolDocId, session = uiState.filter.session)
     val todayIso = remember { Phase6DateUtils.todayIso() }
     val bdayConfig = uiState.activeSchoolBirthdayConfig
     val summary = remember(
@@ -2041,17 +2042,43 @@ fun Phase18BirthdaysScreen(
                                 }
 
                                 items(itemsInClass, key = { "${it.personType}_${it.personId}" }) { item ->
+                                    val resolvedDisplayItem = remember(item, entityLookup) {
+                                        if (item.personType == BirthdayPersonType.STUDENT) {
+                                            val rStu = entityLookup.resolveStudent(
+                                                studentIdOrKey = item.personId,
+                                                storedName = item.name,
+                                                storedClassName = item.className,
+                                                storedSection = item.section,
+                                                storedAdmNo = item.admissionNo,
+                                                storedGuardianName = item.guardianName,
+                                                storedMobile = item.mobile
+                                            )
+                                            item.copy(
+                                                name = rStu.displayNameWithStatus,
+                                                className = rStu.className.ifBlank { item.className },
+                                                section = rStu.section.ifBlank { item.section },
+                                                fatherOrSubtitle = rStu.guardianName.ifBlank { item.fatherOrSubtitle },
+                                                rawMobile = rStu.mobile.ifBlank { item.rawMobile }
+                                            )
+                                        } else {
+                                            val rTch = entityLookup.resolveTeacher(
+                                                teacherId = item.personId,
+                                                storedName = item.name
+                                            )
+                                            item.copy(name = rTch.displayNameWithStatus)
+                                        }
+                                    }
                                     BirthdayPersonCard(
-                                        item = item,
+                                        item = resolvedDisplayItem,
                                         hi = hi,
                                         canManageExclusions = uiState.canManageBirthdaySettings,
                                         onSendWhatsApp = {
                                             val url = Phase18DiaryAndBirthdayEngine.buildWhatsAppWishUrl(
-                                                rawOrNormalizedMobile = item.mobile,
-                                                message = item.formattedWishMessage
+                                                rawOrNormalizedMobile = resolvedDisplayItem.mobile,
+                                                message = resolvedDisplayItem.formattedWishMessage
                                             )
                                             if (url != null) {
-                                                viewModel.markBirthdayPersonWished(item, "WHATSAPP")
+                                                viewModel.markBirthdayPersonWished(resolvedDisplayItem, "WHATSAPP")
                                                 val intent = Intent(Intent.ACTION_VIEW, Uri.parse(url)).apply {
                                                     addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
                                                 }
@@ -2065,9 +2092,9 @@ fun Phase18BirthdaysScreen(
                                             } else {
                                                 val sendIntent = Intent(Intent.ACTION_SEND).apply {
                                                     type = "text/plain"
-                                                    putExtra(Intent.EXTRA_TEXT, item.formattedWishMessage)
+                                                    putExtra(Intent.EXTRA_TEXT, resolvedDisplayItem.formattedWishMessage)
                                                 }
-                                                viewModel.markBirthdayPersonWished(item, "SHARE")
+                                                viewModel.markBirthdayPersonWished(resolvedDisplayItem, "SHARE")
                                                 context.startActivity(
                                                     Intent.createChooser(
                                                         sendIntent,
@@ -2077,34 +2104,95 @@ fun Phase18BirthdaysScreen(
                                             }
                                         },
                                         onCopyMessage = {
-                                            clipboard.setText(AnnotatedString(item.formattedWishMessage))
+                                            clipboard.setText(AnnotatedString(resolvedDisplayItem.formattedWishMessage))
                                             Toast.makeText(
                                                 context,
                                                 p10Label(hi, "शुभकामना संदेश कॉपी किया गया", "Birthday wish message copied"),
                                                 Toast.LENGTH_SHORT
                                             ).show()
                                         },
-                                        onOpenCardDialog = { cardDialogItem = item },
+                                        onOpenCardDialog = { cardDialogItem = resolvedDisplayItem },
                                         onToggleWished = {
-                                            if (item.isWished) {
-                                                viewModel.unmarkBirthdayPersonWished(item)
+                                            if (resolvedDisplayItem.isWished) {
+                                                viewModel.unmarkBirthdayPersonWished(resolvedDisplayItem)
                                             } else {
-                                                viewModel.markBirthdayPersonWished(item, "MANUAL")
+                                                viewModel.markBirthdayPersonWished(resolvedDisplayItem, "MANUAL")
                                             }
                                         },
                                         onExclude = {
-                                            if (item.personType == BirthdayPersonType.STUDENT) {
+                                            if (resolvedDisplayItem.personType == BirthdayPersonType.STUDENT) {
                                                 val stu = uiState.sessionStudents.firstOrNull {
-                                                    it.id.toString() == item.personId || it.admNo == item.admissionNo
+                                                    it.id.toString() == resolvedDisplayItem.personId || it.admNo == resolvedDisplayItem.admissionNo
                                                 }
                                                 if (stu != null) {
                                                     viewModel.toggleStudentBirthdayExclusion(stu, exclude = true)
                                                 }
                                             } else {
-                                                viewModel.toggleTeacherBirthdayExclusion(item.personId, exclude = true)
+                                                viewModel.toggleTeacherBirthdayExclusion(resolvedDisplayItem.personId, exclude = true)
                                             }
                                         }
                                     )
+                                }
+                            }
+                        }
+
+                        // Sent Birthday Wishes log (resolves adm:<admNo> and teacherId via EntityLookup)
+                        val schoolWishes = uiState.birthdayWishes
+                            .filter { it.schoolId == activeSchoolDocId }
+                            .sortedByDescending { it.wishedAtMs }
+                        if (schoolWishes.isNotEmpty()) {
+                            item(key = "sent_birthday_wishes_log") {
+                                Card(modifier = Modifier.fillMaxWidth()) {
+                                    Column(
+                                        modifier = Modifier
+                                            .fillMaxWidth()
+                                            .padding(14.dp),
+                                        verticalArrangement = Arrangement.spacedBy(8.dp)
+                                    ) {
+                                        Text(
+                                            text = p10Label(
+                                                hi,
+                                                "भेजी गई जन्मदिन शुभकामनाएँ (${schoolWishes.size})",
+                                                "Sent Birthday Wishes (${schoolWishes.size})"
+                                            ),
+                                            style = MaterialTheme.typography.titleSmall,
+                                            fontWeight = FontWeight.Bold
+                                        )
+                                        schoolWishes.forEach { wish ->
+                                            val displayLabel = if (wish.personType == BirthdayPersonType.STUDENT) {
+                                                val rStu = entityLookup.resolveStudent(
+                                                    studentIdOrKey = wish.personId,
+                                                    storedName = wish.personName,
+                                                    storedClassName = wish.className
+                                                )
+                                                rStu.fullLabel
+                                            } else {
+                                                val rTch = entityLookup.resolveTeacher(
+                                                    teacherId = wish.personId,
+                                                    storedName = wish.personName
+                                                )
+                                                "${rTch.displayNameWithStatus} (Staff)"
+                                            }
+                                            Row(
+                                                modifier = Modifier.fillMaxWidth(),
+                                                horizontalArrangement = Arrangement.SpaceBetween,
+                                                verticalAlignment = Alignment.CenterVertically
+                                            ) {
+                                                Column(modifier = Modifier.weight(1f)) {
+                                                    Text(
+                                                        text = displayLabel,
+                                                        style = MaterialTheme.typography.bodyMedium,
+                                                        fontWeight = FontWeight.SemiBold
+                                                    )
+                                                    Text(
+                                                        text = "${wish.celebrationDateIso} • ${wish.channel} • by ${wish.wishedByName}",
+                                                        style = MaterialTheme.typography.labelSmall,
+                                                        color = MaterialTheme.colorScheme.onSurfaceVariant
+                                                    )
+                                                }
+                                            }
+                                        }
+                                    }
                                 }
                             }
                         }
@@ -2641,10 +2729,13 @@ private fun BirthdaySettingsAndExclusionsSection(
             }
         }
 
-        // Excluded Students List (with 1-tap Restore)
-        val excludedStudents = remember(uiState.sessionStudents, config.excludedStudentKeys) {
-            uiState.sessionStudents.filter { st ->
-                Phase18DiaryAndBirthdayEngine.isStudentExcluded(st, config)
+        // Excluded Students List (with 1-tap Restore; resolves adm:<admNo> via EntityLookup)
+        val entityLookup = rememberEntityLookup(uiState)
+        val excludedEntries = remember(uiState.sessionStudents, config.excludedStudentKeys, entityLookup) {
+            config.excludedStudentKeys.map { rawKey ->
+                rawKey to entityLookup.resolveStudent(studentIdOrKey = rawKey)
+            }.distinctBy { (_, resolved) ->
+                resolved.student?.id?.toString() ?: resolved.studentId
             }
         }
         Card(modifier = Modifier.fillMaxWidth()) {
@@ -2657,13 +2748,13 @@ private fun BirthdaySettingsAndExclusionsSection(
                 Text(
                     text = p10Label(
                         hi,
-                        "जन्मदिन सूची से हटाए गए छात्र (${excludedStudents.size})",
-                        "Excluded Students (${excludedStudents.size})"
+                        "जन्मदिन सूची से हटाए गए छात्र (${excludedEntries.size})",
+                        "Excluded Students (${excludedEntries.size})"
                     ),
                     style = MaterialTheme.typography.titleSmall,
                     fontWeight = FontWeight.Bold
                 )
-                if (excludedStudents.isEmpty()) {
+                if (excludedEntries.isEmpty()) {
                     Text(
                         text = p10Label(
                             hi,
@@ -2674,24 +2765,40 @@ private fun BirthdaySettingsAndExclusionsSection(
                         color = MaterialTheme.colorScheme.onSurfaceVariant
                     )
                 } else {
-                    excludedStudents.forEach { st ->
+                    excludedEntries.forEach { (_, resolvedStu) ->
+                        val st = resolvedStu.student
                         Row(
                             modifier = Modifier.fillMaxWidth(),
                             verticalAlignment = Alignment.CenterVertically,
                             horizontalArrangement = Arrangement.SpaceBetween
                         ) {
                             Text(
-                                text = "${st.name} (${st.className}-${st.section} • Adm: ${st.admNo})",
+                                text = buildString {
+                                    append(resolvedStu.displayNameWithStatus)
+                                    if (resolvedStu.classSectionLabel.isNotBlank() || resolvedStu.admNo.isNotBlank()) {
+                                        append(" (")
+                                        if (resolvedStu.classSectionLabel.isNotBlank()) {
+                                            append("${resolvedStu.className}-${resolvedStu.section}")
+                                            if (resolvedStu.admNo.isNotBlank()) append(" • ")
+                                        }
+                                        if (resolvedStu.admNo.isNotBlank()) {
+                                            append("Adm: ${resolvedStu.admNo}")
+                                        }
+                                        append(")")
+                                    }
+                                },
                                 style = MaterialTheme.typography.bodyMedium,
                                 modifier = Modifier.weight(1f)
                             )
-                            TextButton(
-                                onClick = {
-                                    viewModel.toggleStudentBirthdayExclusion(st, exclude = false)
-                                },
-                                modifier = Modifier.heightIn(min = 48.dp)
-                            ) {
-                                Text(p10Label(hi, "वापस शामिल करें", "Re-include"))
+                            if (st != null) {
+                                TextButton(
+                                    onClick = {
+                                        viewModel.toggleStudentBirthdayExclusion(st, exclude = false)
+                                    },
+                                    modifier = Modifier.heightIn(min = 48.dp)
+                                ) {
+                                    Text(p10Label(hi, "वापस शामिल करें", "Re-include"))
+                                }
                             }
                         }
                     }

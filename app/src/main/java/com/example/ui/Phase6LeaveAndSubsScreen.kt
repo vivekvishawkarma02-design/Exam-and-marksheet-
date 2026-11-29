@@ -130,6 +130,8 @@ fun Phase6LeaveAndSubsTab(
         }
     }
 
+    val entityLookup = rememberEntityLookup(uiState)
+
     val dailyNeeds = remember(
         selectedDate,
         uiState.filter.session,
@@ -141,7 +143,8 @@ fun Phase6LeaveAndSubsTab(
         uiState.substitutions,
         uiState.effectivePeriodStructuresBySchool,
         uiState.classAssignments,
-        uiState.schoolNamesByDocId
+        uiState.schoolNamesByDocId,
+        entityLookup
     ) {
         SubstitutionEngine.computeDailySubstitutionNeeds(
             date = selectedDate,
@@ -154,7 +157,26 @@ fun Phase6LeaveAndSubsTab(
             periodStructuresBySchool = uiState.effectivePeriodStructuresBySchool,
             classAssignments = uiState.classAssignments,
             schoolNamesById = uiState.schoolNamesByDocId
-        )
+        ).map { need ->
+            val resolvedAbsent = entityLookup.resolveTeacher(
+                teacherId = need.absentTeacherId,
+                storedName = need.absentTeacherName
+            ).displayNameWithStatus
+            val resolvedExistingSub = need.existingSubstitution?.let { sub ->
+                val resolvedSubTeacher = entityLookup.resolveTeacher(
+                    teacherId = sub.substituteTeacherId,
+                    storedName = sub.substituteTeacherName
+                ).displayNameWithStatus
+                sub.copy(
+                    absentTeacherName = resolvedAbsent,
+                    substituteTeacherName = resolvedSubTeacher
+                )
+            }
+            need.copy(
+                absentTeacherName = resolvedAbsent,
+                existingSubstitution = resolvedExistingSub
+            )
+        }
     }
 
     val workloads = remember(
@@ -979,6 +1001,7 @@ private fun TeacherLeavesView(
     onCancelLeave: (TeacherLeaveRecord) -> Unit
 ) {
     val currentUid = uiState.currentMember?.uid.orEmpty()
+    val entityLookup = rememberEntityLookup(uiState)
     val pendingLeaves = remember(uiState.teacherLeaves) {
         uiState.teacherLeaves.filter { it.status == LeaveStatus.PENDING }
     }
@@ -1041,8 +1064,10 @@ private fun TeacherLeavesView(
                 )
             }
             items(pendingLeaves, key = { it.id }) { leave ->
+                val resolvedName = entityLookup.resolveTeacher(leave.teacherId, leave.teacherName).displayNameWithStatus
                 LeaveRecordCard(
                     leave = leave,
+                    resolvedTeacherDisplayName = resolvedName,
                     canEdit = canEdit,
                     isOwnPending = leave.requestedByUid == currentUid && leave.status == LeaveStatus.PENDING,
                     onApprove = { onApprove(leave) },
@@ -1070,8 +1095,10 @@ private fun TeacherLeavesView(
             }
         } else {
             items(otherLeaves, key = { it.id }) { leave ->
+                val resolvedName = entityLookup.resolveTeacher(leave.teacherId, leave.teacherName).displayNameWithStatus
                 LeaveRecordCard(
                     leave = leave,
+                    resolvedTeacherDisplayName = resolvedName,
                     canEdit = canEdit,
                     isOwnPending = false,
                     onApprove = { onApprove(leave) },
@@ -1087,6 +1114,7 @@ private fun TeacherLeavesView(
 @Composable
 private fun LeaveRecordCard(
     leave: TeacherLeaveRecord,
+    resolvedTeacherDisplayName: String = leave.teacherName.ifBlank { leave.teacherId },
     canEdit: Boolean,
     isOwnPending: Boolean,
     onApprove: () -> Unit,
@@ -1116,7 +1144,7 @@ private fun LeaveRecordCard(
             ) {
                 Column(modifier = Modifier.weight(1f)) {
                     Text(
-                        text = leave.teacherName.ifBlank { leave.teacherId },
+                        text = resolvedTeacherDisplayName,
                         style = MaterialTheme.typography.titleSmall,
                         fontWeight = FontWeight.Bold
                     )
@@ -1281,7 +1309,7 @@ private fun TeacherLeaveEditorDialog(
                     )
                 } else if (existing != null) {
                     Text(
-                        text = "Teacher: ${existing.teacherName}",
+                        text = "Teacher: ${selectedTeacherName.ifBlank { existing.teacherName }}",
                         style = MaterialTheme.typography.bodyMedium,
                         fontWeight = FontWeight.SemiBold
                     )

@@ -1159,14 +1159,29 @@ private fun StudentRegisterCard(
                     val trDisplay = remember(student, transportRoutes) {
                         TransportEngine.resolveDisplay(student, transportRoutes)
                     }
-                    val stopPart = if (trDisplay.stopName.isNotBlank()) " - ${trDisplay.stopName}" else ""
+                    val resolvedRouteStop = remember(student, transportRoutes) {
+                        com.example.domain.EntityLookup(
+                            transportRoutes = transportRoutes
+                        ).resolveStudentTransport(student)
+                    }
+                    val displayRouteLabel = if (resolvedRouteStop.isRouteRemoved) {
+                        resolvedRouteStop.routeNameWithStatus
+                    } else {
+                        trDisplay.routeName
+                    }
+                    val displayStopLabel = if (resolvedRouteStop.isStopRemoved) {
+                        resolvedRouteStop.stopNameWithStatus
+                    } else {
+                        trDisplay.stopName
+                    }
+                    val stopPart = if (displayStopLabel.isNotBlank()) " - $displayStopLabel" else ""
                     val monthPart = if (trDisplay.effectiveStartMonth.isNotBlank()) {
                         " • Start: ${trDisplay.effectiveStartMonth}" +
                             if (trDisplay.effectiveEndMonth.isNotBlank()) "–${trDisplay.effectiveEndMonth}" else ""
                     } else ""
                     val overridePart = if (student.transportFeeOverridden) " [Overridden]" else ""
                     Text(
-                        text = "Transport: ${trDisplay.routeName}$stopPart • ${trDisplay.tripType.labelEn}$monthPart • Rs. ${student.transportMonthlyAmount}/mo$overridePart",
+                        text = "Transport: $displayRouteLabel$stopPart • ${trDisplay.tripType.labelEn}$monthPart • Rs. ${student.transportMonthlyAmount}/mo$overridePart",
                         style = MaterialTheme.typography.bodySmall,
                         fontWeight = FontWeight.SemiBold,
                         color = Color(0xFF0D47A1)

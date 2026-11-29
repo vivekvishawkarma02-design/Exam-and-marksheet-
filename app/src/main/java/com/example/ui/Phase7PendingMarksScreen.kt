@@ -87,6 +87,8 @@ fun PendingMarksScreen(
     var selectedExamFilter by remember { mutableStateOf<ExamType?>(null) } // null = All Exams
     var selectedTeacherId by remember { mutableStateOf("") } // "" = All Teachers
 
+    val entityLookup = rememberEntityLookup(uiState)
+
     // Base unfiltered list (respecting teacher restriction!) to populate dynamic Class & Teacher filter dropdowns
     val allVisibleItems = remember(
         uiState.filter.session,
@@ -96,9 +98,20 @@ fun PendingMarksScreen(
         uiState.classAssignments,
         uiState.teachers,
         uiState.ownTeacherScope,
-        isTeacherRestricted
+        isTeacherRestricted,
+        entityLookup
     ) {
-        uiState.computePendingMarksItems(forceOwnTeacherOnly = isTeacherRestricted)
+        uiState.computePendingMarksItems(forceOwnTeacherOnly = isTeacherRestricted).map { item ->
+            if (item.responsibleTeacherId.isBlank()) {
+                item
+            } else {
+                val resolvedTch = entityLookup.resolveTeacher(
+                    teacherId = item.responsibleTeacherId,
+                    storedName = item.responsibleTeacherName
+                )
+                item.copy(responsibleTeacherName = resolvedTch.displayNameWithStatus)
+            }
+        }
     }
 
     val filteredItems = remember(

@@ -2033,6 +2033,7 @@ private fun OrganisationWorkspace(
             logs = uiState.markEditLogs,
             conflicts = uiState.markConflicts,
             deletedUserUids = uiState.deletedUserUids,
+            entityLookup = rememberEntityLookup(uiState),
             onDismiss = { showConflictHistoryDialog = false }
         )
     }

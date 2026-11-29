@@ -77,6 +77,7 @@ fun Phase9FeeStructureTab(
     val uiState by viewModel.uiState.collectAsStateWithLifecycle()
     val schoolDocId = uiState.activeSchoolDocId
     val session = uiState.filter.session
+    val entityLookup = rememberEntityLookup(uiState, schoolDocId = schoolDocId, session = session)
     val canEditFees = Phase9AccessEvaluator.canEditFees(uiState.accessProfile, schoolDocId) || uiState.canEditFees
     val savedStructure = remember(uiState.feeStructures, schoolDocId, session, uiState.activeSchoolClassNames) {
         uiState.feeStructureForSchool(schoolDocId, session)
@@ -681,6 +682,12 @@ fun Phase9FeeStructureTab(
                     }
 
                     schoolOverrides.forEach { ov ->
+                        val resolvedStudent = entityLookup.resolveStudent(
+                            studentIdOrKey = ov.studentId,
+                            storedName = ov.studentName,
+                            schoolDocId = schoolDocId,
+                            session = session
+                        )
                         Row(
                             modifier = Modifier.fillMaxWidth(),
                             verticalAlignment = Alignment.CenterVertically,
@@ -691,7 +698,7 @@ fun Phase9FeeStructureTab(
                                     "${k.replace("|", " ")} → Rs. $v"
                                 }
                                 Text(
-                                    text = "${ov.studentName} • $cellsSummary",
+                                    text = "${resolvedStudent.fullLabel} • $cellsSummary",
                                     fontWeight = FontWeight.SemiBold,
                                     style = MaterialTheme.typography.bodyMedium
                                 )

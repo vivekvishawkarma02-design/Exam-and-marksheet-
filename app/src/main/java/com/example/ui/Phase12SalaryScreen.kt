@@ -98,6 +98,7 @@ import com.example.ui.theme.FailRed
 import com.example.ui.theme.FailRedContainer
 import com.example.ui.theme.PassGreen
 import androidx.compose.runtime.LaunchedEffect
+import com.example.domain.EntityLookup
 import com.example.ui.theme.PassGreenContainer
 import java.util.Locale
 
@@ -116,6 +117,7 @@ fun Phase12SalaryScreen(
     val canView = uiState.canViewSalary
     val canEdit = uiState.canEditSalary
     val isOwner = uiState.isSalaryOwner
+    val entityLookup = rememberEntityLookup(uiState)
 
     var selectedTab by remember { mutableIntStateOf((initialTabIndex ?: 0).coerceIn(0, 3)) }
     LaunchedEffect(initialTabIndex) {
@@ -301,6 +303,7 @@ fun Phase12SalaryScreen(
                     ruleConfig = ruleConfig,
                     records = monthlyRecordsForMonth,
                     profilesCount = profilesForSchool.count { it.active },
+                    entityLookup = entityLookup,
                     onPullAndCompute = {
                         if (isMonthLocked) {
                             showComputeLockedMonthDialog = true
@@ -342,6 +345,7 @@ fun Phase12SalaryScreen(
                     isHindi = isHindi,
                     canEdit = canEdit,
                     profiles = profilesForSchool,
+                    entityLookup = entityLookup,
                     onSyncTeachers = { viewModel.syncTeachersToSalaryProfiles() },
                     onAddStaff = {
                         editingProfile = null
@@ -359,6 +363,7 @@ fun Phase12SalaryScreen(
                     canEdit = canEdit,
                     advances = advancesForSchool,
                     profiles = profilesForSchool,
+                    entityLookup = entityLookup,
                     onIssueAdvanceClick = { showIssueAdvanceDialog = true },
                     onRepayAdvanceClick = { repayingAdvance = it }
                 )
@@ -398,6 +403,7 @@ fun Phase12SalaryScreen(
             record = adjustingRecord!!,
             isMonthLocked = isMonthLocked,
             isHindi = isHindi,
+            entityLookup = entityLookup,
             onDismiss = { adjustingRecord = null },
             onSave = { p, a, lv, hd, lt, advDed, manAdj, remark, lockReason, setError ->
                 viewModel.updateSingleStaffMonthlySalary(
@@ -423,6 +429,7 @@ fun Phase12SalaryScreen(
             record = payingRecord!!,
             isMonthLocked = isMonthLocked,
             isHindi = isHindi,
+            entityLookup = entityLookup,
             onDismiss = { payingRecord = null },
             onConfirmPay = { dateIso, mode, ref, lockReason, setError ->
                 viewModel.markStaffSalaryPaid(
@@ -442,11 +449,12 @@ fun Phase12SalaryScreen(
         IssueSalaryAdvanceDialog(
             profiles = profilesForSchool,
             isHindi = isHindi,
+            entityLookup = entityLookup,
             onDismiss = { showIssueAdvanceDialog = false },
             onSave = { staff, dateIso, principal, instalment, mode, note, setError ->
                 viewModel.issueStaffSalaryAdvance(
                     staffId = staff.staffId,
-                    staffName = staff.staffName,
+                    staffName = entityLookup.resolveStaff(staff.staffId, staff.linkedMemberUid, staff.staffName, staff.isTeachingStaff).name,
                     staffUid = staff.linkedMemberUid,
                     advanceDateIso = dateIso,
                     principalAmountRs = principal,
@@ -464,6 +472,7 @@ fun Phase12SalaryScreen(
         ManualAdvanceRepaymentDialog(
             advance = repayingAdvance!!,
             isHindi = isHindi,
+            entityLookup = entityLookup,
             onDismiss = { repayingAdvance = null },
             onSave = { amountRs, dateIso, mode, note, setError ->
                 viewModel.recordStaffAdvanceManualRepayment(
@@ -526,6 +535,7 @@ private fun MonthlySalarySheetTab(
     ruleConfig: SalaryRuleConfig,
     records: List<SalaryMonthlyRecord>,
     profilesCount: Int,
+    entityLookup: EntityLookup,
     onPullAndCompute: () -> Unit,
     onToggleLockClick: () -> Unit,
     onEditRulesClick: () -> Unit,
@@ -784,6 +794,7 @@ private fun MonthlySalarySheetTab(
                     record = rec,
                     isHindi = isHindi,
                     canEdit = canEdit,
+                    entityLookup = entityLookup,
                     onAdjust = { onAdjustRecord(rec) },
                     onMarkPaid = { onMarkPaidRecord(rec) },
                     onPrintA4 = { onPrintSlip(rec, SalarySlipPageSize.A4) },
@@ -800,12 +811,18 @@ private fun StaffMonthlySalaryCard(
     record: SalaryMonthlyRecord,
     isHindi: Boolean,
     canEdit: Boolean,
+    entityLookup: EntityLookup,
     onAdjust: () -> Unit,
     onMarkPaid: () -> Unit,
     onPrintA4: () -> Unit,
     onPrintA5: () -> Unit
 ) {
     val isPaid = record.status == SalaryPaymentStatus.PAID
+    val resolvedStaff = entityLookup.resolveStaff(
+        staffId = record.staffId,
+        staffUid = record.staffUid,
+        storedName = record.staffName
+    )
     Card(
         shape = RoundedCornerShape(14.dp),
         border = BorderStroke(
@@ -824,7 +841,7 @@ private fun StaffMonthlySalaryCard(
             ) {
                 Column(modifier = Modifier.weight(1f)) {
                     Text(
-                        text = record.staffName,
+                        text = resolvedStaff.displayNameWithStatus,
                         style = MaterialTheme.typography.titleMedium,
                         fontWeight = FontWeight.Bold
                     )
@@ -973,6 +990,7 @@ private fun StaffSalarySetupTab(
     isHindi: Boolean,
     canEdit: Boolean,
     profiles: List<StaffSalaryProfileRecord>,
+    entityLookup: EntityLookup,
     onSyncTeachers: () -> Unit,
     onAddStaff: () -> Unit,
     onEditStaff: (StaffSalaryProfileRecord) -> Unit,
@@ -1029,6 +1047,12 @@ private fun StaffSalarySetupTab(
             }
         } else {
             items(profiles, key = { it.id }) { prof ->
+                val resolvedStaff = entityLookup.resolveStaff(
+                    staffId = prof.staffId,
+                    staffUid = prof.linkedMemberUid,
+                    storedName = prof.staffName,
+                    isTeachingStaff = prof.isTeachingStaff
+                )
                 Card(
                     shape = RoundedCornerShape(14.dp),
                     border = BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant)
@@ -1043,7 +1067,7 @@ private fun StaffSalarySetupTab(
                             horizontalArrangement = Arrangement.SpaceBetween
                         ) {
                             Column(modifier = Modifier.weight(1f)) {
-                                Text(prof.staffName, style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.Bold)
+                                Text(resolvedStaff.displayNameWithStatus, style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.Bold)
                                 Text(
                                     text = "${prof.designation} • " +
                                         (if (prof.allSchools) p10Label(isHindi, "सभी स्कूल", "All Schools") else p10Label(isHindi, "यह स्कूल", "This School")) +
@@ -1087,6 +1111,7 @@ private fun StaffSalaryAdvancesTab(
     canEdit: Boolean,
     advances: List<StaffSalaryAdvanceRecord>,
     profiles: List<StaffSalaryProfileRecord>,
+    entityLookup: EntityLookup,
     onIssueAdvanceClick: () -> Unit,
     onRepayAdvanceClick: (StaffSalaryAdvanceRecord) -> Unit
 ) {
@@ -1149,6 +1174,11 @@ private fun StaffSalaryAdvancesTab(
                 val progress = if (adv.principalAmountRs > 0) {
                     (adv.repaidAmountRs.toFloat() / adv.principalAmountRs.toFloat()).coerceIn(0f, 1f)
                 } else 1f
+                val resolvedStaff = entityLookup.resolveStaff(
+                    staffId = adv.staffId,
+                    staffUid = adv.staffUid,
+                    storedName = adv.staffName
+                )
 
                 Card(
                     shape = RoundedCornerShape(14.dp),
@@ -1164,7 +1194,7 @@ private fun StaffSalaryAdvancesTab(
                             horizontalArrangement = Arrangement.SpaceBetween
                         ) {
                             Column(modifier = Modifier.weight(1f)) {
-                                Text(adv.staffName, style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.Bold)
+                                Text(resolvedStaff.displayNameWithStatus, style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.Bold)
                                 Text(
                                     text = "${adv.advanceDateIso} • ${adv.paymentMode.label}" +
                                         if (adv.note.isNotBlank()) " • ${adv.note}" else "",
@@ -1751,9 +1781,15 @@ private fun SalaryRecordAdjustDialog(
     record: SalaryMonthlyRecord,
     isMonthLocked: Boolean,
     isHindi: Boolean,
+    entityLookup: EntityLookup,
     onDismiss: () -> Unit,
     onSave: (Int, Int, Int, Int, Int, Int, Int, String, String, (String) -> Unit) -> Unit
 ) {
+    val resolvedStaff = entityLookup.resolveStaff(
+        staffId = record.staffId,
+        staffUid = record.staffUid,
+        storedName = record.staffName
+    )
     var present by remember { mutableStateOf(record.presentDays.toString()) }
     var absent by remember { mutableStateOf(record.absentDays.toString()) }
     var leave by remember { mutableStateOf(record.onLeaveDays.toString()) }
@@ -1768,7 +1804,7 @@ private fun SalaryRecordAdjustDialog(
 
     AlertDialog(
         onDismissRequest = onDismiss,
-        title = { Text(p10Label(isHindi, "वेतन संशोधन: ${record.staffName}", "Adjust Salary: ${record.staffName}")) },
+        title = { Text(p10Label(isHindi, "वेतन संशोधन: ${resolvedStaff.displayNameWithStatus}", "Adjust Salary: ${resolvedStaff.displayNameWithStatus}")) },
         text = {
             Column(
                 modifier = Modifier.verticalScroll(rememberScrollState()),
@@ -1904,9 +1940,15 @@ private fun SalaryMarkPaidDialog(
     record: SalaryMonthlyRecord,
     isMonthLocked: Boolean,
     isHindi: Boolean,
+    entityLookup: EntityLookup,
     onDismiss: () -> Unit,
     onConfirmPay: (String, PaymentMode, String, String, (String) -> Unit) -> Unit
 ) {
+    val resolvedStaff = entityLookup.resolveStaff(
+        staffId = record.staffId,
+        staffUid = record.staffUid,
+        storedName = record.staffName
+    )
     var dateIso by remember { mutableStateOf(record.paidDateIso.ifBlank { Phase6DateUtils.todayIso() }) }
     var mode by remember { mutableStateOf(record.paymentMode) }
     var ref by remember { mutableStateOf(record.paymentReference) }
@@ -1919,7 +1961,7 @@ private fun SalaryMarkPaidDialog(
         text = {
             Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
                 Text(
-                    text = "${record.staffName} (${record.yearMonth})" +
+                    text = "${resolvedStaff.displayNameWithStatus} (${record.yearMonth})" +
                         if (record.advanceDeductionRs > 0) " • Advance Instalment ₹${record.advanceDeductionRs} will be deducted automatically" else "",
                     style = MaterialTheme.typography.bodyMedium,
                     fontWeight = FontWeight.SemiBold
@@ -1990,6 +2032,7 @@ private fun SalaryMarkPaidDialog(
 private fun IssueSalaryAdvanceDialog(
     profiles: List<StaffSalaryProfileRecord>,
     isHindi: Boolean,
+    entityLookup: EntityLookup,
     onDismiss: () -> Unit,
     onSave: (StaffSalaryProfileRecord, String, Int, Int, PaymentMode, String, (String) -> Unit) -> Unit
 ) {
@@ -2012,10 +2055,11 @@ private fun IssueSalaryAdvanceDialog(
                 Text(p10Label(isHindi, "स्टाफ चुनें:", "Select Staff:"), style = MaterialTheme.typography.labelMedium)
                 FlowRow(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
                     profiles.forEach { prof ->
+                        val resolvedStaff = entityLookup.resolveStaff(prof.staffId, prof.linkedMemberUid, prof.staffName, prof.isTeachingStaff)
                         FilterChip(
                             selected = selectedStaff?.staffId == prof.staffId,
                             onClick = { selectedStaff = prof },
-                            label = { Text(prof.staffName) }
+                            label = { Text(resolvedStaff.displayNameWithStatus) }
                         )
                     }
                 }
@@ -2093,9 +2137,11 @@ private fun IssueSalaryAdvanceDialog(
 private fun ManualAdvanceRepaymentDialog(
     advance: StaffSalaryAdvanceRecord,
     isHindi: Boolean,
+    entityLookup: EntityLookup,
     onDismiss: () -> Unit,
     onSave: (Int, String, PaymentMode, String, (String) -> Unit) -> Unit
 ) {
+    val resolvedStaff = entityLookup.resolveStaff(advance.staffId, advance.staffUid, advance.staffName)
     var amount by remember { mutableStateOf(advance.suggestedCurrentMonthDeductionRs.toString()) }
     var dateIso by remember { mutableStateOf(Phase6DateUtils.todayIso()) }
     var mode by remember { mutableStateOf(PaymentMode.CASH) }
@@ -2104,7 +2150,7 @@ private fun ManualAdvanceRepaymentDialog(
 
     AlertDialog(
         onDismissRequest = onDismiss,
-        title = { Text(p10Label(isHindi, "अग्रिम वापसी: ${advance.staffName}", "Advance Repayment: ${advance.staffName}")) },
+        title = { Text(p10Label(isHindi, "अग्रिम वापसी: ${resolvedStaff.displayNameWithStatus}", "Advance Repayment: ${resolvedStaff.displayNameWithStatus}")) },
         text = {
             Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
                 Text("Remaining Balance: ₹${advance.remainingBalanceRs}", fontWeight = FontWeight.Bold)

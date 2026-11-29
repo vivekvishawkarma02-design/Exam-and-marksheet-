@@ -407,6 +407,7 @@ fun StudentMarksHistoryDialog(
     logs: List<CloudMarkEditLog>,
     conflicts: List<MarkConflictNotice> = emptyList(),
     deletedUserUids: Set<String> = emptySet(),
+    entityLookup: com.example.domain.EntityLookup = com.example.domain.EntityLookup.EMPTY,
     onDismiss: () -> Unit
 ) {
     val dateFormat = remember { SimpleDateFormat("dd MMM yyyy, hh:mm a", Locale.US) }
@@ -453,8 +454,13 @@ fun StudentMarksHistoryDialog(
                             )
                             conflicts.forEach { c ->
                                 val compLabel = MarkComponent.fromKey(c.componentKey)?.shortLabel ?: c.componentKey
+                                val resolvedConflictStu = if (c.studentDocId.isNotBlank()) {
+                                    entityLookup.resolveStudent(c.studentDocId, storedName = c.studentName).displayNameWithStatus
+                                } else {
+                                    c.studentName
+                                }
                                 Text(
-                                    text = "• ${c.studentName} — ${c.subjectName} ($compLabel): your '${c.yourValue}' → '${c.winningValue}' by ${c.winnerName}",
+                                    text = "• $resolvedConflictStu — ${c.subjectName} ($compLabel): your '${c.yourValue}' → '${c.winningValue}' by ${c.winnerName}",
                                     style = MaterialTheme.typography.bodySmall
                                 )
                             }
@@ -528,9 +534,18 @@ fun StudentMarksHistoryDialog(
                                             }
                                         }
                                     }
-                                    if (entry.studentName.isNotBlank()) {
+                                    if (entry.studentName.isNotBlank() || entry.studentId.isNotBlank()) {
+                                        val resolvedLogStu = if (entry.studentId.isNotBlank()) {
+                                            entityLookup.resolveStudent(
+                                                studentIdOrKey = entry.studentId,
+                                                storedName = entry.studentName,
+                                                storedClassName = entry.className
+                                            ).fullLabel
+                                        } else {
+                                            "${entry.studentName}${if (entry.className.isNotBlank()) " (${entry.className})" else ""}"
+                                        }
                                         Text(
-                                            text = "${entry.studentName}${if (entry.className.isNotBlank()) " (${entry.className})" else ""}",
+                                            text = resolvedLogStu,
                                             style = MaterialTheme.typography.labelSmall,
                                             color = MaterialTheme.colorScheme.onSurface
                                         )

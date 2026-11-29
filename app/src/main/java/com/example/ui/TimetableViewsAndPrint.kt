@@ -487,6 +487,7 @@ internal fun MasterTimetableTab(
 ) {
     val schoolLongId = uiState.schoolDocIdByLongId.entries.firstOrNull { it.value == selectedSchoolDocId }?.key
         ?: uiState.activeSchool.id
+    val entityLookup = rememberEntityLookup(uiState, schoolDocId = selectedSchoolDocId)
     val periodStructure = remember(selectedSchoolDocId, uiState.effectivePeriodStructuresBySchool) {
         uiState.periodStructureForSchool(selectedSchoolDocId)
     }
@@ -728,6 +729,7 @@ internal fun MasterTimetableTab(
                                     contentAlignment = Alignment.Center
                                 ) {
                                     if (cell != null) {
+                                        val resolvedTch = entityLookup.resolveTeacher(cell.teacherId, cell.teacherName)
                                         Column(horizontalAlignment = Alignment.CenterHorizontally) {
                                             Text(
                                                 text = TimetableEngine.shortSubjectName(cell.subjectName),
@@ -739,7 +741,7 @@ internal fun MasterTimetableTab(
                                                 fontSize = (10.5f * zoomScale.coerceIn(0.85f, 1.2f)).sp
                                             )
                                             Text(
-                                                text = TimetableEngine.shortTeacherName(cell.teacherName.ifBlank { cell.teacherId }),
+                                                text = resolvedTch.shortNameWithStatus,
                                                 style = MaterialTheme.typography.labelSmall,
                                                 color = if (hasClash) FailRed else MaterialTheme.colorScheme.onSurfaceVariant,
                                                 maxLines = 1,

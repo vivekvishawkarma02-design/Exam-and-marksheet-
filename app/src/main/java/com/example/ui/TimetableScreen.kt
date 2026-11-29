@@ -785,9 +785,10 @@ private fun ClassTimetableTab(
                 it.section.equals(selectedSection, ignoreCase = true)
         }
     }
-    val classTeacherName = remember(assignment, uiState.teachers) {
+    val entityLookup = rememberEntityLookup(uiState, schoolDocId = selectedSchoolDocId)
+    val classTeacherName = remember(assignment, entityLookup) {
         assignment?.classTeacherId?.takeIf { it.isNotBlank() }?.let { ctId ->
-            uiState.availableTimetableTeachers().firstOrNull { it.id == ctId }?.name
+            entityLookup.resolveTeacher(ctId).displayNameWithStatus
         }.orEmpty()
     }
 
@@ -1048,9 +1049,19 @@ private fun ClassTimetableTab(
                                     val daySlot = row.slotByDay[day]
                                     val cell = daySlot?.let { cellLookup[day to it.id] }
                                     val hasClash = cell != null && cell.id in clashCellIds
+                                    val resolvedTeacherLabel = if (cell != null) {
+                                        if (cell.teacherId.isNotBlank() || cell.teacherName.isNotBlank()) {
+                                            entityLookup.resolveTeacher(cell.teacherId, cell.teacherName).displayNameWithStatus
+                                        } else {
+                                            ""
+                                        }
+                                    } else {
+                                        ""
+                                    }
                                     ClassTimetableGridCell(
                                         daySlot = daySlot,
                                         cell = cell,
+                                        resolvedTeacherLabel = resolvedTeacherLabel,
                                         hasClash = hasClash,
                                         canEdit = canEdit,
                                         zoomScale = zoomScale,
@@ -1087,6 +1098,7 @@ private fun ClassTimetableTab(
 private fun ClassTimetableGridCell(
     daySlot: PeriodSlot?,
     cell: TimetableCell?,
+    resolvedTeacherLabel: String = "",
     hasClash: Boolean,
     canEdit: Boolean,
     zoomScale: Float,
@@ -1161,7 +1173,9 @@ private fun ClassTimetableGridCell(
                         textAlign = TextAlign.Center
                     )
                     Text(
-                        text = cell.teacherName.ifBlank { TimetableEngine.shortTeacherName(cell.teacherId) },
+                        text = resolvedTeacherLabel.ifBlank {
+                            cell.teacherName.ifBlank { TimetableEngine.shortTeacherName(cell.teacherId) }
+                        },
                         style = MaterialTheme.typography.labelSmall,
                         color = if (hasClash) FailRed else MaterialTheme.colorScheme.onSurfaceVariant,
                         maxLines = 1,
@@ -1427,9 +1441,15 @@ private fun TimetableCellEditorDialog(
                     if (existing == null) {
                         Text("This period is currently free.", style = MaterialTheme.typography.bodyMedium)
                     } else {
+                        val entityLookup = rememberEntityLookup(uiState, schoolDocId = target.schoolDocId)
+                        val resolvedExistingTeacher = if (existing.teacherId.isNotBlank() || existing.teacherName.isNotBlank()) {
+                            entityLookup.resolveTeacher(existing.teacherId, existing.teacherName).displayNameWithStatus
+                        } else {
+                            "Unassigned"
+                        }
                         Text("Subject: ${existing.subjectName}", style = MaterialTheme.typography.titleSmall)
                         Text(
-                            "Teacher: ${existing.teacherName.ifBlank { "Unassigned" }}",
+                            "Teacher: $resolvedExistingTeacher",
                             style = MaterialTheme.typography.bodyMedium
                         )
                         if (existing.locked) {

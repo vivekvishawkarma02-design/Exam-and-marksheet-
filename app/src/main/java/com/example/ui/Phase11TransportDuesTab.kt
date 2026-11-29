@@ -317,6 +317,21 @@ internal fun TransportDuesTab(
             }
         } else {
             items(duesSummary.rows, key = { "${it.studentDocId}_${it.monthCode}" }) { row ->
+                val resolvedRouteStop = remember(row.student, allRoutesForSchool) {
+                    com.example.domain.EntityLookup(
+                        transportRoutes = allRoutesForSchool
+                    ).resolveStudentTransport(row.student)
+                }
+                val displayRouteLabel = if (resolvedRouteStop.isRouteRemoved) {
+                    resolvedRouteStop.routeNameWithStatus
+                } else {
+                    row.routeName
+                }
+                val displayStopLabel = if (resolvedRouteStop.isStopRemoved) {
+                    resolvedRouteStop.stopNameWithStatus
+                } else {
+                    row.stopName
+                }
                 Card(shape = RoundedCornerShape(10.dp)) {
                     Row(
                         modifier = Modifier
@@ -332,7 +347,7 @@ internal fun TransportDuesTab(
                                 fontWeight = FontWeight.Bold
                             )
                             Text(
-                                "${row.routeName} • ${row.stopName} • ${row.tripType.label(isHindi)}",
+                                "$displayRouteLabel • $displayStopLabel • ${row.tripType.label(isHindi)}",
                                 style = MaterialTheme.typography.bodySmall,
                                 color = MaterialTheme.colorScheme.onSurfaceVariant
                             )

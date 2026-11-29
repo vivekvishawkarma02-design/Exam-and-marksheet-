@@ -355,6 +355,11 @@ fun UnifiedStudentProfileScreen(
                 uiState.studentDocIdFor(student.id).ifBlank { student.id.toString() }
             }
             val schoolDocId = uiState.activeSchoolDocId
+            val entityLookup = rememberEntityLookup(
+                uiState = uiState,
+                schoolDocId = schoolDocId,
+                session = student.session.ifBlank { uiState.filter.session }
+            )
 
             // Header chip computations (reusing existing engines only)
             val feeAccountSummary: StudentFeeAccountSummary? = remember(
@@ -418,6 +423,7 @@ fun UnifiedStudentProfileScreen(
                 // ==================== 1. HEADER (ALWAYS VISIBLE) ====================
                 StudentProfileAlwaysVisibleHeader(
                     student = student,
+                    entityLookup = entityLookup,
                     isHindi = isHindi,
                     isInitialized = uiState.isInitialized,
                     isOnline = uiState.isOnline,
@@ -509,6 +515,7 @@ fun UnifiedStudentProfileScreen(
                                 stuDocKey = stuDocKey,
                                 schoolDocId = schoolDocId,
                                 schoolStudents = schoolStudents,
+                                entityLookup = entityLookup,
                                 uiState = uiState,
                                 viewModel = viewModel,
                                 isHindi = isHindi,
@@ -548,6 +555,7 @@ fun UnifiedStudentProfileScreen(
                                 student = student,
                                 transportDisplay = transportDisplay,
                                 feeAccountSummary = feeAccountSummary,
+                                entityLookup = entityLookup,
                                 uiState = uiState,
                                 isHindi = isHindi,
                                 onEditTransport = { triggerEditStudent(student, true) }
@@ -558,6 +566,7 @@ fun UnifiedStudentProfileScreen(
                                 stuDocKey = stuDocKey,
                                 schoolDocId = schoolDocId,
                                 todayIso = todayIso,
+                                entityLookup = entityLookup,
                                 uiState = uiState,
                                 isHindi = isHindi,
                                 onOpenCertificates = { onOpenCertificatesForStudent(student) },
@@ -594,6 +603,7 @@ fun UnifiedStudentProfileScreen(
 @Composable
 private fun StudentProfileAlwaysVisibleHeader(
     student: StudentEntity,
+    entityLookup: com.example.domain.EntityLookup,
     isHindi: Boolean,
     isInitialized: Boolean,
     isOnline: Boolean,
@@ -700,8 +710,9 @@ private fun StudentProfileAlwaysVisibleHeader(
                     }
                 }
 
+                val resolvedClass = entityLookup.resolveClassForStudent(student)
                 Text(
-                    text = "Class ${student.className}-${student.section.ifBlank { "A" }} • Roll ${student.rollNo} • Adm ${student.admNo.ifBlank { "—" }}",
+                    text = "Class ${resolvedClass.classSectionCompact} • Roll ${student.rollNo} • Adm ${student.admNo.ifBlank { "—" }}",
                     style = MaterialTheme.typography.bodySmall,
                     color = MaterialTheme.colorScheme.onSurfaceVariant,
                     maxLines = 2,
@@ -827,7 +838,12 @@ private fun StudentProfileAlwaysVisibleHeader(
             val transportLabel = when {
                 !canViewTransport -> if (isHindi) "बस: —" else "Bus: —"
                 student.usesTransport -> {
-                    val rName = transportDisplay?.routeName?.ifBlank { student.transportRouteName }?.takeIf { it.isNotBlank() && it != "No Route" }
+                    val resolvedTr = entityLookup.resolveStudentTransport(student)
+                    val rName = if (resolvedTr.isRouteRemoved) {
+                        resolvedTr.routeNameWithStatus.takeIf { it.isNotBlank() }
+                    } else {
+                        transportDisplay?.routeName?.ifBlank { student.transportRouteName }?.takeIf { it.isNotBlank() && it != "No Route" }
+                    }
                     if (rName != null) {
                         if (isHindi) "बस: हाँ ($rName)" else "Bus: Yes ($rName)"
                     } else {
@@ -884,6 +900,7 @@ private fun StudentProfileOverviewTab(
     stuDocKey: String,
     schoolDocId: String,
     schoolStudents: List<StudentEntity>,
+    entityLookup: com.example.domain.EntityLookup,
     uiState: SchoolUiState,
     viewModel: SchoolViewModel?,
     isHindi: Boolean,
@@ -959,9 +976,10 @@ private fun StudentProfileOverviewTab(
                 label = if (isHindi) "प्रवेश संख्या (Admission No.)" else "Admission No.",
                 value = student.admNo.ifBlank { "—" }
             )
+            val resolvedClass = entityLookup.resolveClassForStudent(student)
             ProfileKeyValueRow(
                 label = if (isHindi) "कक्षा व सेक्शन" else "Class & Section",
-                value = "${student.className}-${student.section.ifBlank { "A" }} (Roll ${student.rollNo})"
+                value = "${resolvedClass.classSectionCompact} (Roll ${student.rollNo})"
             )
             ProfileKeyValueRow(
                 label = if (isHindi) "सत्र (Session)" else "Academic Session",
@@ -1030,6 +1048,7 @@ private fun StudentProfileOverviewTab(
             } else {
                 val visibleSiblings = if (showAllSiblings) siblings else siblings.take(5)
                 visibleSiblings.forEach { sib ->
+                    val sibClass = entityLookup.resolveClassForStudent(sib)
                     Row(
                         modifier = Modifier
                             .fillMaxWidth()
@@ -1044,7 +1063,7 @@ private fun StudentProfileOverviewTab(
                                 fontWeight = FontWeight.SemiBold
                             )
                             Text(
-                                text = "Class ${sib.className}-${sib.section.ifBlank { "A" }} • Roll ${sib.rollNo} • Adm ${sib.admNo.ifBlank { "—" }}",
+                                text = "Class ${sibClass.classSectionCompact} • Roll ${sib.rollNo} • Adm ${sib.admNo.ifBlank { "—" }}",
                                 style = MaterialTheme.typography.bodySmall,
                                 color = MaterialTheme.colorScheme.onSurfaceVariant
                             )
@@ -1775,6 +1794,7 @@ private fun StudentProfileTransportTab(
     student: StudentEntity,
     transportDisplay: TransportResolvedDisplay?,
     feeAccountSummary: StudentFeeAccountSummary?,
+    entityLookup: com.example.domain.EntityLookup,
     uiState: SchoolUiState,
     isHindi: Boolean,
     onEditTransport: () -> Unit
@@ -1785,6 +1805,19 @@ private fun StudentProfileTransportTab(
             student = student,
             routes = uiState.transportRoutes.filter { it.schoolId == uiState.activeSchoolDocId }
         )
+    }
+    val resolvedRouteStop = remember(student, entityLookup) {
+        entityLookup.resolveStudentTransport(student)
+    }
+    val routeValueText = if (resolvedRouteStop.isRouteRemoved) {
+        resolvedRouteStop.routeNameWithStatus
+    } else {
+        resolved.routeName.ifBlank { student.transportRouteName.ifBlank { "—" } }
+    }
+    val stopValueText = if (resolvedRouteStop.isStopRemoved) {
+        resolvedRouteStop.stopNameWithStatus
+    } else {
+        resolved.stopName.ifBlank { "—" }
     }
     val transportCells = remember(feeAccountSummary) {
         feeAccountSummary?.allCells?.filter { it.headType == FeeHeadType.TRANSPORT }.orEmpty()
@@ -1839,11 +1872,13 @@ private fun StudentProfileTransportTab(
                 Spacer(modifier = Modifier.height(8.dp))
                 ProfileKeyValueRow(
                     label = if (isHindi) "रूट (Route)" else "Route",
-                    value = resolved.routeName.ifBlank { student.transportRouteName.ifBlank { "—" } }
+                    value = routeValueText,
+                    highlightWarning = resolvedRouteStop.isRouteRemoved
                 )
                 ProfileKeyValueRow(
                     label = if (isHindi) "स्टॉप (Stop)" else "Stop",
-                    value = resolved.stopName.ifBlank { "—" }
+                    value = stopValueText,
+                    highlightWarning = resolvedRouteStop.isStopRemoved
                 )
                 ProfileKeyValueRow(
                     label = if (isHindi) "यात्रा प्रकार (Trip Type)" else "Trip Type",
@@ -1928,6 +1963,7 @@ private fun StudentProfileRecordsTab(
     stuDocKey: String,
     schoolDocId: String,
     todayIso: String,
+    entityLookup: com.example.domain.EntityLookup,
     uiState: SchoolUiState,
     isHindi: Boolean,
     onOpenCertificates: () -> Unit,
@@ -2024,13 +2060,15 @@ private fun StudentProfileRecordsTab(
     val isExcludedFromBirthday = remember(student, birthdayConfig) {
         birthdayConfig.isStudentExcluded(student)
     }
-    val studentBirthdayWishes = remember(stuDocKey, student.id, schoolDocId, uiState.birthdayWishes) {
+    val studentBirthdayWishes = remember(stuDocKey, student.id, student.admNo, schoolDocId, uiState.birthdayWishes) {
+        val admKey = "adm:${student.admNo.trim()}"
         uiState.birthdayWishes.filter { w ->
             w.schoolId == schoolDocId &&
                 w.personType == BirthdayPersonType.STUDENT && (
                     w.personId == stuDocKey ||
                         w.personId == student.id.toString() ||
-                        w.personId.equals("stu_${student.id}", ignoreCase = true)
+                        w.personId.equals("stu_${student.id}", ignoreCase = true) ||
+                        (student.admNo.isNotBlank() && w.personId.equals(admKey, ignoreCase = true))
                     )
         }.sortedByDescending { it.celebrationDateIso }
     }
@@ -2190,9 +2228,19 @@ private fun StudentProfileRecordsTab(
                 } else {
                     val visiblePasses = if (showAllGatePasses) gatePasses else gatePasses.take(5)
                     visiblePasses.forEach { gp ->
+                        val resolvedPickup = if (!gp.isOneTimePickup && gp.pickupPersonId.isNotBlank()) {
+                            entityLookup.resolveAuthorizedPickup(
+                                pickupPersonId = gp.pickupPersonId,
+                                storedName = gp.pickupPersonName,
+                                storedRelation = gp.pickupRelation,
+                                storedMobile = gp.pickupMobile
+                            )
+                        } else null
+                        val pickupNameLabel = resolvedPickup?.displayNameWithStatus ?: gp.pickupPersonName
+                        val pickupRelationLabel = resolvedPickup?.relation ?: gp.pickupRelation
                         ProfileKeyValueRow(
                             label = "${gp.passNumber} • ${gp.dateIso} (${gp.leaveTime})",
-                            value = "${gp.reason} • Picked by ${gp.pickupPersonName} (${gp.pickupRelation})"
+                            value = "${gp.reason} • Picked by $pickupNameLabel ($pickupRelationLabel)"
                         )
                     }
                     if (gatePasses.size > 5) {
@@ -2235,9 +2283,16 @@ private fun StudentProfileRecordsTab(
                     examSeatings.take(5).forEach { (plan, alloc) ->
                         val examTitle = uiState.examSchedules.firstOrNull { it.id == plan.examId }?.title
                             ?: plan.examId
+                        val liveRoom = uiState.examRooms.firstOrNull { it.id == alloc.roomId }
+                        val roomLabel = when {
+                            liveRoom != null -> liveRoom.roomName.ifBlank { alloc.roomName }
+                            alloc.roomId.isNotBlank() && uiState.examRooms.isNotEmpty() ->
+                                com.example.domain.EntityLookup.formatRemovedLabel(alloc.roomName.ifBlank { alloc.roomId })
+                            else -> alloc.roomName
+                        }
                         ProfileKeyValueRow(
                             label = "$examTitle Seating",
-                            value = "Room: ${alloc.roomName} • Seat #${alloc.seatNumber}"
+                            value = "Room: $roomLabel • Seat #${alloc.seatNumber}"
                         )
                     }
                     examSchedulesForClass.take(4).forEach { sch ->

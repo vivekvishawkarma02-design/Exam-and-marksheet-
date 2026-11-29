@@ -915,15 +915,36 @@ object TeacherAttendanceEngine {
         dateIso: String,
         teachers: List<TeacherProfile>,
         attendanceRecords: List<TeacherAttendanceRecord>,
-        approvedLeaves: List<TeacherLeaveRecord>
+        approvedLeaves: List<TeacherLeaveRecord>,
+        includeOrphanRecords: Boolean = false
     ): List<TeacherDailyAttendanceRow> {
-        val schoolTeachers = teachers
+        val activeSchoolTeachers = teachers
             .filter { it.active && (it.schoolIds.isEmpty() || schoolId in it.schoolIds) }
             .sortedBy { it.name.lowercase(Locale.US) }
 
         val recordByTeacher = attendanceRecords
             .filter { it.schoolId == schoolId && it.date == dateIso }
             .associateBy { it.teacherId }
+
+        val allKnownTeachersById = teachers.associateBy { it.id }
+        val activeIds = activeSchoolTeachers.map { it.id }.toSet()
+        val orphanTeachers = if (!includeOrphanRecords) {
+            emptyList()
+        } else {
+            recordByTeacher.values
+                .filter { it.teacherId.isNotBlank() && it.teacherId !in activeIds }
+                .map { rec ->
+                    val inactiveExisting = allKnownTeachersById[rec.teacherId]
+                    inactiveExisting ?: TeacherProfile(
+                        id = rec.teacherId,
+                        name = EntityLookup.formatRemovedLabel(rec.teacherName.ifBlank { rec.teacherId }),
+                        active = false
+                    )
+                }
+                .sortedBy { it.name.lowercase(Locale.US) }
+        }
+
+        val schoolTeachers = activeSchoolTeachers + orphanTeachers
 
         val approvedLeaveByTeacher = approvedLeaves
             .filter { it.status == LeaveStatus.APPROVED && Phase6DateUtils.isDateWithinRange(dateIso, it.startDate, it.endDate) }
@@ -1000,18 +1021,42 @@ object TeacherAttendanceEngine {
         teachers: List<TeacherProfile>,
         periodStructure: SchoolPeriodStructure,
         attendanceRecords: List<TeacherAttendanceRecord>,
-        approvedLeaves: List<TeacherLeaveRecord>
+        approvedLeaves: List<TeacherLeaveRecord>,
+        includeOrphanRecords: Boolean = false
     ): List<TeacherMonthlyAttendanceSummaryRow> {
         val allDates = datesInMonth(year, month1Based)
+        val allDatesSet = allDates.toSet()
         val workingDaysSet = periodStructure.workingDays.toSet()
         val workingDates = allDates.filter { d ->
             val dow = Phase6DateUtils.dayOfWeekForDate(d)
             dow != null && dow in workingDaysSet
         }
 
-        val schoolTeachers = teachers
+        val activeSchoolTeachers = teachers
             .filter { it.active && (it.schoolIds.isEmpty() || schoolId in it.schoolIds) }
             .sortedBy { it.name.lowercase(Locale.US) }
+
+        val allKnownTeachersById = teachers.associateBy { it.id }
+        val activeIds = activeSchoolTeachers.map { it.id }.toSet()
+        val orphanTeachers = if (!includeOrphanRecords) {
+            emptyList()
+        } else {
+            attendanceRecords
+                .filter { it.schoolId == schoolId && it.date in allDatesSet && it.teacherId.isNotBlank() && it.teacherId !in activeIds }
+                .groupBy { it.teacherId }
+                .map { (tId, recs) ->
+                    val inactiveExisting = allKnownTeachersById[tId]
+                    val storedFallback = recs.firstOrNull { it.teacherName.isNotBlank() }?.teacherName.orEmpty().ifBlank { tId }
+                    inactiveExisting ?: TeacherProfile(
+                        id = tId,
+                        name = EntityLookup.formatRemovedLabel(storedFallback),
+                        active = false
+                    )
+                }
+                .sortedBy { it.name.lowercase(Locale.US) }
+        }
+
+        val schoolTeachers = activeSchoolTeachers + orphanTeachers
 
         return schoolTeachers.map { teacher ->
             var present = 0

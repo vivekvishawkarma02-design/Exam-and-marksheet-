@@ -565,6 +565,7 @@ fun MarksEntryScreen(
             logs = logsToShow,
             conflicts = uiState.markConflicts,
             deletedUserUids = uiState.deletedUserUids,
+            entityLookup = rememberEntityLookup(uiState),
             onDismiss = { showMarksHistoryDialog = false }
         )
     }

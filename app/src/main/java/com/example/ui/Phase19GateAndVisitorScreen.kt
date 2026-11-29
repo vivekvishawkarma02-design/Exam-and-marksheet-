@@ -1076,6 +1076,7 @@ private fun DailyGateRegisterTab(
     todayIso: String,
     modifier: Modifier = Modifier
 ) {
+    val entityLookup = rememberEntityLookup(uiState, schoolDocId = activeSchoolDocId, session = session)
     var startDateIso by remember { mutableStateOf(todayIso) }
     var endDateIso by remember { mutableStateOf(todayIso) }
 
@@ -1219,6 +1220,26 @@ private fun DailyGateRegisterTab(
             }
         } else {
             items(filteredPasses, key = { it.id }) { pass ->
+                val resolvedStu = entityLookup.resolveStudent(
+                    studentIdOrKey = pass.studentId,
+                    storedName = pass.studentName,
+                    storedClassName = pass.className,
+                    storedSection = pass.section,
+                    storedAdmNo = pass.studentAdmNo
+                )
+                val resolvedPickup = if (!pass.isOneTimePickup && pass.pickupPersonId.isNotBlank()) {
+                    entityLookup.resolveAuthorizedPickup(
+                        pickupPersonId = pass.pickupPersonId,
+                        storedName = pass.pickupPersonName,
+                        storedRelation = pass.pickupRelation,
+                        storedMobile = pass.pickupMobile
+                    )
+                } else {
+                    null
+                }
+                val pickupDisplayName = resolvedPickup?.displayNameWithStatus ?: pass.pickupPersonName
+                val pickupRelation = resolvedPickup?.relation ?: pass.pickupRelation
+                val pickupMobile = resolvedPickup?.mobile ?: pass.pickupMobile
                 Card(
                     modifier = Modifier
                         .fillMaxWidth()
@@ -1237,7 +1258,7 @@ private fun DailyGateRegisterTab(
                         ) {
                             Column(modifier = Modifier.weight(1f)) {
                                 Text(
-                                    text = "${pass.studentName} (${pass.className}-${pass.section})",
+                                    text = "${resolvedStu.displayNameWithStatus} (${resolvedStu.className}-${resolvedStu.section})",
                                     style = MaterialTheme.typography.titleSmall,
                                     fontWeight = FontWeight.Bold
                                 )
@@ -1271,7 +1292,7 @@ private fun DailyGateRegisterTab(
                             p10Label(hi, "एक-बारगी (फ़ोन पुष्टि ✓)", "One-Time (Phone Confirmed ✓)")
                         }
                         Text(
-                            text = "${p10Label(hi, "ले जाने वाले", "Taken By")}: ${pass.pickupPersonName} (${pass.pickupRelation}) • ${pass.pickupMobile} [$modeStr]",
+                            text = "${p10Label(hi, "ले जाने वाले", "Taken By")}: $pickupDisplayName ($pickupRelation) • $pickupMobile [$modeStr]",
                             style = MaterialTheme.typography.bodySmall,
                             fontWeight = FontWeight.SemiBold
                         )

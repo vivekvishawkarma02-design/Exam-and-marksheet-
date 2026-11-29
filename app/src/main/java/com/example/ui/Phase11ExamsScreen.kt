@@ -97,6 +97,7 @@ fun Phase11ExamsScreen(
     val schoolDocId = uiState.activeSchoolDocId
     val session = uiState.filter.session
     val canEdit = uiState.canEditExams
+    val entityLookup = rememberEntityLookup(uiState, schoolDocId = schoolDocId, session = session)
 
     val schoolExams = remember(uiState.examSchedules, schoolDocId, session) {
         uiState.examSchedules
@@ -302,6 +303,7 @@ fun Phase11ExamsScreen(
                         exam = selectedExam,
                         rooms = schoolRooms,
                         seating = selectedSeating,
+                        entityLookup = entityLookup,
                         canEdit = canEdit,
                         isHindi = isHindi,
                         onAddRoom = { editingRoom = null; showAddRoomDialog = true },
@@ -315,6 +317,7 @@ fun Phase11ExamsScreen(
                     2 -> ExamInvigilatorDutiesTab(
                         exam = selectedExam,
                         duties = selectedDuties,
+                        entityLookup = entityLookup,
                         canEdit = canEdit,
                         isHindi = isHindi,
                         onAutoAssign = {
@@ -331,6 +334,7 @@ fun Phase11ExamsScreen(
                         viewModel = viewModel,
                         exam = selectedExam,
                         seating = selectedSeating,
+                        entityLookup = entityLookup,
                         classNames = classNames,
                         canEdit = canEdit,
                         isHindi = isHindi
@@ -405,13 +409,21 @@ fun Phase11ExamsScreen(
 
     if (movingSeatStudent != null && selectedSeating != null) {
         val alloc = movingSeatStudent!!
+        val resolvedStu = entityLookup.resolveStudent(
+            studentIdOrKey = alloc.studentDocId,
+            storedName = alloc.studentName,
+            storedClassName = alloc.className,
+            storedSection = alloc.section,
+            storedRollNo = alloc.rollNo,
+            storedAdmNo = alloc.studentAdmNo
+        )
         AlertDialog(
             onDismissRequest = { movingSeatStudent = null },
-            title = { Text(p10Label(isHindi, "कक्ष बदलें: ${alloc.studentName}", "Move ${alloc.studentName}")) },
+            title = { Text(p10Label(isHindi, "कक्ष बदलें: ${resolvedStu.displayNameWithStatus}", "Move ${resolvedStu.displayNameWithStatus}")) },
             text = {
                 Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
                     Text(
-                        text = "${alloc.className}-${alloc.section} (Roll ${alloc.rollNo}) • Current: ${alloc.roomName} Seat #${alloc.seatNumber}",
+                        text = "${resolvedStu.className}-${resolvedStu.section} (Roll ${resolvedStu.rollNo}) • Current: ${alloc.roomName} Seat #${alloc.seatNumber}",
                         style = MaterialTheme.typography.bodySmall
                     )
                     schoolRooms.filter { it.id != alloc.roomId }.forEach { room ->
@@ -640,6 +652,7 @@ private fun ExamRoomsAndSeatingTab(
     exam: ExamScheduleRecord,
     rooms: List<ExamRoomRecord>,
     seating: ExamSeatingRecord?,
+    entityLookup: com.example.domain.EntityLookup,
     canEdit: Boolean,
     isHindi: Boolean,
     onAddRoom: () -> Unit,
@@ -811,6 +824,14 @@ private fun ExamRoomsAndSeatingTab(
                 }
 
                 items(roomAllocations, key = { "${it.roomId}_${it.studentDocId}" }) { alloc ->
+                    val resolvedStu = entityLookup.resolveStudent(
+                        studentIdOrKey = alloc.studentDocId,
+                        storedName = alloc.studentName,
+                        storedClassName = alloc.className,
+                        storedSection = alloc.section,
+                        storedRollNo = alloc.rollNo,
+                        storedAdmNo = alloc.studentAdmNo
+                    )
                     Card(
                         shape = RoundedCornerShape(10.dp),
                         border = BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant)
@@ -824,12 +845,12 @@ private fun ExamRoomsAndSeatingTab(
                         ) {
                             Column(modifier = Modifier.weight(1f)) {
                                 Text(
-                                    text = "Seat #${alloc.seatNumber} • ${alloc.studentName}",
+                                    text = "Seat #${alloc.seatNumber} • ${resolvedStu.displayNameWithStatus}",
                                     style = MaterialTheme.typography.bodyLarge,
                                     fontWeight = FontWeight.SemiBold
                                 )
                                 Text(
-                                    text = "Class ${alloc.className}-${alloc.section} • Roll ${alloc.rollNo} • Adm ${alloc.studentAdmNo}",
+                                    text = "Class ${resolvedStu.className}-${resolvedStu.section} • Roll ${resolvedStu.rollNo} • Adm ${resolvedStu.admNo}",
                                     style = MaterialTheme.typography.bodySmall,
                                     color = MaterialTheme.colorScheme.onSurfaceVariant
                                 )
@@ -856,6 +877,7 @@ private fun ExamRoomsAndSeatingTab(
 private fun ExamInvigilatorDutiesTab(
     exam: ExamScheduleRecord,
     duties: List<ExamInvigilatorDutyRecord>,
+    entityLookup: com.example.domain.EntityLookup,
     canEdit: Boolean,
     isHindi: Boolean,
     onAutoAssign: () -> Unit,
@@ -929,6 +951,11 @@ private fun ExamInvigilatorDutiesTab(
             }
         } else if (!groupByTeacher) {
             items(duties, key = { it.id }) { duty ->
+                val resolvedTeacher = entityLookup.resolveTeacher(
+                    teacherId = duty.teacherId,
+                    storedName = duty.teacherName,
+                    teacherUid = duty.teacherUid
+                )
                 Card(
                     shape = RoundedCornerShape(12.dp),
                     border = BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant)
@@ -948,7 +975,7 @@ private fun ExamInvigilatorDutiesTab(
                                 fontWeight = FontWeight.SemiBold
                             )
                             Text(
-                                text = duty.teacherName + if (duty.assignedManually) " (Manual)" else "",
+                                text = resolvedTeacher.displayNameWithStatus + if (duty.assignedManually) " (Manual)" else "",
                                 style = MaterialTheme.typography.titleSmall,
                                 fontWeight = FontWeight.Bold
                             )
@@ -965,7 +992,13 @@ private fun ExamInvigilatorDutiesTab(
                 }
             }
         } else {
-            val grouped = duties.groupBy { it.teacherName }.entries.sortedBy { it.key }
+            val grouped = duties.groupBy {
+                entityLookup.resolveTeacher(
+                    teacherId = it.teacherId,
+                    storedName = it.teacherName,
+                    teacherUid = it.teacherUid
+                ).displayNameWithStatus
+            }.entries.sortedBy { it.key }
             items(grouped, key = { it.key }) { (teacherName, list) ->
                 Card(
                     shape = RoundedCornerShape(12.dp),
@@ -997,6 +1030,7 @@ private fun ExamAdmitCardsTab(
     viewModel: SchoolViewModel,
     exam: ExamScheduleRecord,
     seating: ExamSeatingRecord?,
+    entityLookup: com.example.domain.EntityLookup,
     classNames: List<String>,
     canEdit: Boolean,
     isHindi: Boolean
@@ -1134,8 +1168,9 @@ private fun ExamAdmitCardsTab(
                     horizontalArrangement = Arrangement.SpaceBetween
                 ) {
                     Column(modifier = Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(2.dp)) {
+                        val resolvedClass = entityLookup.resolveClassForStudent(el.student)
                         Text(
-                            text = "${el.student.name} (Roll ${el.student.rollNo})",
+                            text = "${el.student.name} (Roll ${el.student.rollNo} • ${resolvedClass.classSectionLabel})",
                             style = MaterialTheme.typography.titleSmall,
                             fontWeight = FontWeight.Bold
                         )

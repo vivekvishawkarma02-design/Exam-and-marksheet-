@@ -74,6 +74,7 @@ import com.example.domain.CashBookDayClosingRecord
 import com.example.domain.CashBookEntryRecord
 import com.example.domain.CashBookSettingsConfig
 import com.example.domain.EnquirySettingsConfig
+import com.example.domain.EntityLookup
 import com.example.domain.ExamInvigilatorDutyRecord
 import com.example.domain.ExamRoomRecord
 import com.example.domain.ExamScheduleRecord
@@ -772,6 +773,22 @@ data class SchoolUiState(
         )
     }
 
+    fun entityLookup(
+        schoolDocId: String = activeSchoolDocId,
+        session: String = filter.session
+    ): EntityLookup = EntityLookup(
+        students = allStudents,
+        studentDocIdByLongId = studentDocIdByLongId,
+        schoolDocIdByLongId = schoolDocIdByLongId,
+        teachers = effectivePhase12Teachers,
+        staffSalaryProfiles = staffSalaryProfiles,
+        transportRoutes = transportRoutes,
+        schoolClasses = schoolClasses,
+        authorizedPickups = authorizedPickups,
+        defaultSchoolDocId = schoolDocId,
+        defaultSession = session
+    )
+
     /**
      * Phase 13: Builds the role-aware Today Home snapshot purely from cached in-memory state.
      * Reuses Phases 6–12 engines directly without modifying any calculation or issuing network calls.
@@ -820,6 +837,24 @@ data class SchoolUiState(
             0
         }
 
+        val lookup = entityLookup(activeSchDocId, filter.session)
+        val resolvedSubstitutions = substitutions.map { sub ->
+            sub.copy(
+                absentTeacherName = lookup.resolveTeacher(sub.absentTeacherId, sub.absentTeacherName).displayNameWithStatus,
+                substituteTeacherName = lookup.resolveTeacher(sub.substituteTeacherId, sub.substituteTeacherName).displayNameWithStatus
+            )
+        }
+        val resolvedExamDuties = examDuties.map { duty ->
+            duty.copy(
+                teacherName = lookup.resolveTeacher(duty.teacherId, duty.teacherName, duty.teacherUid).displayNameWithStatus
+            )
+        }
+        val resolvedOwnExamDuties = ownExamDuties.map { duty ->
+            duty.copy(
+                teacherName = lookup.resolveTeacher(duty.teacherId, duty.teacherName, duty.teacherUid).displayNameWithStatus
+            )
+        }
+
         return Phase13TodayHomeEngine.buildSnapshot(
             todayIso = todayIso,
             member = accessProfile,
@@ -848,16 +883,16 @@ data class SchoolUiState(
             teacherLeaves = effectivePhase12TeacherLeaves,
             teacherAttendanceRecords = effectivePhase12TeacherAttendance,
             timetableCells = timetableCells,
-            substitutions = substitutions,
+            substitutions = resolvedSubstitutions,
             periodStructuresBySchool = effectivePeriodStructuresBySchool,
             classAssignments = classAssignments,
             ownLinkedTeacher = ownTeacher,
             ownTeacherScope = ownScope,
             ownPendingMarksCount = ownPendingCount,
-            ownExamDuties = ownExamDuties,
+            ownExamDuties = resolvedOwnExamDuties,
             ownSalarySlipsCount = ownTeacherSalarySlips.size,
             examSchedules = examSchedules,
-            examDuties = examDuties,
+            examDuties = resolvedExamDuties,
             stockTransactions = stockTransactions,
             transportVehicleDocs = transportVehicleDocuments,
             transportRoutes = transportRoutes,
@@ -1350,13 +1385,20 @@ data class SchoolUiState(
         } else {
             emptyList()
         }
+        val lookup = entityLookup()
+        val resolvedSubs = substitutions.map { sub ->
+            sub.copy(
+                absentTeacherName = lookup.resolveTeacher(sub.absentTeacherId, sub.absentTeacherName).displayNameWithStatus,
+                substituteTeacherName = lookup.resolveTeacher(sub.substituteTeacherId, sub.substituteTeacherName).displayNameWithStatus
+            )
+        }
         return TeacherMyDayEngine.buildTeacherMyDay(
             teacher = teacher,
             teacherScope = scope,
             dateIso = dateIso,
             session = filter.session,
             timetableCells = activeSessionTimetableCells,
-            substitutions = substitutions,
+            substitutions = resolvedSubs,
             periodStructuresBySchool = effectivePeriodStructuresBySchool,
             schoolNamesById = schoolNamesByDocId,
             pendingMarksForTeacher = ownPending
@@ -1386,7 +1428,8 @@ data class SchoolUiState(
             dateIso = dateIso,
             teachers = availableTimetableTeachers(),
             attendanceRecords = teacherAttendanceRecords,
-            approvedLeaves = teacherLeaves
+            approvedLeaves = teacherLeaves,
+            includeOrphanRecords = true
         )
 
     fun buildMonthlyTeacherAttendance(schoolDocId: String, year: Int, month1Based: Int): List<TeacherMonthlyAttendanceSummaryRow> =
@@ -1397,7 +1440,8 @@ data class SchoolUiState(
             teachers = availableTimetableTeachers(),
             periodStructure = periodStructureForSchool(schoolDocId),
             attendanceRecords = teacherAttendanceRecords,
-            approvedLeaves = teacherLeaves
+            approvedLeaves = teacherLeaves,
+            includeOrphanRecords = true
         )
 
     fun checkCurrentClassReportReadiness(reportType: ReportType): ClassReportReadinessResult {

@@ -237,6 +237,7 @@ fun Phase19RemarksAndPtmScreen(
         }
     }
     var remarkPendingCancel by remember { mutableStateOf<StudentRemarkRecord?>(null) }
+    val entityLookup = rememberEntityLookup(uiState, schoolDocId = activeSchoolDocId, session = session)
     var cancelReasonText by remember { mutableStateOf("") }
     var remarkPendingFollowUpDone by remember { mutableStateOf<StudentRemarkRecord?>(null) }
     var followUpDoneNoteText by remember { mutableStateOf("") }
@@ -436,8 +437,16 @@ fun Phase19RemarksAndPtmScreen(
                         style = MaterialTheme.typography.bodySmall,
                         color = MaterialTheme.colorScheme.onSurfaceVariant
                     )
+                    val resolvedRemarkStu = entityLookup.resolveStudent(
+                        studentIdOrKey = remark.studentId,
+                        storedName = remark.studentName,
+                        storedClassName = remark.className,
+                        storedSection = remark.section,
+                        storedRollNo = remark.rollNo,
+                        storedAdmNo = remark.studentAdmNo
+                    )
                     Text(
-                        text = "${remark.studentName} (${remark.className}-${remark.section}) • ${remark.category}: \"${remark.note}\"",
+                        text = "${resolvedRemarkStu.displayNameWithStatus} (${resolvedRemarkStu.className}-${resolvedRemarkStu.section}) • ${remark.category}: \"${remark.note}\"",
                         style = MaterialTheme.typography.bodyMedium,
                         fontWeight = FontWeight.SemiBold
                     )
@@ -502,8 +511,16 @@ fun Phase19RemarksAndPtmScreen(
             },
             text = {
                 Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                    val resolvedFollowUpStu = entityLookup.resolveStudent(
+                        studentIdOrKey = remark.studentId,
+                        storedName = remark.studentName,
+                        storedClassName = remark.className,
+                        storedSection = remark.section,
+                        storedRollNo = remark.rollNo,
+                        storedAdmNo = remark.studentAdmNo
+                    )
                     Text(
-                        text = "${remark.studentName} (${remark.className}-${remark.section}) • ${remark.category}",
+                        text = "${resolvedFollowUpStu.displayNameWithStatus} (${resolvedFollowUpStu.className}-${resolvedFollowUpStu.section}) • ${remark.category}",
                         style = MaterialTheme.typography.titleSmall,
                         fontWeight = FontWeight.Bold
                     )
@@ -697,6 +714,7 @@ private fun StudentRemarksMainTab(
     modifier: Modifier = Modifier
 ) {
     val context = LocalContext.current
+    val entityLookup = rememberEntityLookup(uiState, schoolDocId = activeSchoolDocId, session = session)
 
     // Quick Add Remark Form State
     var addClass by remember(visibleClasses) {
@@ -1271,6 +1289,14 @@ private fun StudentRemarksMainTab(
             }
         } else {
             items(filteredRemarks, key = { it.id }) { remark ->
+                val resolvedStu = entityLookup.resolveStudent(
+                    studentIdOrKey = remark.studentId,
+                    storedName = remark.studentName,
+                    storedClassName = remark.className,
+                    storedSection = remark.section,
+                    storedRollNo = remark.rollNo,
+                    storedAdmNo = remark.studentAdmNo
+                )
                 RemarkHistoryItemCard(
                     remark = remark,
                     hi = hi,
@@ -1280,6 +1306,9 @@ private fun StudentRemarksMainTab(
                         remark.section
                     ),
                     deletedUserUids = uiState.deletedUserUids,
+                    resolvedStudentDisplayName = resolvedStu.displayNameWithStatus,
+                    resolvedClassName = resolvedStu.className,
+                    resolvedSection = resolvedStu.section,
                     onCancelClick = { onRequestCancelRemark(remark) },
                     onToggleFollowUpClick = { onRequestFollowUpToggle(remark) }
                 )
@@ -1294,6 +1323,9 @@ internal fun RemarkHistoryItemCard(
     hi: Boolean,
     canEdit: Boolean,
     deletedUserUids: Set<String> = emptySet(),
+    resolvedStudentDisplayName: String = remark.studentName,
+    resolvedClassName: String = remark.className,
+    resolvedSection: String = remark.section,
     onCancelClick: () -> Unit,
     onToggleFollowUpClick: () -> Unit
 ) {
@@ -1333,7 +1365,7 @@ internal fun RemarkHistoryItemCard(
             ) {
                 Column(modifier = Modifier.weight(1f)) {
                     Text(
-                        text = "${remark.studentName} (${remark.className}-${remark.section})",
+                        text = "$resolvedStudentDisplayName ($resolvedClassName-$resolvedSection)",
                         style = MaterialTheme.typography.titleSmall,
                         fontWeight = FontWeight.Bold
                     )
@@ -1628,6 +1660,7 @@ private fun ParentMeetingsPtmTab(
     var ptmClass by remember(visibleClasses) {
         mutableStateOf(visibleClasses.firstOrNull() ?: "ALL")
     }
+    val entityLookup = rememberEntityLookup(uiState, schoolDocId = activeSchoolDocId, session = session)
     var ptmSection by remember { mutableStateOf("A") }
     var ptmAgendaNote by remember { mutableStateOf("") }
 
@@ -2146,11 +2179,31 @@ private fun ParentMeetingsPtmTab(
             }
 
             items(activeMeeting.entries, key = { "${activeMeeting.id}_${it.studentId}" }) { entry ->
-                val inviteText = remember(activeMeeting, entry, schoolName, hi) {
+                val resolvedStu = entityLookup.resolveStudent(
+                    studentIdOrKey = entry.studentId,
+                    storedName = entry.studentName,
+                    storedClassName = entry.className,
+                    storedSection = entry.section,
+                    storedRollNo = entry.rollNo,
+                    storedAdmNo = entry.studentAdmNo,
+                    storedGuardianName = entry.guardianName,
+                    storedMobile = entry.mobile
+                )
+                val liveEntry = remember(entry, resolvedStu) {
+                    entry.copy(
+                        studentName = resolvedStu.name,
+                        className = resolvedStu.className,
+                        section = resolvedStu.section,
+                        rollNo = resolvedStu.rollNo,
+                        guardianName = resolvedStu.guardianName,
+                        mobile = resolvedStu.mobile
+                    )
+                }
+                val inviteText = remember(activeMeeting, liveEntry, schoolName, hi) {
                     Phase19RemarksPtmAndGateEngine.buildPtmInvitationMessage(
                         schoolName = schoolName,
                         meeting = activeMeeting,
-                        entry = entry,
+                        entry = liveEntry,
                         useHindi = hi
                     )
                 }
@@ -2173,7 +2226,7 @@ private fun ParentMeetingsPtmTab(
                         ) {
                             Column(modifier = Modifier.weight(1f)) {
                                 Text(
-                                    text = "${entry.studentName} (${entry.className}-${entry.section})",
+                                    text = "${resolvedStu.displayNameWithStatus} (${resolvedStu.className}-${resolvedStu.section})",
                                     style = MaterialTheme.typography.titleSmall,
                                     fontWeight = FontWeight.Bold
                                 )
@@ -2265,7 +2318,7 @@ private fun ParentMeetingsPtmTab(
                             OutlinedButton(
                                 onClick = {
                                     val waUri = Phase19RemarksPtmAndGateEngine.buildPtmWhatsAppUrl(
-                                        rawMobile = entry.mobile,
+                                        rawMobile = resolvedStu.mobile,
                                         messageText = inviteText
                                     )
                                     val intent = if (waUri != null) {
@@ -2327,6 +2380,14 @@ private fun ParentMeetingsPtmTab(
 
     // Discussion Note & Decision Dialog
     entryBeingEdited?.let { (meeting, entry) ->
+        val resolvedStu = entityLookup.resolveStudent(
+            studentIdOrKey = entry.studentId,
+            storedName = entry.studentName,
+            storedClassName = entry.className,
+            storedSection = entry.section,
+            storedRollNo = entry.rollNo,
+            storedAdmNo = entry.studentAdmNo
+        )
         var status by remember(entry) { mutableStateOf(entry.status) }
         var discussionText by remember(entry) { mutableStateOf(entry.discussionNote) }
         var decisionText by remember(entry) { mutableStateOf(entry.decision) }
@@ -2334,7 +2395,7 @@ private fun ParentMeetingsPtmTab(
         AlertDialog(
             onDismissRequest = { entryBeingEdited = null },
             title = {
-                Text("${entry.studentName} (${entry.className}-${entry.section})")
+                Text("${resolvedStu.displayNameWithStatus} (${resolvedStu.className}-${resolvedStu.section})")
             },
             text = {
                 Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {

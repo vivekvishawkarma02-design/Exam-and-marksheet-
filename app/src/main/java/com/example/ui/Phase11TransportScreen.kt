@@ -88,6 +88,7 @@ fun Phase11TransportScreen(
     initialOpenCategoriesDialog: Boolean = false,
     onJumpConsumed: () -> Unit = {},
     onOpenSendQueueForTransportDues: (monthCode: String, routeIdFilter: String?) -> Unit = { _, _ -> },
+    onOpenStudentProfile: (com.example.data.StudentEntity) -> Unit = {},
     onBack: () -> Unit
 ) {
     BackHandler(onBack = onBack)
@@ -393,7 +394,8 @@ fun Phase11TransportScreen(
                     onConsumeStudentFilters = {
                         jumpNeedsAttention = false
                         jumpRouteId = null
-                    }
+                    },
+                    onOpenStudentProfile = onOpenStudentProfile
                 )
                 2 -> TransportDuesTab(
                     isHindi = isHindi,

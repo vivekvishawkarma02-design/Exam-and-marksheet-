@@ -74,5 +74,5 @@ Check **ONLY** the data types below (leave Precise Location, Payment info / cred
 3. **AdMob Sensitive Categories Blocking**: Follow `/ADMOB_STEPS.md` in AdMob Console to block **Gambling, Dating, Alcohol, Political, Religious, and Adult** ad categories before publishing.
 4. **Owner Decision Needed**:
    - Confirm whether your school staff enter **Staff Salary / Aadhaar-free payroll notes** and confirm you do not enter government-ID numbers like Aadhaar unless strictly necessary (avoid storing sensitive government IDs if not needed).
-   - Update `[YOUR_CONTACT_EMAIL]` and `[YOUR_HOST_DOMAIN]` in `public/*.html` and `LegalConfig.kt`.
+   - Contact email is set to `vivekvishawkarma10@gmail.com` (Last Updated: `28 November 2026` / `28 नवंबर 2026`); update `[YOUR_HOST_DOMAIN]` in `LegalConfig.kt` once `public/*.html` are hosted.
    - Have a legal/privacy reviewer check your hosted Privacy Policy if your state/country board requires specific wording.

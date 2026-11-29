@@ -1028,6 +1028,22 @@ object AppNavigationRegistry {
             testTag = "route_settings_data_account",
             canEditResolver = { SettingsGroupId.DATA_BACKUP_ACCOUNT.canEdit(it) },
             canAccess = { SettingsGroupId.DATA_BACKUP_ACCOUNT.canAccess(it) }
+        ),
+
+        // ==================== UNIFIED STUDENT PROFILE SUB-ROUTE (N3) ====================
+        RouteInfo(
+            route = AppRoutes.ROUTE_STUDENT_PROFILE,
+            parentSection = NavSection.STUDENTS,
+            isTopLevelDestination = false,
+            titleEn = "Student Profile",
+            titleHi = "छात्र प्रोफाइल",
+            controllingModule = AppModule.STUDENTS,
+            needsSchool = true,
+            showOnSectionHome = false,
+            icon = Icons.Default.Person,
+            testTag = "route_student_profile",
+            canEditResolver = { it.canEditStudentRegister || it.canEdit(AppModule.STUDENTS) },
+            canAccess = { it.canViewStudentProfile() }
         )
     )
 

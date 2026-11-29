@@ -10,9 +10,9 @@
    - `public/privacy.html` (गोपनीयता नीति)
    - `public/delete-account.html` (अकाउंट और डेटा हटाने की जानकारी)
    - `public/support.html` (सहायता पेज)
-2. इन तीनों फाइलों में जहां `[YOUR_CONTACT_EMAIL]` लिखा है, वहाँ अपना असली सपोर्ट ईमेल लिखें (और `privacy.html` में `[YOUR_UPDATE_DATE]` की जगह आज की तारीख लिखें)।
+2. इन तीनों फाइलों में सपोर्ट ईमेल `vivekvishawkarma10@gmail.com` और `privacy.html` में अपडेट तारीख `28 November 2026` (`28 नवंबर 2026`) सेट कर दी गई है।
 3. इन फाइलों को **GitHub Pages**, **Firebase Hosting** या अपनी स्कूल वेबसाइट पर होस्ट करें ताकि हर फाइल का `https://...` लिंक खुल सके।
-4. उन असली लिंक और अपने ईमेल को कोड में यहाँ भी डालें:
+4. उन असली लिंक को कोड में यहाँ भी डालें (संपर्क ईमेल `vivekvishawkarma10@gmail.com` पहले से सेट है):
    - फाइल: `app/src/main/java/com/example/domain/LegalConfig.kt` (`CONTACT_EMAIL_PLACEHOLDER`, `PRIVACY_POLICY_URL`, `DELETE_ACCOUNT_URL`, `SUPPORT_URL`)
 
 ---
@@ -79,8 +79,8 @@ Play Store के लिए एक स्थायी **Upload Keystore** चा
 
 ## आपके (Owner के) निर्णय और बदली जाने वाली चीजें (Checklist)
 
-- [ ] `public/privacy.html`, `public/delete-account.html`, `public/support.html` में `[YOUR_CONTACT_EMAIL]` और `[YOUR_UPDATE_DATE]` भरें और वेब पर होस्ट करें।
-- [ ] `app/src/main/java/com/example/domain/LegalConfig.kt` में होस्टेड URL और संपर्क ईमेल अपडेट करें।
+- [x] `public/privacy.html`, `public/delete-account.html`, `public/support.html` में `vivekvishawkarma10@gmail.com` और `28 November 2026` (`28 नवंबर 2026`) भरें और वेब पर होस्ट करें।
+- [ ] `app/src/main/java/com/example/domain/LegalConfig.kt` में होस्टेड URL अपडेट करें (`vivekvishawkarma10@gmail.com` संपर्क ईमेल अपडेट हो चुका है)।
 - [ ] कानूनी/प्राइवेसी शर्तों की अंतिम जांच किसी जानकार से ज़रूर कराएँ (विशेषकर यदि आपका स्कूल बोर्ड अलग नियम मांगता हो)।
 - [ ] Play Console के **App access** सेक्शन में रिव्यूअर के लिए एक डेमो अकाउंट (Email + Password, जो ईमेल से सत्यापित हो और किसी डेमो स्कूल संगठन का एडमिन हो) तैयार करके दें।
 - [ ] Play App Signing चालू होने के बाद Play Console के **App signing SHA-1 और SHA-256** को भी Firebase Console में जोड़ें।

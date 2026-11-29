@@ -152,6 +152,7 @@ fun DashboardScreen(
     onOpenSubscriptionScreen: () -> Unit = {},
     onDismissLapsedSubscriptionNotice: () -> Unit = {},
     onOpenExamDuties: () -> Unit = {},
+    onOpenStudentProfile: ((StudentEntity) -> Unit)? = null,
     modifier: Modifier = Modifier
 ) {
     val filtered = uiState.filteredStudents
@@ -1180,6 +1181,7 @@ fun DashboardScreen(
                         onOpenMarks = onOpenStudentMarks,
                         onOpenCoScholastic = onOpenStudentCoScholastic,
                         onOpenReport = onOpenStudentReport,
+                        onOpenProfile = onOpenStudentProfile,
                         canOpenMarks = canViewMarks,
                         canOpenCoScholastic = canViewCoScholastic,
                         canOpenReport = canViewReports

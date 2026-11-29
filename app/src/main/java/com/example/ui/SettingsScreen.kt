@@ -52,9 +52,11 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.platform.LocalUriHandler
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.style.TextDecoration
 import androidx.compose.ui.unit.dp
 import com.example.BuildConfig
 import com.example.R
@@ -524,11 +526,28 @@ fun SettingsAboutAndLegalCard(
                 }
             }
 
-            Text(
-                text = "Support contact: ${LegalConfig.CONTACT_EMAIL_PLACEHOLDER}",
-                style = MaterialTheme.typography.bodySmall,
-                color = MaterialTheme.colorScheme.onSurfaceVariant
-            )
+            val uriHandler = LocalUriHandler.current
+            Column(verticalArrangement = Arrangement.spacedBy(2.dp)) {
+                Text(
+                    text = "Support contact: ${LegalConfig.CONTACT_EMAIL_PLACEHOLDER}",
+                    style = MaterialTheme.typography.bodySmall.copy(
+                        textDecoration = TextDecoration.Underline
+                    ),
+                    color = MaterialTheme.colorScheme.primary,
+                    modifier = Modifier
+                        .testTag("settings_about_contact_email_link")
+                        .clickable {
+                            runCatching {
+                                uriHandler.openUri("mailto:${LegalConfig.CONTACT_EMAIL_PLACEHOLDER}")
+                            }
+                        }
+                )
+                Text(
+                    text = "Last updated: ${LegalConfig.LAST_UPDATED_EN} (${LegalConfig.LAST_UPDATED_HI})",
+                    style = MaterialTheme.typography.labelSmall,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant
+                )
+            }
 
             FlowRow(
                 modifier = Modifier.fillMaxWidth(),

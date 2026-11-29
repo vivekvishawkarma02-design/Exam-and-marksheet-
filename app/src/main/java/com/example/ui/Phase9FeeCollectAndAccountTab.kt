@@ -106,7 +106,8 @@ fun Phase9FeeCollectAndAccountTab(
     viewModel: SchoolViewModel,
     preselectedStudent: StudentEntity? = null,
     onOpenStudentRegister: () -> Unit = {},
-    onOpenTransport: () -> Unit = {}
+    onOpenTransport: () -> Unit = {},
+    onOpenStudentProfile: (StudentEntity) -> Unit = {}
 ) {
     val uiState by viewModel.uiState.collectAsStateWithLifecycle()
     val context = LocalContext.current
@@ -403,6 +404,15 @@ fun Phase9FeeCollectAndAccountTab(
                                     color = MaterialTheme.colorScheme.onSurfaceVariant
                                 )
                             }
+                        }
+
+                        OutlinedButton(
+                            onClick = { onOpenStudentProfile(currentStudent) },
+                            modifier = Modifier
+                                .heightIn(min = 48.dp)
+                                .testTag("fee_student_open_profile_button")
+                        ) {
+                            Text("View Profile")
                         }
 
                         if (currentStudent.usesTransport && account.transportWarnings.isNotEmpty()) {

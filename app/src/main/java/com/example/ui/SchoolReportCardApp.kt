@@ -125,6 +125,7 @@ object AppRoutes {
     const val ROUTE_SETTINGS_EXAMS_REPORTS = "settings_exams_reports"
     const val ROUTE_SETTINGS_APPEARANCE = "settings_appearance"
     const val ROUTE_SETTINGS_DATA_ACCOUNT = "settings_data_account"
+    const val ROUTE_STUDENT_PROFILE = "student_profile"
 }
 
 private enum class OnboardingSubScreen {
@@ -536,6 +537,7 @@ private fun OrganisationWorkspace(
     var birthdaysJumpTab by remember { mutableStateOf<Int?>(null) }
     var enquiryOpenSettingsJump by remember { mutableStateOf(false) }
     var remarksOpenCategoriesJump by remember { mutableStateOf(false) }
+    var profileStudentId by remember { mutableStateOf<Long?>(null) }
     val workspaceAdsUiState by viewModel.adsUiState.collectAsStateWithLifecycle()
     val workspaceBillingState by viewModel.billingUiState.collectAsStateWithLifecycle()
     val dismissedLapsedNoticeMarker by viewModel.dismissedLapsedNoticeMarkerMs.collectAsStateWithLifecycle()
@@ -648,6 +650,15 @@ private fun OrganisationWorkspace(
         if (!AppNavigationRegistry.canAccessRoute(route, uiState)) return
         if (currentRoute != route) {
             navController.navigate(route) { launchSingleTop = true }
+        }
+    }
+
+    fun openStudentProfile(student: com.example.data.StudentEntity) {
+        if (!uiState.canViewStudentProfile(student)) return
+        profileStudentId = student.id
+        viewModel.focusStudent(student)
+        if (currentRoute != AppRoutes.ROUTE_STUDENT_PROFILE) {
+            navController.navigate(AppRoutes.ROUTE_STUDENT_PROFILE) { launchSingleTop = true }
         }
     }
 
@@ -1094,6 +1105,7 @@ private fun OrganisationWorkspace(
                                             navigateSectionChild(AppRoutes.ROUTE_REPORTS)
                                         }
                                     },
+                                    onOpenStudentProfile = ::openStudentProfile,
                                     onOpenFeeManagementTab = { tabIdx, preselected ->
                                         if (uiState.canViewFees) {
                                             feeJumpInitialTab = tabIdx
@@ -1242,6 +1254,7 @@ private fun OrganisationWorkspace(
                                         initialJumpExam = pendingMarksJumpTarget?.first,
                                         initialJumpSubject = pendingMarksJumpTarget?.second,
                                         onJumpConsumed = { pendingMarksJumpTarget = null },
+                                        onOpenStudentProfile = ::openStudentProfile,
                                         onBack = { navController.popBackStack() }
                                     )
                                 } else {
@@ -1550,7 +1563,8 @@ private fun OrganisationWorkspace(
                                             attendanceJumpSection = null
                                             attendanceJumpDateIso = null
                                             attendanceJumpTab = null
-                                        }
+                                        },
+                                        onOpenStudentProfile = ::openStudentProfile
                                     )
                                 } else {
                                     LaunchedEffect(Unit) {
@@ -1592,7 +1606,8 @@ private fun OrganisationWorkspace(
                                                 transportJumpTab = 0
                                                 navController.navigate(AppRoutes.ROUTE_TRANSPORT) { launchSingleTop = true }
                                             }
-                                        }
+                                        },
+                                        onOpenStudentProfile = ::openStudentProfile
                                     )
                                 } else {
                                     LaunchedEffect(Unit) {
@@ -1626,6 +1641,7 @@ private fun OrganisationWorkspace(
                                                 navController.navigate(AppRoutes.ROUTE_TRANSPORT) { launchSingleTop = true }
                                             }
                                         },
+                                        onOpenStudentProfile = ::openStudentProfile,
                                         onBack = { navController.popBackStack() }
                                     )
                                 } else {
@@ -1731,6 +1747,7 @@ private fun OrganisationWorkspace(
                                                 navController.navigate(AppRoutes.ROUTE_FEE_MANAGEMENT) { launchSingleTop = true }
                                             }
                                         },
+                                        onOpenStudentProfile = ::openStudentProfile,
                                         onBack = { navController.popBackStack() }
                                     )
                                 } else {
@@ -1862,6 +1879,95 @@ private fun OrganisationWorkspace(
                                     Phase19GateAndVisitorScreen(
                                         viewModel = viewModel,
                                         onBack = { navController.popBackStack() }
+                                    )
+                                } else {
+                                    LaunchedEffect(Unit) {
+                                        navController.popBackStack()
+                                    }
+                                }
+                            }
+
+                            composable(AppRoutes.ROUTE_STUDENT_PROFILE) {
+                                val effectiveStudentId = profileStudentId ?: uiState.selectedStudent?.id
+                                val targetStudent = uiState.allStudents.firstOrNull { it.id == effectiveStudentId }
+                                    ?: uiState.selectedStudent
+                                if (uiState.canViewStudentProfile(targetStudent)) {
+                                    UnifiedStudentProfileScreen(
+                                        studentId = effectiveStudentId,
+                                        uiState = uiState,
+                                        viewModel = viewModel,
+                                        onBack = {
+                                            if (!navController.popBackStack()) {
+                                                navigateTopLevel(AppRoutes.ROUTE_DASHBOARD)
+                                            }
+                                        },
+                                        onOpenFeeManagementForStudent = { student ->
+                                            if (uiState.canViewFees) {
+                                                feeJumpInitialTab = 0
+                                                feeJumpPreselectedStudent = student
+                                                navController.navigate(AppRoutes.ROUTE_FEE_MANAGEMENT) { launchSingleTop = true }
+                                            }
+                                        },
+                                        onOpenAttendanceForStudent = { student ->
+                                            if (uiState.canViewAttendanceForStudent(student)) {
+                                                attendanceJumpSchoolDocId = uiState.activeSchoolDocId
+                                                attendanceJumpClassName = student.className
+                                                attendanceJumpSection = student.section.ifBlank { "A" }
+                                                attendanceJumpDateIso = null
+                                                attendanceJumpTab = 0
+                                                navController.navigate(AppRoutes.ROUTE_STUDENT_ATTENDANCE) { launchSingleTop = true }
+                                            }
+                                        },
+                                        onOpenMarksForStudent = { student ->
+                                            if (uiState.canView(AppModule.MARKS)) {
+                                                viewModel.focusStudent(student)
+                                                navController.navigate(AppRoutes.ROUTE_MARKS) { launchSingleTop = true }
+                                            }
+                                        },
+                                        onOpenReportCardForStudent = { student ->
+                                            if (uiState.canView(AppModule.REPORTS)) {
+                                                viewModel.focusStudent(student)
+                                                navController.navigate(AppRoutes.ROUTE_REPORTS) { launchSingleTop = true }
+                                            }
+                                        },
+                                        onOpenCertificatesForStudent = { student ->
+                                            if (uiState.canViewCertificates) {
+                                                certificateJumpStudentId = student.id
+                                                navController.navigate(AppRoutes.ROUTE_CERTIFICATES) { launchSingleTop = true }
+                                            }
+                                        },
+                                        onOpenRemarksForStudent = { student ->
+                                            if (uiState.canViewRemarksForStudent(student)) {
+                                                viewModel.focusStudent(student)
+                                                navController.navigate(AppRoutes.ROUTE_STUDENT_REMARKS) { launchSingleTop = true }
+                                            }
+                                        },
+                                        onOpenGatePassForStudent = { student ->
+                                            if (uiState.canViewGateModule) {
+                                                viewModel.focusStudent(student)
+                                                navController.navigate(AppRoutes.ROUTE_GATE_PASS) { launchSingleTop = true }
+                                            }
+                                        },
+                                        onOpenExamsForStudent = { _ ->
+                                            if (uiState.canViewExams) {
+                                                navController.navigate(AppRoutes.ROUTE_EXAMS) { launchSingleTop = true }
+                                            }
+                                        },
+                                        onOpenBirthdaysForStudent = { _ ->
+                                            if (uiState.canViewBirthdays) {
+                                                navController.navigate(AppRoutes.ROUTE_BIRTHDAYS) { launchSingleTop = true }
+                                            }
+                                        },
+                                        onOpenEnquiryForStudent = { _ ->
+                                            if (uiState.canViewEnquiry) {
+                                                navController.navigate(AppRoutes.ROUTE_ENQUIRY) { launchSingleTop = true }
+                                            }
+                                        },
+                                        onOpenSessionPromotionForStudent = { _ ->
+                                            if (uiState.canViewSessionPromotion) {
+                                                navController.navigate(AppRoutes.ROUTE_SESSION_PROMOTION) { launchSingleTop = true }
+                                            }
+                                        }
                                     )
                                 } else {
                                     LaunchedEffect(Unit) {

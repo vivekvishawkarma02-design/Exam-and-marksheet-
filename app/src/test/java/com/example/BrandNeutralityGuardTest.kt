@@ -45,6 +45,15 @@ class BrandNeutralityGuardTest {
 
         private val SELF_RELATIVE_PATH =
             "app/src/test/java/com/example/BrandNeutralityGuardTest.kt"
+
+        /**
+         * Explicit exact-email allowlist stripped before scanning a line for "Vishawkarma",
+         * so the official support contact email is permitted while the word "Vishawkarma"
+         * remains strictly blocked everywhere else.
+         */
+        private val ALLOWED_EXACT_EMAILS = listOf(
+            "vivekvishawkarma10@gmail.com"
+        )
     }
 
     private fun resolveRepoRoot(): File {
@@ -108,8 +117,11 @@ class BrandNeutralityGuardTest {
 
             val lines = runCatching { file.readLines(Charsets.UTF_8) }.getOrNull() ?: continue
             lines.forEachIndexed { index, line ->
+                val sanitizedLine = ALLOWED_EXACT_EMAILS.fold(line) { acc, email ->
+                    acc.replace(email, "", ignoreCase = true)
+                }
                 for ((label, regex) in FORBIDDEN_TERMS) {
-                    if (regex.containsMatchIn(line)) {
+                    if (regex.containsMatchIn(sanitizedLine)) {
                         violations.add("$relPath:${index + 1} matched [$label] -> ${line.trim().take(120)}")
                     }
                 }

@@ -91,6 +91,7 @@ fun MarksEntryScreen(
     initialJumpExam: ExamType? = null,
     initialJumpSubject: String? = null,
     onJumpConsumed: () -> Unit = {},
+    onOpenStudentProfile: (StudentEntity) -> Unit = {},
     onBack: (() -> Unit)? = null,
     modifier: Modifier = Modifier
 ) {
@@ -513,7 +514,8 @@ fun MarksEntryScreen(
                             invalidDrafts[cellKey] = text
                         }
                     }
-                }
+                },
+                onOpenStudentProfile = onOpenStudentProfile
             )
         } else if (selectedStudent != null) {
             SingleStudentMarksList(
@@ -536,7 +538,8 @@ fun MarksEntryScreen(
                             invalidDrafts[cellKey] = text
                         }
                     }
-                }
+                },
+                onOpenStudentProfile = onOpenStudentProfile
             )
         }
     }
@@ -575,7 +578,8 @@ private fun ClassMarksGrid(
     uiState: SchoolUiState,
     cellErrors: Map<String, String>,
     invalidDrafts: Map<String, String>,
-    onSaveCell: (StudentEntity, MarkComponent, String) -> Unit
+    onSaveCell: (StudentEntity, MarkComponent, String) -> Unit,
+    onOpenStudentProfile: (StudentEntity) -> Unit = {}
 ) {
     val maxSum = components.sumOf { it.maxMarks }
 
@@ -643,7 +647,10 @@ private fun ClassMarksGrid(
                         Row(
                             verticalAlignment = Alignment.CenterVertically,
                             horizontalArrangement = Arrangement.spacedBy(8.dp),
-                            modifier = Modifier.weight(1f)
+                            modifier = Modifier
+                                .weight(1f)
+                                .clickable { onOpenStudentProfile(student) }
+                                .testTag("marks_open_profile_${student.id}")
                         ) {
                             Surface(
                                 shape = RoundedCornerShape(6.dp),
@@ -726,7 +733,8 @@ private fun SingleStudentMarksList(
     uiState: SchoolUiState,
     cellErrors: Map<String, String>,
     invalidDrafts: Map<String, String>,
-    onSaveCell: (String, MarkComponent, String) -> Unit
+    onSaveCell: (String, MarkComponent, String) -> Unit,
+    onOpenStudentProfile: (StudentEntity) -> Unit = {}
 ) {
     val stMarks = uiState.marksMapForStudent(student.id)
     val maxPerSub = components.sumOf { it.maxMarks }
@@ -744,7 +752,10 @@ private fun SingleStudentMarksList(
         item {
             Surface(
                 shape = RoundedCornerShape(12.dp),
-                color = MaterialTheme.colorScheme.primaryContainer
+                color = MaterialTheme.colorScheme.primaryContainer,
+                modifier = Modifier
+                    .clickable { onOpenStudentProfile(student) }
+                    .testTag("marks_single_student_open_profile_${student.id}")
             ) {
                 Row(
                     modifier = Modifier

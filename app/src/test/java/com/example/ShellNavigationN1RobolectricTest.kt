@@ -140,14 +140,14 @@ class ShellNavigationN1RobolectricTest {
             assertTrue("Original route '$route' must be preserved in AppRoutes", route in declaredRouteStrings)
         }
         assertEquals(
-            "Expected 46 total routes (33 original + 4 section homes + my_exam_duties + 8 settings group routes)",
-            46,
+            "Expected 47 total routes (33 original + 4 section homes + my_exam_duties + 8 settings group routes + student_profile)",
+            47,
             declaredRouteStrings.size
         )
 
         val registeredRoutes = AppNavigationRegistry.allRoutes.map { it.route }.toSet()
         assertEquals("Every AppRoutes constant must have a RouteInfo entry", declaredRouteStrings, registeredRoutes)
-        assertEquals("No duplicate RouteInfo entries allowed", 46, AppNavigationRegistry.allRoutes.size)
+        assertEquals("No duplicate RouteInfo entries allowed", 47, AppNavigationRegistry.allRoutes.size)
     }
 
     @Test
@@ -231,7 +231,7 @@ class ShellNavigationN1RobolectricTest {
         }
 
         val allSubScreens = AppNavigationRegistry.allRoutes.filter { !it.isTopLevelDestination }
-        assertEquals(41, allSubScreens.size)
+        assertEquals(42, allSubScreens.size)
         allSubScreens.forEach { info ->
             assertTrue("Sub-screen '${info.route}' must hide bottom bar", AppNavigationRegistry.isSubScreenRoute(info.route))
         }

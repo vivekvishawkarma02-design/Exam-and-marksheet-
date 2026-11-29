@@ -282,7 +282,8 @@ fun Phase9StudentRegisterScreen(
     onOpenFeeCollectionForStudent: (StudentEntity) -> Unit = {},
     onOpenCertificatesForStudent: (StudentEntity) -> Unit = {},
     onOpenCoScholasticForStudent: (StudentEntity) -> Unit = {},
-    onNavigateToTransport: () -> Unit = {}
+    onNavigateToTransport: () -> Unit = {},
+    onOpenStudentProfile: (StudentEntity) -> Unit = {}
 ) {
     BackHandler(onBack = onBack)
 
@@ -631,7 +632,8 @@ fun Phase9StudentRegisterScreen(
                         onOpenAuthorizedPickups = { pickupTarget = student },
                         canViewRemarksForStudent = canViewStudentRemarks,
                         remarksCount = studentRemarksCount,
-                        onOpenRemarks = { remarksTarget = student }
+                        onOpenRemarks = { remarksTarget = student },
+                        onOpenProfile = { onOpenStudentProfile(student) }
                     )
                 }
             }
@@ -1023,7 +1025,8 @@ private fun StudentRegisterCard(
     onOpenAuthorizedPickups: () -> Unit = {},
     canViewRemarksForStudent: Boolean = false,
     remarksCount: Int = 0,
-    onOpenRemarks: () -> Unit = {}
+    onOpenRemarks: () -> Unit = {},
+    onOpenProfile: () -> Unit = {}
 ) {
     val isActive = student.isActiveStatus
     val photoBitmap = remember(student.photoBase64) {
@@ -1037,7 +1040,9 @@ private fun StudentRegisterCard(
     ) {
         Column(modifier = Modifier.padding(14.dp)) {
             Row(
-                modifier = Modifier.fillMaxWidth(),
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .clickable(onClick = onOpenProfile),
                 verticalAlignment = Alignment.CenterVertically
             ) {
                 if (idCardSelectionMode) {
@@ -1222,6 +1227,14 @@ private fun StudentRegisterCard(
                 horizontalArrangement = Arrangement.spacedBy(8.dp),
                 verticalArrangement = Arrangement.spacedBy(6.dp)
             ) {
+                AssistChip(
+                    onClick = onOpenProfile,
+                    label = { Text("Profile") },
+                    leadingIcon = { Icon(Icons.Default.Person, contentDescription = null, modifier = Modifier.size(16.dp)) },
+                    modifier = Modifier
+                        .heightIn(min = 48.dp)
+                        .testTag("register_profile_${student.admNo}")
+                )
                 if (canEditRegister) {
                     AssistChip(
                         onClick = onEditStudent,
@@ -1362,6 +1375,7 @@ internal fun StudentRegisterAddEditDialog(
     existingStudent: StudentEntity?,
     allSchoolStudents: List<StudentEntity>,
     onNavigateToTransport: () -> Unit = {},
+    focusTransportSection: Boolean = false,
     onDismiss: () -> Unit
 ) {
     val uiState by viewModel.uiState.collectAsStateWithLifecycle()
@@ -1453,6 +1467,13 @@ internal fun StudentRegisterAddEditDialog(
         }
     }
 
+    val dialogScrollState = rememberScrollState()
+    LaunchedEffect(focusTransportSection) {
+        if (focusTransportSection) {
+            dialogScrollState.scrollTo(dialogScrollState.maxValue)
+        }
+    }
+
     AlertDialog(
         onDismissRequest = onDismiss,
         title = {
@@ -1466,7 +1487,7 @@ internal fun StudentRegisterAddEditDialog(
                 modifier = Modifier
                     .fillMaxWidth()
                     .heightIn(max = 520.dp)
-                    .verticalScroll(rememberScrollState()),
+                    .verticalScroll(dialogScrollState),
                 verticalArrangement = Arrangement.spacedBy(10.dp)
             ) {
                 if (!errorMsg.isNullOrBlank()) {
@@ -2535,7 +2556,7 @@ private fun SiblingLinkDialog(
     )
 }
 
-private fun decodeBase64Thumbnail(base64Str: String): android.graphics.Bitmap? {
+internal fun decodeBase64Thumbnail(base64Str: String): android.graphics.Bitmap? {
     val clean = base64Str.trim()
     if (clean.isEmpty()) return null
     return runCatching {

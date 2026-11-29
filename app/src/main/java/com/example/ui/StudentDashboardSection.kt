@@ -25,6 +25,7 @@ import androidx.compose.material.icons.filled.ErrorOutline
 import androidx.compose.material.icons.filled.FactCheck
 import androidx.compose.material.icons.filled.Groups
 import androidx.compose.material.icons.filled.HourglassEmpty
+import androidx.compose.material.icons.filled.Person
 import androidx.compose.material.icons.filled.Search
 import androidx.compose.material3.Card
 import androidx.compose.material3.CardDefaults
@@ -191,6 +192,7 @@ fun StudentSummaryDashboardCard(
     onOpenMarks: (StudentEntity) -> Unit,
     onOpenCoScholastic: (StudentEntity) -> Unit,
     onOpenReport: (StudentEntity) -> Unit,
+    onOpenProfile: ((StudentEntity) -> Unit)? = null,
     canOpenMarks: Boolean = true,
     canOpenCoScholastic: Boolean = true,
     canOpenReport: Boolean = true,
@@ -229,6 +231,7 @@ fun StudentSummaryDashboardCard(
             .fillMaxWidth()
             .then(
                 when {
+                    onOpenProfile != null -> Modifier.clickable { onOpenProfile(st) }
                     canOpenReport -> Modifier.clickable { onOpenReport(st) }
                     canOpenMarks -> Modifier.clickable { onOpenMarks(st) }
                     canOpenCoScholastic -> Modifier.clickable { onOpenCoScholastic(st) }
@@ -330,7 +333,7 @@ fun StudentSummaryDashboardCard(
                 }
             }
 
-            if (canOpenMarks || canOpenCoScholastic || canOpenReport) {
+            if (onOpenProfile != null || canOpenMarks || canOpenCoScholastic || canOpenReport) {
                 HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.65f))
 
                 // Quick Navigation Action Strip
@@ -338,6 +341,17 @@ fun StudentSummaryDashboardCard(
                     modifier = Modifier.fillMaxWidth(),
                     horizontalArrangement = Arrangement.spacedBy(8.dp)
                 ) {
+                    if (onOpenProfile != null) {
+                        StudentQuickNavChip(
+                            label = "Profile",
+                            icon = Icons.Default.Person,
+                            tint = MaterialTheme.colorScheme.primary,
+                            onClick = { onOpenProfile(st) },
+                            modifier = Modifier
+                                .weight(1f)
+                                .testTag("dashboard_student_profile_${st.id}")
+                        )
+                    }
                     if (canOpenMarks) {
                         StudentQuickNavChip(
                             label = "Marks",

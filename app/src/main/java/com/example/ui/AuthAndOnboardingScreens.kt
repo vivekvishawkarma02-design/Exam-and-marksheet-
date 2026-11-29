@@ -2483,14 +2483,14 @@ fun PrivacyAndTermsScreen(
                     )
                     LegalSectionCard(
                         title = "6. Retention, Deletion & Contact / संपर्क और डेटा हटाना",
-                        body = "Use Settings → Account → Delete My Account anytime to delete your account. Contact email: ${LegalConfig.CONTACT_EMAIL_PLACEHOLDER}"
+                        body = "Last Updated / अंतिम अपडेट: ${LegalConfig.LAST_UPDATED_EN} (${LegalConfig.LAST_UPDATED_HI})\nUse Settings → Account → Delete My Account anytime to delete your account. Contact email: ${LegalConfig.CONTACT_EMAIL_PLACEHOLDER}"
                     )
                 }
 
                 LegalDocType.SUPPORT -> {
                     LegalSectionCard(
                         title = "Support Contact / सहायता संपर्क",
-                        body = "For school onboarding, sign-in help, or account deletion requests (if you no longer have the app installed), email: ${LegalConfig.CONTACT_EMAIL_PLACEHOLDER}"
+                        body = "Last Updated / अंतिम अपडेट: ${LegalConfig.LAST_UPDATED_EN} (${LegalConfig.LAST_UPDATED_HI})\nFor school onboarding, sign-in help, or account deletion requests (if you no longer have the app installed), email: ${LegalConfig.CONTACT_EMAIL_PLACEHOLDER}"
                     )
                     LegalSectionCard(
                         title = "Common Quick Fixes / सामान्य समाधान",
@@ -2524,9 +2524,23 @@ fun PrivacyAndTermsScreen(
                     )
                     LegalSectionCard(
                         title = "3. Offline Cache & Revocation",
-                        body = "When an Admin removes a member, access is blocked immediately on Firebase servers and local cache clears when the member's phone connects to the internet."
+                        body = "Last Updated / अंतिम अपडेट: ${LegalConfig.LAST_UPDATED_EN} (${LegalConfig.LAST_UPDATED_HI})\nWhen an Admin removes a member, access is blocked immediately on Firebase servers and local cache clears when the member's phone connects to the internet."
                     )
                 }
+            }
+
+            OutlinedButton(
+                onClick = {
+                    runCatching {
+                        uriHandler.openUri("mailto:${LegalConfig.CONTACT_EMAIL_PLACEHOLDER}")
+                    }
+                },
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .heightIn(min = 48.dp)
+                    .testTag("legal_doc_contact_email_button")
+            ) {
+                Text("Email Support (${LegalConfig.CONTACT_EMAIL_PLACEHOLDER})")
             }
 
             if (LegalConfig.isConfiguredUrl(externalUrl)) {

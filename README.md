@@ -506,7 +506,7 @@ Phase 15 prepares **School Report Card** for Google Play production release with
    - **Settings -> Account -> Delete my account** clearly lists what is deleted vs retained, requires re-authentication (Email/Password or Google Sign-In), removes normal members' Auth login/profile/membership/scope/`users/{uid}` while attributing historical school records to `"deleted user"`, and blocks sole Owners until they transfer ownership or explicitly confirm whole-organisation deletion (typing the organisation code).
    - Public bilingual (Hindi + English) pages in `public/`: `public/privacy.html`, `public/delete-account.html`, and `public/support.html`.
 2. **In-App About & Legal Links (`Settings -> About`):**
-   - Shows current app version (`BuildConfig.VERSION_NAME` / `VERSION_CODE`), contact email placeholder, and opens Privacy Policy, Support, Terms of Service, and Delete Account & Data guides in-app or via HTTPS URL configured in `app/src/main/java/com/example/domain/LegalConfig.kt`.
+   - Shows current app version (`BuildConfig.VERSION_NAME` / `VERSION_CODE`), tappable support contact email (`vivekvishawkarma10@gmail.com`, updated `28 November 2026`), and opens Privacy Policy, Support, Terms of Service, and Delete Account & Data guides in-app or via HTTPS URL configured in `app/src/main/java/com/example/domain/LegalConfig.kt`.
 3. **Zero PII Logs, Cleartext Disabled, R8 & Versioning:**
    - `android:usesCleartextTraffic="false"` in `AndroidManifest.xml`; PII removed from diagnostic logs.
    - R8 shrinking/obfuscation (`isMinifyEnabled = true`, `isShrinkResources = true`) enabled **only** for `release` builds with Firebase/Room/Credential Manager/model keep rules in `app/proguard-rules.pro`.

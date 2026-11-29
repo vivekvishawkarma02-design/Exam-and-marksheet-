@@ -1,6 +1,7 @@
 package com.example.ui
 
 import androidx.compose.foundation.BorderStroke
+import androidx.compose.foundation.clickable
 import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
@@ -96,7 +97,8 @@ internal fun TransportStudentsTab(
     viewModel: SchoolViewModel,
     initialModeNeedsAttention: Boolean,
     initialPreselectedRouteId: String?,
-    onConsumeStudentFilters: () -> Unit
+    onConsumeStudentFilters: () -> Unit,
+    onOpenStudentProfile: (StudentEntity) -> Unit = {}
 ) {
     var searchQuery by remember { mutableStateOf("") }
     var filterMode by remember { mutableStateOf(TransportStudentsFilterMode.ALL_TRANSPORT) }
@@ -111,6 +113,7 @@ internal fun TransportStudentsTab(
     var showBulkMonthsDialog by remember { mutableStateOf(false) }
     var showBulkRemoveConfirm by remember { mutableStateOf(false) }
     var overrideTargetStudent by remember { mutableStateOf<Pair<StudentEntity, TransportResolvedDisplay>?>(null) }
+    var editingSingleTransportStudent by remember { mutableStateOf<StudentEntity?>(null) }
 
     LaunchedEffect(initialModeNeedsAttention, initialPreselectedRouteId) {
         if (initialModeNeedsAttention) {
@@ -432,7 +435,11 @@ internal fun TransportStudentsTab(
                                     modifier = Modifier.testTag("transport_select_stu_${student.admNo}")
                                 )
                             }
-                            Column(modifier = Modifier.weight(1f)) {
+                            Column(
+                                modifier = Modifier
+                                    .weight(1f)
+                                    .clickable { onOpenStudentProfile(student) }
+                            ) {
                                 Text(
                                     text = "${student.name} (${student.className}-${student.section} • Adm ${student.admNo})",
                                     style = MaterialTheme.typography.titleSmall,
@@ -510,11 +517,29 @@ internal fun TransportStudentsTab(
                             }
                         }
 
-                        if (canAssignStudents) {
-                            FlowRow(
-                                horizontalArrangement = Arrangement.spacedBy(6.dp),
-                                verticalArrangement = Arrangement.spacedBy(6.dp)
+                        FlowRow(
+                            horizontalArrangement = Arrangement.spacedBy(6.dp),
+                            verticalArrangement = Arrangement.spacedBy(6.dp)
+                        ) {
+                            OutlinedButton(
+                                onClick = { onOpenStudentProfile(student) },
+                                modifier = Modifier
+                                    .heightIn(min = 48.dp)
+                                    .testTag("transport_student_profile_${student.admNo}")
                             ) {
+                                Text(p10Label(isHindi, "प्रोफाइल", "Profile"))
+                            }
+                            if (canAssignStudents) {
+                                OutlinedButton(
+                                    onClick = { editingSingleTransportStudent = student },
+                                    modifier = Modifier
+                                        .heightIn(min = 48.dp)
+                                        .testTag("transport_edit_single_student_${student.admNo}")
+                                ) {
+                                    Icon(Icons.Default.Edit, contentDescription = null, modifier = Modifier.size(16.dp))
+                                    Spacer(Modifier.width(4.dp))
+                                    Text(p10Label(isHindi, "परिवहन संपादित करें", "Edit Transport"))
+                                }
                                 OutlinedButton(
                                     onClick = {
                                         selectedIds.clear()
@@ -676,6 +701,16 @@ internal fun TransportStudentsTab(
                     if (ok) overrideTargetStudent = null else setErr(err ?: "Override failed")
                 }
             }
+        )
+    }
+
+    editingSingleTransportStudent?.let { st ->
+        StudentRegisterAddEditDialog(
+            viewModel = viewModel,
+            existingStudent = st,
+            allSchoolStudents = schoolStudents,
+            focusTransportSection = true,
+            onDismiss = { editingSingleTransportStudent = null }
         )
     }
 }

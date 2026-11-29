@@ -53,6 +53,7 @@ fun Phase8StudentAttendanceScreen(
     initialDateIso: String? = null,
     initialTabIndex: Int? = null,
     onInitialJumpConsumed: () -> Unit = {},
+    onOpenStudentProfile: (com.example.data.StudentEntity) -> Unit = {},
     modifier: Modifier = Modifier
 ) {
     BackHandler(onBack = onBack)
@@ -188,7 +189,8 @@ fun Phase8StudentAttendanceScreen(
                 selectedSection = selectedSection,
                 onSelectSection = { selectedSection = it },
                 selectedDateIso = selectedDateIso,
-                onSelectDateIso = { selectedDateIso = it }
+                onSelectDateIso = { selectedDateIso = it },
+                onOpenStudentProfile = onOpenStudentProfile
             )
 
             StudentAttendanceTab.CALENDAR -> Phase8SchoolCalendarTab(

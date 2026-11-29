@@ -31,6 +31,7 @@ import androidx.compose.material.icons.filled.EditNote
 import androidx.compose.material.icons.filled.EventBusy
 import androidx.compose.material.icons.filled.History
 import androidx.compose.material.icons.filled.Lock
+import androidx.compose.material.icons.filled.Person
 import androidx.compose.material.icons.filled.PictureAsPdf
 import androidx.compose.material.icons.filled.Save
 import androidx.compose.material.icons.filled.Search
@@ -92,7 +93,8 @@ fun Phase8DailyAttendanceTab(
     selectedSection: String,
     onSelectSection: (String) -> Unit,
     selectedDateIso: String,
-    onSelectDateIso: (String) -> Unit
+    onSelectDateIso: (String) -> Unit,
+    onOpenStudentProfile: (StudentEntity) -> Unit = {}
 ) {
     val context = LocalContext.current
     val todayIso = remember { Phase6DateUtils.todayIso() }
@@ -787,7 +789,8 @@ fun Phase8DailyAttendanceTab(
                             schoolName = selectedSchoolName
                         )
                         sharePlainText(msg, "Share Guardian Absence Message")
-                    }
+                    },
+                    onOpenProfile = { onOpenStudentProfile(student) }
                 )
             }
         }
@@ -1037,7 +1040,8 @@ private fun StudentAttendanceRowCard(
     canEdit: Boolean,
     onCycleStatus: () -> Unit,
     onOpenChooser: () -> Unit,
-    onShareAbsentMsg: () -> Unit
+    onShareAbsentMsg: () -> Unit,
+    onOpenProfile: () -> Unit = {}
 ) {
     val (bgColor, fgColor) = when (entry.status) {
         StudentAttendanceStatus.PRESENT -> PassGreenContainer to PassGreen
@@ -1095,6 +1099,19 @@ private fun StudentAttendanceRowCard(
                     color = MaterialTheme.colorScheme.onSurfaceVariant,
                     maxLines = 1,
                     overflow = TextOverflow.Ellipsis
+                )
+            }
+
+            IconButton(
+                onClick = onOpenProfile,
+                modifier = Modifier
+                    .size(48.dp)
+                    .testTag("attendance_open_profile_${student.id}")
+            ) {
+                Icon(
+                    imageVector = Icons.Filled.Person,
+                    contentDescription = "Open profile for ${student.name}",
+                    tint = MaterialTheme.colorScheme.primary
                 )
             }
 

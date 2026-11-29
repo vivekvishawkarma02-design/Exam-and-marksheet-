@@ -1,6 +1,7 @@
 package com.example.ui
 
 import androidx.activity.compose.BackHandler
+import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
@@ -25,7 +26,9 @@ import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.remember
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.platform.LocalUriHandler
 import androidx.compose.ui.platform.testTag
+import androidx.compose.ui.text.style.TextDecoration
 import com.example.BuildConfig
 import com.example.domain.LegalConfig
 import com.example.domain.Phase6DateUtils
@@ -181,6 +184,7 @@ fun SectionHomePage(
                         }
 
                         item(key = "manage_about_version_card") {
+                            val uriHandler = LocalUriHandler.current
                             GlassCard(
                                 intensity = GlassIntensity.Subtle,
                                 modifier = Modifier.testTag("manage_about_summary_card")
@@ -192,8 +196,15 @@ fun SectionHomePage(
                                 )
                                 Text(
                                     text = "Version ${BuildConfig.VERSION_NAME} (Build ${BuildConfig.VERSION_CODE}) • ${LegalConfig.CONTACT_EMAIL_PLACEHOLDER}",
-                                    style = MaterialTheme.typography.bodySmall,
-                                    color = colors.textSecondary
+                                    style = MaterialTheme.typography.bodySmall.copy(
+                                        textDecoration = TextDecoration.Underline
+                                    ),
+                                    color = colors.primaryAccent,
+                                    modifier = Modifier.clickable {
+                                        runCatching {
+                                            uriHandler.openUri("mailto:${LegalConfig.CONTACT_EMAIL_PLACEHOLDER}")
+                                        }
+                                    }
                                 )
                             }
                         }

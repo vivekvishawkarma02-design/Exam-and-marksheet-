@@ -60,6 +60,7 @@ fun Phase9FeeManagementScreen(
     onQueueJumpConsumed: () -> Unit = {},
     onOpenStudentRegister: () -> Unit = {},
     onOpenTransport: () -> Unit = {},
+    onOpenStudentProfile: (StudentEntity) -> Unit = {},
     onBack: () -> Unit
 ) {
     BackHandler(onBack = onBack)
@@ -237,7 +238,8 @@ fun Phase9FeeManagementScreen(
                 viewModel = viewModel,
                 preselectedStudent = preselectedStudent,
                 onOpenStudentRegister = onOpenStudentRegister,
-                onOpenTransport = onOpenTransport
+                onOpenTransport = onOpenTransport,
+                onOpenStudentProfile = onOpenStudentProfile
             )
             1 -> Phase9FeeStructureTab(
                 viewModel = viewModel

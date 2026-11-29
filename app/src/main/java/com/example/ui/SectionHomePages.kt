@@ -9,7 +9,7 @@ import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.lazy.LazyColumn
-import androidx.compose.foundation.lazy.items
+import androidx.compose.foundation.lazy.itemsIndexed
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.KeyboardArrowRight
 import androidx.compose.material.icons.filled.AssignmentInd
@@ -40,6 +40,7 @@ import com.example.ui.designsystem.GlassListItem
 import com.example.ui.designsystem.GlassTopBar
 import com.example.ui.designsystem.SectionHeader
 import com.example.ui.theme.AppTheme
+import com.example.ui.theme.calmEnterOnce
 
 @Composable
 fun SectionHomePage(
@@ -129,6 +130,7 @@ fun SectionHomePage(
                         )
                     }
                 } else {
+                    var runningCardIndex = 0
                     groupedCards.forEach { (group, groupItems) ->
                         if (group != null) {
                             item(key = "header_${group.name}") {
@@ -139,10 +141,13 @@ fun SectionHomePage(
                             }
                         }
 
-                        items(
+                        val baseIndex = runningCardIndex
+                        runningCardIndex += groupItems.size
+
+                        itemsIndexed(
                             items = groupItems,
-                            key = { "card_${it.route}" }
-                        ) { routeInfo ->
+                            key = { _, item -> "card_${item.route}" }
+                        ) { localIdx, routeInfo ->
                             val canEdit = routeInfo.canEditResolver(uiState)
                             val title = if (isHindi) routeInfo.titleHi else routeInfo.titleEn
                             val description = when {
@@ -170,7 +175,9 @@ fun SectionHomePage(
                                     )
                                 },
                                 onClick = { onNavigateToRoute(routeInfo.route) },
-                                modifier = Modifier.testTag(routeInfo.testTag)
+                                modifier = Modifier
+                                    .calmEnterOnce(baseIndex + localIdx)
+                                    .testTag(routeInfo.testTag)
                             )
                         }
                     }
@@ -329,7 +336,7 @@ fun MyExamDutiesScreen(
                                 leadingIcon = Icons.Default.AssignmentInd
                             )
                         }
-                        items(upcomingDuties, key = { "up_${it.id}" }) { duty ->
+                        itemsIndexed(upcomingDuties, key = { _, duty -> "up_${duty.id}" }) { index, duty ->
                             val isToday = duty.dateIso == todayIso
                             GlassListItem(
                                 headline = "${duty.examTitle} — ${duty.roomName}",
@@ -342,7 +349,9 @@ fun MyExamDutiesScreen(
                                 badgeText = if (isToday) p10Label(isHindi, "आज", "TODAY") else duty.dateIso,
                                 isWarning = isToday,
                                 leadingIcon = Icons.Default.EventNote,
-                                modifier = Modifier.testTag("my_exam_duty_item_${duty.id}")
+                                modifier = Modifier
+                                    .calmEnterOnce(index)
+                                    .testTag("my_exam_duty_item_${duty.id}")
                             )
                         }
                     }
@@ -355,12 +364,14 @@ fun MyExamDutiesScreen(
                                 modifier = Modifier.padding(top = spacing.xs)
                             )
                         }
-                        items(pastDuties, key = { "past_${it.id}" }) { duty ->
+                        itemsIndexed(pastDuties, key = { _, duty -> "past_${duty.id}" }) { index, duty ->
                             GlassListItem(
                                 headline = "${duty.examTitle} — ${duty.roomName}",
                                 supportingText = "${duty.dateIso} • ${duty.startTime} – ${duty.endTime}",
                                 leadingIcon = Icons.Default.EventNote,
-                                modifier = Modifier.testTag("my_exam_duty_item_${duty.id}")
+                                modifier = Modifier
+                                    .calmEnterOnce(upcomingDuties.size + index)
+                                    .testTag("my_exam_duty_item_${duty.id}")
                             )
                         }
                     }

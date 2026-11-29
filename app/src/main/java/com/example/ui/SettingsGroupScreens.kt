@@ -93,13 +93,27 @@ import com.example.domain.ExamType
 import com.example.domain.RenameAliasRecord
 import com.example.domain.RenameTargetType
 import kotlinx.coroutines.flow.MutableStateFlow
+import androidx.compose.foundation.layout.BoxWithConstraints
+import androidx.compose.ui.platform.LocalDensity
+import androidx.compose.ui.semantics.Role
+import androidx.compose.foundation.selection.toggleable
+import androidx.compose.material3.minimumInteractiveComponentSize
+import com.example.ui.designsystem.AdaptiveLayoutRules
+import com.example.ui.designsystem.AdaptiveTitleText
 import com.example.ui.designsystem.GlassBackdropCanvas
+import com.example.ui.designsystem.GlassButton
+import com.example.ui.designsystem.GlassButtonVariant
 import com.example.ui.designsystem.GlassCard
 import com.example.ui.designsystem.GlassChip
+import com.example.ui.designsystem.GlassDialog
 import com.example.ui.designsystem.GlassIntensity
 import com.example.ui.designsystem.GlassListItem
+import com.example.ui.designsystem.GlassSurface
+import com.example.ui.designsystem.GlassTextField
 import com.example.ui.designsystem.GlassTopBar
 import com.example.ui.designsystem.SectionHeader
+import com.example.ui.theme.AppTheme
+import com.example.ui.theme.calmEnterOnce
 import com.example.ui.theme.AbsentAmber
 import com.example.ui.theme.AbsentAmberContainer
 import com.example.ui.theme.AppearancePrefsStore
@@ -265,7 +279,7 @@ internal fun ScatteredConfigLinkList(
 ) {
     val hi = uiState.phase10HindiLabels
     Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
-        entries.forEach { entry ->
+        entries.forEachIndexed { idx, entry ->
             val canEditEntry = entry.canEdit(uiState)
             GlassListItem(
                 headline = if (hi) entry.titleHi else entry.titleEn,
@@ -292,7 +306,9 @@ internal fun ScatteredConfigLinkList(
                         onClick = { onExecuteAction(entry.action) }
                     )
                 },
-                modifier = Modifier.testTag(entry.testTag)
+                modifier = Modifier
+                    .calmEnterOnce(index = idx)
+                    .testTag(entry.testTag)
             )
         }
     }
@@ -390,17 +406,15 @@ private fun SettingsSchoolProfileGroupContent(
             }
 
             if (canEditSettings) {
-                Button(
+                GlassButton(
+                    text = if (hi) "स्कूल, लोगो व कक्षाएँ प्रबंधित करें" else "Manage Schools & Classes",
                     onClick = onManageSchools,
+                    variant = GlassButtonVariant.Primary,
+                    leadingIcon = Icons.Default.Apartment,
                     modifier = Modifier
                         .fillMaxWidth()
-                        .heightIn(min = 48.dp)
                         .testTag("settings_manage_schools_button")
-                ) {
-                    Icon(Icons.Default.Apartment, contentDescription = null, modifier = Modifier.size(18.dp))
-                    Spacer(modifier = Modifier.width(8.dp))
-                    Text(if (hi) "स्कूल, लोगो व कक्षाएँ प्रबंधित करें" else "Manage Schools & Classes")
-                }
+                )
             }
         }
     }
@@ -438,38 +452,58 @@ private fun SettingsAcademicYearGroupContent(
         intensity = GlassIntensity.Subtle
     ) {
         Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
-            Row(
-                modifier = Modifier.fillMaxWidth(),
-                verticalAlignment = Alignment.CenterVertically,
-                horizontalArrangement = Arrangement.SpaceBetween
-            ) {
-                Column(modifier = Modifier.weight(1f)) {
-                    Text(
-                        text = if (hi) "शैक्षणिक सत्र (Academic Sessions)" else "Academic Sessions",
-                        style = MaterialTheme.typography.titleMedium,
-                        fontWeight = FontWeight.Bold,
-                        color = MaterialTheme.colorScheme.primary
-                    )
-                    Text(
-                        text = if (hi) {
-                            "वर्तमान सत्र चुनें (${uiState.filter.session}) या नया सत्र जोड़ें।"
-                        } else {
-                            "Select the active session (currently ${uiState.filter.session}) or add a new academic year."
-                        },
-                        style = MaterialTheme.typography.bodySmall,
-                        color = MaterialTheme.colorScheme.onSurfaceVariant
-                    )
+            val fontScale = LocalDensity.current.fontScale
+            BoxWithConstraints(modifier = Modifier.fillMaxWidth()) {
+                val isTight = AdaptiveLayoutRules.isTightLayout(maxWidth, fontScale)
+                val titleCol: @Composable (Modifier) -> Unit = { mod ->
+                    Column(modifier = mod) {
+                        AdaptiveTitleText(
+                            text = if (hi) "शैक्षणिक सत्र (Academic Sessions)" else "Academic Sessions",
+                            style = MaterialTheme.typography.titleMedium,
+                            fontWeight = FontWeight.Bold,
+                            color = MaterialTheme.colorScheme.primary
+                        )
+                        Text(
+                            text = if (hi) {
+                                "वर्तमान सत्र चुनें (${uiState.filter.session}) या नया सत्र जोड़ें।"
+                            } else {
+                                "Select the active session (currently ${uiState.filter.session}) or add a new academic year."
+                            },
+                            style = MaterialTheme.typography.bodySmall,
+                            color = MaterialTheme.colorScheme.onSurfaceVariant
+                        )
+                    }
                 }
-                if (canEditSettings) {
-                    TextButton(
-                        onClick = { showAddSessionDialog = true },
-                        modifier = Modifier
-                            .heightIn(min = 48.dp)
-                            .testTag("settings_add_session_button")
+                if (isTight || !canEditSettings) {
+                    Column(
+                        modifier = Modifier.fillMaxWidth(),
+                        verticalArrangement = Arrangement.spacedBy(8.dp)
                     ) {
-                        Icon(Icons.Default.Add, contentDescription = null, modifier = Modifier.size(18.dp))
-                        Spacer(modifier = Modifier.width(4.dp))
-                        Text(if (hi) "नया सत्र" else "New Session")
+                        titleCol(Modifier.fillMaxWidth())
+                        if (canEditSettings) {
+                            GlassButton(
+                                text = if (hi) "नया सत्र" else "New Session",
+                                onClick = { showAddSessionDialog = true },
+                                variant = GlassButtonVariant.Secondary,
+                                leadingIcon = Icons.Default.Add,
+                                modifier = Modifier.testTag("settings_add_session_button")
+                            )
+                        }
+                    }
+                } else {
+                    Row(
+                        modifier = Modifier.fillMaxWidth(),
+                        verticalAlignment = Alignment.CenterVertically,
+                        horizontalArrangement = Arrangement.spacedBy(8.dp)
+                    ) {
+                        titleCol(Modifier.weight(1f))
+                        GlassButton(
+                            text = if (hi) "नया सत्र" else "New Session",
+                            onClick = { showAddSessionDialog = true },
+                            variant = GlassButtonVariant.Text,
+                            leadingIcon = Icons.Default.Add,
+                            modifier = Modifier.testTag("settings_add_session_button")
+                        )
                     }
                 }
             }
@@ -493,22 +527,18 @@ private fun SettingsAcademicYearGroupContent(
             ) {
                 settings.sessionsList().forEach { session ->
                     val isCurrent = session == uiState.filter.session
-                    FilterChip(
+                    GlassChip(
+                        label = session,
                         selected = isCurrent,
+                        enabled = canEditSettings,
+                        leadingIcon = if (isCurrent) Icons.Default.Check else null,
                         onClick = {
                             if (canEditSettings) {
                                 viewModel?.selectSession(session)
                                 viewModel?.updateSettings(settings.copy(currentSession = session), "Active session: $session")
                             }
                         },
-                        enabled = canEditSettings,
-                        label = { Text(session) },
-                        leadingIcon = if (isCurrent) {
-                            { Icon(Icons.Default.Check, contentDescription = null) }
-                        } else null,
-                        modifier = Modifier
-                            .heightIn(min = 48.dp)
-                            .testTag("session_chip_$session")
+                        modifier = Modifier.testTag("session_chip_$session")
                     )
                 }
             }
@@ -620,54 +650,67 @@ private fun SettingsClassesSubjectsGroupContent(
         intensity = GlassIntensity.Subtle
     ) {
         Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
-            Row(
-                modifier = Modifier.fillMaxWidth(),
-                verticalAlignment = Alignment.CenterVertically,
-                horizontalArrangement = Arrangement.SpaceBetween
-            ) {
-                Column(modifier = Modifier.weight(1f)) {
-                    Text(
-                        text = "Subjects (${activeSchool.name})",
-                        style = MaterialTheme.typography.titleMedium,
-                        fontWeight = FontWeight.Bold,
-                        color = MaterialTheme.colorScheme.primary,
-                        maxLines = 1,
-                        overflow = TextOverflow.Ellipsis
-                    )
-                    Text(
-                        text = if (hi) {
-                            "समूह जोड़ें या विषयों के नाम व क्रम बदलें"
-                        } else {
-                            "Add groups or edit, rename & reorder subjects"
-                        },
-                        style = MaterialTheme.typography.bodySmall,
-                        color = MaterialTheme.colorScheme.onSurfaceVariant
-                    )
+            val subjectsFontScale = LocalDensity.current.fontScale
+            BoxWithConstraints(modifier = Modifier.fillMaxWidth()) {
+                val isTight = AdaptiveLayoutRules.isTightLayout(maxWidth, subjectsFontScale)
+                val titleCol: @Composable (Modifier) -> Unit = { mod ->
+                    Column(modifier = mod) {
+                        AdaptiveTitleText(
+                            text = "Subjects (${activeSchool.name})",
+                            style = MaterialTheme.typography.titleMedium,
+                            fontWeight = FontWeight.Bold,
+                            color = MaterialTheme.colorScheme.primary
+                        )
+                        Text(
+                            text = if (hi) {
+                                "समूह जोड़ें या विषयों के नाम व क्रम बदलें"
+                            } else {
+                                "Add groups or edit, rename & reorder subjects"
+                            },
+                            style = MaterialTheme.typography.bodySmall,
+                            color = MaterialTheme.colorScheme.onSurfaceVariant
+                        )
+                    }
                 }
-                if (canEditSettings) {
-                    Row(horizontalArrangement = Arrangement.spacedBy(2.dp)) {
-                        TextButton(
+                val actionButtons: @Composable () -> Unit = {
+                    FlowRow(
+                        horizontalArrangement = Arrangement.spacedBy(6.dp),
+                        verticalArrangement = Arrangement.spacedBy(6.dp)
+                    ) {
+                        GlassButton(
+                            text = "Group",
                             onClick = { showAddGroupDialog = true },
-                            modifier = Modifier
-                                .heightIn(min = 48.dp)
-                                .testTag("settings_add_class_group_button")
-                        ) {
-                            Icon(Icons.Default.Add, contentDescription = null, modifier = Modifier.size(16.dp))
-                            Spacer(modifier = Modifier.width(2.dp))
-                            Text("Group")
-                        }
+                            variant = GlassButtonVariant.Secondary,
+                            leadingIcon = Icons.Default.Add,
+                            modifier = Modifier.testTag("settings_add_class_group_button")
+                        )
                         if (selectedGroup != null && selectedGroup.templateKey.isNotEmpty()) {
-                            TextButton(
+                            GlassButton(
+                                text = "Defaults",
                                 onClick = { viewModel?.resetGroupSubjects(selectedGroup) },
-                                modifier = Modifier
-                                    .heightIn(min = 48.dp)
-                                    .testTag("settings_reset_subjects_button")
-                            ) {
-                                Icon(Icons.Default.Refresh, contentDescription = null, modifier = Modifier.size(16.dp))
-                                Spacer(modifier = Modifier.width(2.dp))
-                                Text("Defaults")
-                            }
+                                variant = GlassButtonVariant.Text,
+                                leadingIcon = Icons.Default.Refresh,
+                                modifier = Modifier.testTag("settings_reset_subjects_button")
+                            )
                         }
+                    }
+                }
+                if (isTight || !canEditSettings) {
+                    Column(
+                        modifier = Modifier.fillMaxWidth(),
+                        verticalArrangement = Arrangement.spacedBy(8.dp)
+                    ) {
+                        titleCol(Modifier.fillMaxWidth())
+                        if (canEditSettings) actionButtons()
+                    }
+                } else {
+                    Row(
+                        modifier = Modifier.fillMaxWidth(),
+                        verticalAlignment = Alignment.CenterVertically,
+                        horizontalArrangement = Arrangement.spacedBy(8.dp)
+                    ) {
+                        titleCol(Modifier.weight(1f))
+                        actionButtons()
                     }
                 }
             }
@@ -678,17 +721,11 @@ private fun SettingsClassesSubjectsGroupContent(
                 verticalArrangement = Arrangement.spacedBy(6.dp)
             ) {
                 schoolGroups.forEach { grp ->
-                    FilterChip(
+                    GlassChip(
+                        label = grp.shortLabel,
                         selected = selectedGroup?.id == grp.id,
                         onClick = { selectedGroupId = grp.id },
-                        label = { Text(grp.shortLabel) },
-                        colors = FilterChipDefaults.filterChipColors(
-                            selectedContainerColor = MaterialTheme.colorScheme.secondary,
-                            selectedLabelColor = MaterialTheme.colorScheme.onSecondary
-                        ),
-                        modifier = Modifier
-                            .heightIn(min = 48.dp)
-                            .testTag("subject_group_chip_${grp.id}")
+                        modifier = Modifier.testTag("subject_group_chip_${grp.id}")
                     )
                 }
             }
@@ -760,17 +797,15 @@ private fun SettingsClassesSubjectsGroupContent(
             }
 
             if (selectedGroup != null && canEditSettings) {
-                OutlinedButton(
+                GlassButton(
+                    text = "Add Subject to ${selectedGroup.shortLabel}",
                     onClick = { showAddSubjectDialog = true },
+                    variant = GlassButtonVariant.Secondary,
+                    leadingIcon = Icons.Default.Add,
                     modifier = Modifier
                         .fillMaxWidth()
-                        .heightIn(min = 48.dp)
                         .testTag("settings_add_subject_button")
-                ) {
-                    Icon(Icons.Default.Add, contentDescription = null, modifier = Modifier.size(18.dp))
-                    Spacer(modifier = Modifier.width(6.dp))
-                    Text("Add Subject to ${selectedGroup.shortLabel}")
-                }
+                )
             }
             if (isAdmin && schoolRec?.renameAliases?.isNotEmpty() == true) {
                 HorizontalDivider()
@@ -1049,7 +1084,7 @@ private fun SettingsExamsAttendanceReportsGroupContent(
                 color = MaterialTheme.colorScheme.primary
             )
 
-            OutlinedTextField(
+            GlassTextField(
                 value = passPercentText,
                 onValueChange = { raw ->
                     val cleaned = raw.filter { ch -> ch.isDigit() }.take(3)
@@ -1061,7 +1096,7 @@ private fun SettingsExamsAttendanceReportsGroupContent(
                     }
                 },
                 enabled = canEditSettings,
-                label = { Text(if (hi) "उत्तीर्ण प्रतिशत (Pass %)" else "Pass %") },
+                label = if (hi) "उत्तीर्ण प्रतिशत (Pass %)" else "Pass %",
                 singleLine = true,
                 keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number),
                 modifier = Modifier
@@ -1249,8 +1284,10 @@ private fun SettingsExamsAttendanceReportsGroupContent(
             ) {
                 ExamType.entries.forEach { exam ->
                     val isOpen = openExams.any { it.equals(exam.name, ignoreCase = true) }
-                    FilterChip(
+                    GlassChip(
+                        label = if (isOpen) "${exam.label} • Open" else "${exam.label} • Closed",
                         selected = isOpen,
+                        enabled = canEditSettings,
                         onClick = {
                             if (canEditSettings) {
                                 val updated = if (isOpen) {
@@ -1266,15 +1303,7 @@ private fun SettingsExamsAttendanceReportsGroupContent(
                                 )
                             }
                         },
-                        enabled = canEditSettings,
-                        label = { Text(if (isOpen) "${exam.label} • Open" else "${exam.label} • Closed") },
-                        colors = FilterChipDefaults.filterChipColors(
-                            selectedContainerColor = MaterialTheme.colorScheme.primary,
-                            selectedLabelColor = MaterialTheme.colorScheme.onPrimary
-                        ),
-                        modifier = Modifier
-                            .heightIn(min = 48.dp)
-                            .testTag("open_exam_chip_${exam.name}")
+                        modifier = Modifier.testTag("open_exam_chip_${exam.name}")
                     )
                 }
             }
@@ -1335,41 +1364,57 @@ private fun SettingsExamsAttendanceReportsGroupContent(
 
             HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant)
 
-            Row(
-                modifier = Modifier.fillMaxWidth(),
-                verticalAlignment = Alignment.CenterVertically,
-                horizontalArrangement = Arrangement.spacedBy(10.dp)
-            ) {
-                OutlinedTextField(
-                    value = daysBackText,
-                    onValueChange = { daysBackText = it.filter(Char::isDigit).take(3) },
-                    enabled = canEditSettings,
-                    label = { Text("Class teacher edit limit (days back)") },
-                    supportingText = { Text("Default 7 days (0–365). Admins always have unlimited access.") },
-                    singleLine = true,
-                    keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number),
-                    modifier = Modifier
-                        .weight(1f)
-                        .testTag("input_class_teacher_days_back")
-                )
-                Button(
-                    onClick = {
-                        val days = (daysBackText.toIntOrNull() ?: 7).coerceIn(0, 365)
-                        daysBackText = days.toString()
-                        if (schDocId.isNotBlank()) {
-                            viewModel?.updateSchoolAttendanceSettings(
-                                schoolDocId = schDocId,
-                                autoFillReportAttendance = autoFillAttendance,
-                                classTeacherDaysBack = days
-                            )
-                        }
-                    },
-                    enabled = canEditSettings,
-                    modifier = Modifier
-                        .heightIn(min = 48.dp)
-                        .testTag("save_class_teacher_days_back_button")
-                ) {
-                    Text("Save")
+            val attFontScale = LocalDensity.current.fontScale
+            BoxWithConstraints(modifier = Modifier.fillMaxWidth()) {
+                val isTight = AdaptiveLayoutRules.isTightLayout(maxWidth, attFontScale)
+                val daysField: @Composable (Modifier) -> Unit = { mod ->
+                    GlassTextField(
+                        value = daysBackText,
+                        onValueChange = { daysBackText = it.filter(Char::isDigit).take(3) },
+                        enabled = canEditSettings,
+                        label = "Class teacher edit limit (days back)",
+                        supportingText = "Default 7 days (0–365). Admins always have unlimited access.",
+                        singleLine = true,
+                        keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number),
+                        modifier = mod.testTag("input_class_teacher_days_back")
+                    )
+                }
+                val saveBtn: @Composable (Modifier) -> Unit = { mod ->
+                    GlassButton(
+                        text = "Save",
+                        onClick = {
+                            val days = (daysBackText.toIntOrNull() ?: 7).coerceIn(0, 365)
+                            daysBackText = days.toString()
+                            if (schDocId.isNotBlank()) {
+                                viewModel?.updateSchoolAttendanceSettings(
+                                    schoolDocId = schDocId,
+                                    autoFillReportAttendance = autoFillAttendance,
+                                    classTeacherDaysBack = days
+                                )
+                            }
+                        },
+                        variant = GlassButtonVariant.Primary,
+                        enabled = canEditSettings,
+                        modifier = mod.testTag("save_class_teacher_days_back_button")
+                    )
+                }
+                if (isTight) {
+                    Column(
+                        modifier = Modifier.fillMaxWidth(),
+                        verticalArrangement = Arrangement.spacedBy(8.dp)
+                    ) {
+                        daysField(Modifier.fillMaxWidth())
+                        saveBtn(Modifier.fillMaxWidth())
+                    }
+                } else {
+                    Row(
+                        modifier = Modifier.fillMaxWidth(),
+                        verticalAlignment = Alignment.CenterVertically,
+                        horizontalArrangement = Arrangement.spacedBy(10.dp)
+                    ) {
+                        daysField(Modifier.weight(1f))
+                        saveBtn(Modifier)
+                    }
                 }
             }
         }
@@ -1464,35 +1509,27 @@ private fun SettingsAppearanceLanguageGroupContent(
                 horizontalArrangement = Arrangement.spacedBy(8.dp),
                 verticalArrangement = Arrangement.spacedBy(8.dp)
             ) {
-                FilterChip(
+                GlassChip(
+                    label = "English",
                     selected = !uiState.phase10HindiLabels,
+                    leadingIcon = if (!uiState.phase10HindiLabels) Icons.Default.Check else null,
                     onClick = {
                         if (uiState.phase10HindiLabels) {
                             viewModel?.togglePhase10HindiLabels()
                         }
                     },
-                    label = { Text("English") },
-                    leadingIcon = if (!uiState.phase10HindiLabels) {
-                        { Icon(Icons.Default.Check, contentDescription = null) }
-                    } else null,
-                    modifier = Modifier
-                        .heightIn(min = 48.dp)
-                        .testTag("settings_language_chip_en")
+                    modifier = Modifier.testTag("settings_language_chip_en")
                 )
-                FilterChip(
+                GlassChip(
+                    label = "हिंदी (Hindi)",
                     selected = uiState.phase10HindiLabels,
+                    leadingIcon = if (uiState.phase10HindiLabels) Icons.Default.Check else null,
                     onClick = {
                         if (!uiState.phase10HindiLabels) {
                             viewModel?.togglePhase10HindiLabels()
                         }
                     },
-                    label = { Text("हिंदी (Hindi)") },
-                    leadingIcon = if (uiState.phase10HindiLabels) {
-                        { Icon(Icons.Default.Check, contentDescription = null) }
-                    } else null,
-                    modifier = Modifier
-                        .heightIn(min = 48.dp)
-                        .testTag("settings_language_chip_hi")
+                    modifier = Modifier.testTag("settings_language_chip_hi")
                 )
             }
         }
@@ -1624,35 +1661,17 @@ private fun SettingsDataBackupAccountGroupContent(
                     horizontalArrangement = Arrangement.spacedBy(8.dp),
                     verticalArrangement = Arrangement.spacedBy(6.dp)
                 ) {
-                    FilterChip(
+                    GlassChip(
+                        label = "All Schools (${uiState.schools.size})",
                         selected = backupAllSchools,
                         onClick = { backupAllSchools = true },
-                        label = { Text("All Schools (${uiState.schools.size})") },
-                        colors = FilterChipDefaults.filterChipColors(
-                            selectedContainerColor = MaterialTheme.colorScheme.primary,
-                            selectedLabelColor = MaterialTheme.colorScheme.onPrimary
-                        ),
-                        modifier = Modifier
-                            .heightIn(min = 48.dp)
-                            .testTag("backup_scope_all_schools")
+                        modifier = Modifier.testTag("backup_scope_all_schools")
                     )
-                    FilterChip(
+                    GlassChip(
+                        label = activeSchool.name,
                         selected = !backupAllSchools,
                         onClick = { backupAllSchools = false },
-                        label = {
-                            Text(
-                                text = activeSchool.name,
-                                maxLines = 1,
-                                overflow = TextOverflow.Ellipsis
-                            )
-                        },
-                        colors = FilterChipDefaults.filterChipColors(
-                            selectedContainerColor = MaterialTheme.colorScheme.secondary,
-                            selectedLabelColor = MaterialTheme.colorScheme.onSecondary
-                        ),
-                        modifier = Modifier
-                            .heightIn(min = 48.dp)
-                            .testTag("backup_scope_active_school")
+                        modifier = Modifier.testTag("backup_scope_active_school")
                     )
                 }
 
@@ -1661,21 +1680,19 @@ private fun SettingsDataBackupAccountGroupContent(
                     horizontalArrangement = Arrangement.spacedBy(8.dp),
                     verticalArrangement = Arrangement.spacedBy(8.dp)
                 ) {
-                    Button(
+                    GlassButton(
+                        text = "Save JSON",
                         onClick = {
                             val name = viewModel?.suggestedBackupFileName(backupAllSchools) ?: "school_backup.json"
                             exportBackupLauncher.launch(name)
                         },
-                        modifier = Modifier
-                            .heightIn(min = 48.dp)
-                            .testTag("export_backup_button")
-                    ) {
-                        Icon(Icons.Default.Download, contentDescription = null, modifier = Modifier.size(18.dp))
-                        Spacer(modifier = Modifier.width(6.dp))
-                        Text("Save JSON", maxLines = 1)
-                    }
+                        variant = GlassButtonVariant.Primary,
+                        leadingIcon = Icons.Default.Download,
+                        modifier = Modifier.testTag("export_backup_button")
+                    )
 
-                    OutlinedButton(
+                    GlassButton(
+                        text = "Share JSON",
                         onClick = {
                             viewModel?.createShareableBackupFile(allSchools = backupAllSchools) { file ->
                                 PdfExportHelper.shareFile(
@@ -1686,27 +1703,21 @@ private fun SettingsDataBackupAccountGroupContent(
                                 )
                             }
                         },
-                        modifier = Modifier
-                            .heightIn(min = 48.dp)
-                            .testTag("share_backup_button")
-                    ) {
-                        Icon(Icons.Default.Share, contentDescription = null, modifier = Modifier.size(18.dp))
-                        Spacer(modifier = Modifier.width(6.dp))
-                        Text("Share JSON", maxLines = 1)
-                    }
+                        variant = GlassButtonVariant.Secondary,
+                        leadingIcon = Icons.Default.Share,
+                        modifier = Modifier.testTag("share_backup_button")
+                    )
                 }
 
-                OutlinedButton(
+                GlassButton(
+                    text = "Import Backup JSON (v3 or Older Backup)",
                     onClick = { importBackupLauncher.launch(arrayOf("application/json", "text/plain", "*/*")) },
+                    variant = GlassButtonVariant.Secondary,
+                    leadingIcon = Icons.Default.Restore,
                     modifier = Modifier
                         .fillMaxWidth()
-                        .heightIn(min = 48.dp)
                         .testTag("import_backup_button")
-                ) {
-                    Icon(Icons.Default.Restore, contentDescription = null, modifier = Modifier.size(18.dp))
-                    Spacer(modifier = Modifier.width(8.dp))
-                    Text("Import Backup JSON (v3 or Older Backup)")
-                }
+                )
             }
         }
     }
@@ -1735,17 +1746,15 @@ private fun SettingsDataBackupAccountGroupContent(
                     style = MaterialTheme.typography.bodySmall,
                     color = MaterialTheme.colorScheme.onSurfaceVariant
                 )
-                OutlinedButton(
+                GlassButton(
+                    text = "Import Marks from CSV / Download Template",
                     onClick = { showMarksCsvDialog = true },
+                    variant = GlassButtonVariant.Secondary,
+                    leadingIcon = Icons.Default.UploadFile,
                     modifier = Modifier
                         .fillMaxWidth()
-                        .heightIn(min = 48.dp)
                         .testTag("settings_import_marks_csv_button")
-                ) {
-                    Icon(Icons.Default.UploadFile, contentDescription = null, modifier = Modifier.size(18.dp))
-                    Spacer(modifier = Modifier.width(8.dp))
-                    Text("Import Marks from CSV / Download Template")
-                }
+                )
             }
         }
     }
@@ -1841,17 +1850,15 @@ private fun SettingsDataBackupAccountGroupContent(
             }
 
             if (localMigrationSummary.hasDataToUpload && uiState.isAdmin) {
-                Button(
+                GlassButton(
+                    text = "Upload This Phone's Data (${localMigrationSummary.studentCount} students)",
                     onClick = onOpenLocalMigration,
+                    variant = GlassButtonVariant.Primary,
+                    leadingIcon = Icons.Default.CloudUpload,
                     modifier = Modifier
                         .fillMaxWidth()
-                        .heightIn(min = 48.dp)
                         .testTag("settings_upload_local_data_button")
-                ) {
-                    Icon(Icons.Default.CloudUpload, contentDescription = null, modifier = Modifier.size(18.dp))
-                    Spacer(modifier = Modifier.width(8.dp))
-                    Text("Upload This Phone's Data (${localMigrationSummary.studentCount} students)")
-                }
+                )
             }
 
             FlowRow(
@@ -1859,28 +1866,20 @@ private fun SettingsDataBackupAccountGroupContent(
                 horizontalArrangement = Arrangement.spacedBy(8.dp),
                 verticalArrangement = Arrangement.spacedBy(8.dp)
             ) {
-                OutlinedButton(
+                GlassButton(
+                    text = "Switch Org",
                     onClick = onSwitchOrganisation,
-                    modifier = Modifier
-                        .heightIn(min = 48.dp)
-                        .testTag("settings_switch_org_button"),
-                    contentPadding = PaddingValues(horizontal = 12.dp, vertical = 6.dp)
-                ) {
-                    Icon(Icons.Default.SwapHoriz, contentDescription = null, modifier = Modifier.size(18.dp))
-                    Spacer(modifier = Modifier.width(4.dp))
-                    Text("Switch Org", maxLines = 2, overflow = TextOverflow.Ellipsis)
-                }
-                OutlinedButton(
+                    variant = GlassButtonVariant.Secondary,
+                    leadingIcon = Icons.Default.SwapHoriz,
+                    modifier = Modifier.testTag("settings_switch_org_button")
+                )
+                GlassButton(
+                    text = "Sign Out",
                     onClick = onSignOut,
-                    modifier = Modifier
-                        .heightIn(min = 48.dp)
-                        .testTag("settings_sign_out_button"),
-                    contentPadding = PaddingValues(horizontal = 12.dp, vertical = 6.dp)
-                ) {
-                    Icon(Icons.AutoMirrored.Filled.Logout, contentDescription = null, modifier = Modifier.size(18.dp))
-                    Spacer(modifier = Modifier.width(4.dp))
-                    Text("Sign Out", maxLines = 2, overflow = TextOverflow.Ellipsis)
-                }
+                    variant = GlassButtonVariant.Secondary,
+                    leadingIcon = Icons.AutoMirrored.Filled.Logout,
+                    modifier = Modifier.testTag("settings_sign_out_button")
+                )
             }
 
             FlowRow(
@@ -1888,70 +1887,59 @@ private fun SettingsDataBackupAccountGroupContent(
                 horizontalArrangement = Arrangement.spacedBy(8.dp),
                 verticalArrangement = Arrangement.spacedBy(6.dp)
             ) {
-                TextButton(
+                GlassButton(
+                    text = "Privacy Policy",
                     onClick = { onOpenLegalDoc(LegalDocType.PRIVACY_POLICY) },
-                    modifier = Modifier
-                        .heightIn(min = 48.dp)
-                        .testTag("settings_privacy_policy_button")
-                ) {
-                    Icon(Icons.Default.PrivacyTip, contentDescription = null, modifier = Modifier.size(16.dp))
-                    Spacer(modifier = Modifier.width(4.dp))
-                    Text("Privacy Policy", maxLines = 2, overflow = TextOverflow.Ellipsis)
-                }
-                TextButton(
+                    variant = GlassButtonVariant.Text,
+                    leadingIcon = Icons.Default.PrivacyTip,
+                    modifier = Modifier.testTag("settings_privacy_policy_button")
+                )
+                GlassButton(
+                    text = "Terms",
                     onClick = { onOpenLegalDoc(LegalDocType.TERMS_OF_SERVICE) },
-                    modifier = Modifier
-                        .heightIn(min = 48.dp)
-                        .testTag("settings_terms_button")
-                ) {
-                    Icon(Icons.Default.Gavel, contentDescription = null, modifier = Modifier.size(16.dp))
-                    Spacer(modifier = Modifier.width(4.dp))
-                    Text("Terms", maxLines = 2, overflow = TextOverflow.Ellipsis)
-                }
+                    variant = GlassButtonVariant.Text,
+                    leadingIcon = Icons.Default.Gavel,
+                    modifier = Modifier.testTag("settings_terms_button")
+                )
             }
 
             HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant)
 
             if (activeOrg != null && !uiState.isOwner) {
-                OutlinedButton(
+                GlassButton(
+                    text = "Leave Organisation",
                     onClick = { confirmLeaveOrg = true },
-                    colors = ButtonDefaults.outlinedButtonColors(contentColor = MaterialTheme.colorScheme.error),
+                    variant = GlassButtonVariant.Secondary,
+                    isDestructive = true,
+                    leadingIcon = Icons.AutoMirrored.Filled.ExitToApp,
                     modifier = Modifier
                         .fillMaxWidth()
-                        .heightIn(min = 48.dp)
                         .testTag("settings_leave_org_button")
-                ) {
-                    Icon(Icons.AutoMirrored.Filled.ExitToApp, contentDescription = null, modifier = Modifier.size(18.dp))
-                    Spacer(modifier = Modifier.width(6.dp))
-                    Text("Leave Organisation")
-                }
+                )
             }
 
             if (activeOrg != null && uiState.isOwner) {
-                OutlinedButton(
+                GlassButton(
+                    text = "Delete Organisation (Requires Backup)",
                     onClick = onDeleteOrganisationClick,
-                    colors = ButtonDefaults.outlinedButtonColors(contentColor = MaterialTheme.colorScheme.error),
+                    variant = GlassButtonVariant.Secondary,
+                    isDestructive = true,
+                    leadingIcon = Icons.Default.DeleteForever,
                     modifier = Modifier
                         .fillMaxWidth()
-                        .heightIn(min = 48.dp)
                         .testTag("settings_delete_org_button")
-                ) {
-                    Icon(Icons.Default.DeleteForever, contentDescription = null, modifier = Modifier.size(18.dp))
-                    Spacer(modifier = Modifier.width(6.dp))
-                    Text("Delete Organisation (Requires Backup)")
-                }
+                )
             }
 
-            TextButton(
+            GlassButton(
+                text = "Delete My Account",
                 onClick = onDeleteAccountClick,
-                colors = ButtonDefaults.textButtonColors(contentColor = MaterialTheme.colorScheme.error),
+                variant = GlassButtonVariant.Text,
+                isDestructive = true,
                 modifier = Modifier
                     .fillMaxWidth()
-                    .heightIn(min = 48.dp)
                     .testTag("settings_delete_account_button")
-            ) {
-                Text("Delete My Account")
-            }
+            )
 
             Text(
                 text = "Cloud sync & cache: Your organisation's records are stored securely in Google Cloud Firestore and cached on-device for offline use. Signing out clears the local cloud cache on this phone.",
@@ -2028,17 +2016,15 @@ private fun SettingsDataBackupAccountGroupContent(
                     fontWeight = FontWeight.Medium
                 )
             }
-            OutlinedButton(
+            GlassButton(
+                text = p10Label(isHindi, "गोपनीयता और विज्ञापन विकल्प", "Privacy and ad choices"),
                 onClick = { showPrivacyAdChoicesDialog = true },
+                variant = GlassButtonVariant.Secondary,
+                leadingIcon = Icons.Default.PrivacyTip,
                 modifier = Modifier
                     .fillMaxWidth()
-                    .heightIn(min = 48.dp)
                     .testTag("settings_privacy_ad_choices_button")
-            ) {
-                Icon(Icons.Default.PrivacyTip, contentDescription = null, modifier = Modifier.size(18.dp))
-                Spacer(modifier = Modifier.width(8.dp))
-                Text(p10Label(isHindi, "गोपनीयता और विज्ञापन विकल्प", "Privacy and ad choices"))
-            }
+            )
         }
     }
 
@@ -2065,17 +2051,14 @@ private fun SettingsDataBackupAccountGroupContent(
         )
 
         if (canEditSettings) {
-            Card(
-                shape = RoundedCornerShape(16.dp),
-                colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surface),
-                border = BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant),
-                modifier = Modifier.testTag("settings_debug_sample_data_card")
+            GlassCard(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .testTag("settings_debug_sample_data_card"),
+                intensity = GlassIntensity.Subtle
             ) {
-                Column(
-                    modifier = Modifier.padding(14.dp),
-                    verticalArrangement = Arrangement.spacedBy(10.dp)
-                ) {
-                    Text(
+                Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
+                    AdaptiveTitleText(
                         text = "Sample Preview Data (Debug Only)",
                         style = MaterialTheme.typography.titleMedium,
                         color = MaterialTheme.colorScheme.primary
@@ -2088,31 +2071,23 @@ private fun SettingsDataBackupAccountGroupContent(
                         style = MaterialTheme.typography.bodySmall,
                         color = MaterialTheme.colorScheme.onSurfaceVariant
                     )
-                    Row(
-                        modifier = Modifier.fillMaxWidth(),
-                        horizontalArrangement = Arrangement.spacedBy(8.dp)
-                    ) {
-                        if (uiState.sampleStudentCount > 0) {
-                            OutlinedButton(
-                                onClick = { confirmClearSample = true },
-                                colors = ButtonDefaults.outlinedButtonColors(contentColor = MaterialTheme.colorScheme.error),
-                                modifier = Modifier
-                                    .weight(1f)
-                                    .heightIn(min = 48.dp)
-                                    .testTag("clear_sample_data_button")
-                            ) {
-                                Text("Clear Sample Data")
-                            }
-                        } else {
-                            OutlinedButton(
-                                onClick = { viewModel?.restoreSampleData() },
-                                modifier = Modifier
-                                    .weight(1f)
-                                    .heightIn(min = 48.dp)
-                            ) {
-                                Text("Load Sample Data into ${activeSchool.name}")
-                            }
-                        }
+                    if (uiState.sampleStudentCount > 0) {
+                        GlassButton(
+                            text = "Clear Sample Data",
+                            onClick = { confirmClearSample = true },
+                            variant = GlassButtonVariant.Secondary,
+                            isDestructive = true,
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .testTag("clear_sample_data_button")
+                        )
+                    } else {
+                        GlassButton(
+                            text = "Load Sample Data into ${activeSchool.name}",
+                            onClick = { viewModel?.restoreSampleData() },
+                            variant = GlassButtonVariant.Secondary,
+                            modifier = Modifier.fillMaxWidth()
+                        )
                     }
                 }
             }
@@ -2165,47 +2140,40 @@ private fun SettingsDataBackupAccountGroupContent(
     }
 
     pendingImport?.let { backup ->
-        AlertDialog(
+        GlassDialog(
             onDismissRequest = { viewModel?.cancelPendingBackupImport() },
-            title = { Text("Restore Multi-School Backup", style = MaterialTheme.typography.titleLarge) },
-            text = {
-                Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                    val schoolNames = backup.schools.joinToString(", ") { it.name }.ifEmpty { "None" }
-                    Text(
-                        text = "Backup contains ${backup.schools.size} school(s) ($schoolNames), ${backup.students.size} student(s), ${backup.marks.size} mark entries, and ${backup.subjects.size} subjects.",
-                        style = MaterialTheme.typography.bodyMedium
-                    )
-                    Text(
-                        text = "Choose how to import:",
-                        style = MaterialTheme.typography.titleSmall,
-                        color = MaterialTheme.colorScheme.primary
-                    )
-                    Text(
-                        text = "• Merge: keeps existing schools & students and merges matching school names and Admission Nos.\n• Replace All: clears current device data and restores the backup exactly.",
-                        style = MaterialTheme.typography.bodySmall,
-                        color = MaterialTheme.colorScheme.onSurfaceVariant
-                    )
-                }
-            },
-            confirmButton = {
-                Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
-                    TextButton(onClick = { viewModel?.confirmBackupImport(replaceAll = false) }) {
-                        Text("Merge", fontWeight = FontWeight.Bold)
-                    }
-                    Button(
-                        onClick = { viewModel?.confirmBackupImport(replaceAll = true) },
-                        colors = ButtonDefaults.buttonColors(containerColor = MaterialTheme.colorScheme.error)
-                    ) {
-                        Text("Replace All")
-                    }
-                }
-            },
-            dismissButton = {
-                TextButton(onClick = { viewModel?.cancelPendingBackupImport() }) {
-                    Text("Cancel")
-                }
+            title = "Restore Multi-School Backup",
+            confirmLabel = "Replace All",
+            onConfirm = { viewModel?.confirmBackupImport(replaceAll = true) },
+            isDestructiveConfirm = true,
+            dismissLabel = "Cancel",
+            onDismiss = { viewModel?.cancelPendingBackupImport() }
+        ) {
+            Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
+                val schoolNames = backup.schools.joinToString(", ") { it.name }.ifEmpty { "None" }
+                Text(
+                    text = "Backup contains ${backup.schools.size} school(s) ($schoolNames), ${backup.students.size} student(s), ${backup.marks.size} mark entries, and ${backup.subjects.size} subjects.",
+                    style = MaterialTheme.typography.bodyMedium,
+                    color = AppTheme.colors.textPrimary
+                )
+                Text(
+                    text = "Choose how to import:",
+                    style = MaterialTheme.typography.titleSmall,
+                    color = AppTheme.colors.primaryAccent
+                )
+                Text(
+                    text = "• Merge: keeps existing schools & students and merges matching school names and Admission Nos.\n• Replace All: clears current device data and restores the backup exactly.",
+                    style = MaterialTheme.typography.bodySmall,
+                    color = AppTheme.colors.textSecondary
+                )
+                GlassButton(
+                    text = "Merge Into Existing Data",
+                    onClick = { viewModel?.confirmBackupImport(replaceAll = false) },
+                    variant = GlassButtonVariant.Secondary,
+                    modifier = Modifier.fillMaxWidth()
+                )
             }
-        )
+        }
     }
 
     pendingLegacyImport?.let { legacy ->

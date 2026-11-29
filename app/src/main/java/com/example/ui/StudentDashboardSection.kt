@@ -49,10 +49,23 @@ import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
+import androidx.compose.foundation.layout.BoxWithConstraints
+import androidx.compose.foundation.layout.ExperimentalLayoutApi
+import androidx.compose.foundation.layout.FlowRow
+import androidx.compose.foundation.layout.heightIn
+import androidx.compose.ui.platform.LocalDensity
 import com.example.data.StudentEntity
 import com.example.domain.ReportCalculations
+import com.example.ui.designsystem.AdaptiveLayoutRules
+import com.example.ui.designsystem.AdaptiveTitleText
+import com.example.ui.designsystem.GlassButton
+import com.example.ui.designsystem.GlassButtonVariant
+import com.example.ui.designsystem.GlassCard
+import com.example.ui.designsystem.GlassChip
+import com.example.ui.designsystem.GlassTextField
 import com.example.ui.theme.AbsentAmber
 import com.example.ui.theme.AbsentAmberContainer
+import com.example.ui.theme.AppTheme
 import com.example.ui.theme.FailRed
 import com.example.ui.theme.FailRedContainer
 import com.example.ui.theme.PassGreen
@@ -82,51 +95,81 @@ fun StudentDashboardHeaderControls(
     showManageButton: Boolean = true,
     modifier: Modifier = Modifier
 ) {
+    val colors = AppTheme.colors
+    val fontScale = LocalDensity.current.fontScale
+
     Column(
         modifier = modifier.fillMaxWidth(),
         verticalArrangement = Arrangement.spacedBy(10.dp)
     ) {
-        Row(
-            modifier = Modifier.fillMaxWidth(),
-            verticalAlignment = Alignment.CenterVertically,
-            horizontalArrangement = Arrangement.SpaceBetween
-        ) {
-            Column(modifier = Modifier.weight(1f)) {
-                Text(
-                    text = "Student Directory & Status",
-                    style = MaterialTheme.typography.titleMedium,
-                    color = MaterialTheme.colorScheme.primary
-                )
-                Text(
-                    text = "Tap any student to jump directly to marks, attendance, or A4 report",
-                    style = MaterialTheme.typography.bodySmall,
-                    color = MaterialTheme.colorScheme.onSurfaceVariant
-                )
-            }
-            if (showManageButton) {
-                TextButton(
-                    onClick = onManageAllStudents,
-                    modifier = Modifier.testTag("dashboard_manage_students_button")
+        BoxWithConstraints(modifier = Modifier.fillMaxWidth()) {
+            val stackManage = showManageButton && AdaptiveLayoutRules.isTightLayout(maxWidth, fontScale)
+            if (stackManage) {
+                Column(
+                    modifier = Modifier.fillMaxWidth(),
+                    verticalArrangement = Arrangement.spacedBy(4.dp)
                 ) {
-                    Text("Manage", fontWeight = FontWeight.Bold)
+                    AdaptiveTitleText(
+                        text = "Student Directory & Status",
+                        style = MaterialTheme.typography.titleMedium,
+                        color = colors.primaryAccent
+                    )
+                    Text(
+                        text = "Tap any student to jump directly to marks, attendance, or A4 report",
+                        style = MaterialTheme.typography.bodySmall,
+                        color = colors.textSecondary
+                    )
+                    GlassButton(
+                        text = "Manage",
+                        onClick = onManageAllStudents,
+                        variant = GlassButtonVariant.Text,
+                        modifier = Modifier.testTag("dashboard_manage_students_button")
+                    )
+                }
+            } else {
+                Row(
+                    modifier = Modifier.fillMaxWidth(),
+                    verticalAlignment = Alignment.CenterVertically,
+                    horizontalArrangement = Arrangement.SpaceBetween
+                ) {
+                    Column(modifier = Modifier.weight(1f)) {
+                        AdaptiveTitleText(
+                            text = "Student Directory & Status",
+                            style = MaterialTheme.typography.titleMedium,
+                            color = colors.primaryAccent
+                        )
+                        Text(
+                            text = "Tap any student to jump directly to marks, attendance, or A4 report",
+                            style = MaterialTheme.typography.bodySmall,
+                            color = colors.textSecondary
+                        )
+                    }
+                    if (showManageButton) {
+                        GlassButton(
+                            text = "Manage",
+                            onClick = onManageAllStudents,
+                            variant = GlassButtonVariant.Text,
+                            modifier = Modifier.testTag("dashboard_manage_students_button")
+                        )
+                    }
                 }
             }
         }
 
-        OutlinedTextField(
+        GlassTextField(
             value = searchQuery,
             onValueChange = onSearchQueryChange,
-            placeholder = { Text("Search student, class, roll no., or Adm No.") },
-            leadingIcon = { Icon(Icons.Default.Search, contentDescription = null) },
-            trailingIcon = {
-                if (searchQuery.isNotEmpty()) {
+            label = "Search students",
+            placeholder = "Search student, class, roll no., or Adm No.",
+            leadingIcon = Icons.Default.Search,
+            trailingIcon = if (searchQuery.isNotEmpty()) {
+                {
                     IconButton(onClick = { onSearchQueryChange("") }) {
                         Icon(Icons.Default.Clear, contentDescription = "Clear student search")
                     }
                 }
-            },
+            } else null,
             singleLine = true,
-            shape = RoundedCornerShape(12.dp),
             modifier = Modifier
                 .fillMaxWidth()
                 .testTag("dashboard_student_search")
@@ -136,23 +179,13 @@ fun StudentDashboardHeaderControls(
             modifier = Modifier
                 .fillMaxWidth()
                 .horizontalScroll(rememberScrollState()),
-            horizontalArrangement = Arrangement.spacedBy(6.dp),
+            horizontalArrangement = Arrangement.spacedBy(8.dp),
             verticalAlignment = Alignment.CenterVertically
         ) {
-            FilterChip(
+            GlassChip(
+                label = if (onlyActiveClass) "Class $activeClassLabel Only" else "All Classes",
                 selected = onlyActiveClass,
                 onClick = onToggleOnlyActiveClass,
-                label = {
-                    Text(
-                        text = if (onlyActiveClass) "Class $activeClassLabel Only" else "All Classes",
-                        style = MaterialTheme.typography.labelMedium,
-                        fontWeight = FontWeight.SemiBold
-                    )
-                },
-                colors = FilterChipDefaults.filterChipColors(
-                    selectedContainerColor = MaterialTheme.colorScheme.secondary,
-                    selectedLabelColor = MaterialTheme.colorScheme.onSecondary
-                ),
                 modifier = Modifier.testTag("dashboard_scope_class_chip")
             )
 
@@ -164,20 +197,10 @@ fun StudentDashboardHeaderControls(
                     DashboardStatusFilter.PENDING -> pendingCount
                 }
                 val selected = statusFilter == filter
-                FilterChip(
+                GlassChip(
+                    label = "${filter.label} ($count)",
                     selected = selected,
                     onClick = { onStatusFilterSelected(filter) },
-                    label = {
-                        Text(
-                            text = "${filter.label} ($count)",
-                            style = MaterialTheme.typography.labelMedium,
-                            fontWeight = if (selected) FontWeight.Bold else FontWeight.Medium
-                        )
-                    },
-                    colors = FilterChipDefaults.filterChipColors(
-                        selectedContainerColor = MaterialTheme.colorScheme.primary,
-                        selectedLabelColor = MaterialTheme.colorScheme.onPrimary
-                    ),
                     modifier = Modifier.testTag("dashboard_status_chip_${filter.name}")
                 )
             }
@@ -185,6 +208,7 @@ fun StudentDashboardHeaderControls(
     }
 }
 
+@OptIn(ExperimentalLayoutApi::class)
 @Composable
 fun StudentSummaryDashboardCard(
     summary: StudentDashboardSummary,
@@ -199,6 +223,7 @@ fun StudentSummaryDashboardCard(
     modifier: Modifier = Modifier
 ) {
     val st = summary.student
+    val colors = AppTheme.colors
     val (statusBg, statusFg, statusIcon, statusText) = when (summary.status) {
         StudentAcademicStatus.PASS -> QuadStatusStyle(
             bg = PassGreenContainer,
@@ -220,171 +245,154 @@ fun StudentSummaryDashboardCard(
         )
     }
 
-    Card(
-        shape = RoundedCornerShape(16.dp),
-        colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surface),
-        border = BorderStroke(
-            width = if (isCurrentlySelected) 1.5.dp else 1.dp,
-            color = if (isCurrentlySelected) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.outlineVariant
-        ),
-        modifier = modifier
-            .fillMaxWidth()
-            .then(
-                when {
-                    onOpenProfile != null -> Modifier.clickable { onOpenProfile(st) }
-                    canOpenReport -> Modifier.clickable { onOpenReport(st) }
-                    canOpenMarks -> Modifier.clickable { onOpenMarks(st) }
-                    canOpenCoScholastic -> Modifier.clickable { onOpenCoScholastic(st) }
-                    else -> Modifier
-                }
-            )
-            .testTag("dashboard_student_card_${st.id}")
+    val cardClick: (() -> Unit)? = when {
+        onOpenProfile != null -> ({ onOpenProfile(st) })
+        canOpenReport -> ({ onOpenReport(st) })
+        canOpenMarks -> ({ onOpenMarks(st) })
+        canOpenCoScholastic -> ({ onOpenCoScholastic(st) })
+        else -> null
+    }
+
+    GlassCard(
+        onClick = cardClick,
+        borderOverride = if (isCurrentlySelected) {
+            BorderStroke(1.5.dp, colors.primaryAccent)
+        } else null,
+        modifier = modifier.testTag("dashboard_student_card_${st.id}")
     ) {
-        Column(
-            modifier = Modifier
-                .fillMaxWidth()
-                .padding(12.dp),
-            verticalArrangement = Arrangement.spacedBy(10.dp)
+        Row(
+            modifier = Modifier.fillMaxWidth(),
+            verticalAlignment = Alignment.CenterVertically,
+            horizontalArrangement = Arrangement.spacedBy(10.dp)
         ) {
-            Row(
-                modifier = Modifier.fillMaxWidth(),
-                verticalAlignment = Alignment.CenterVertically,
-                horizontalArrangement = Arrangement.spacedBy(10.dp)
-            ) {
-                // Class & Section Pill Badge
-                Surface(
-                    shape = RoundedCornerShape(10.dp),
-                    color = MaterialTheme.colorScheme.primaryContainer
-                ) {
-                    Column(
-                        horizontalAlignment = Alignment.CenterHorizontally,
-                        modifier = Modifier.padding(horizontal = 10.dp, vertical = 6.dp)
-                    ) {
-                        Text(
-                            text = "${st.className}-${st.section}",
-                            style = MaterialTheme.typography.labelLarge,
-                            fontWeight = FontWeight.Bold,
-                            color = MaterialTheme.colorScheme.onPrimaryContainer
-                        )
-                        Text(
-                            text = "Roll ${st.rollNo}",
-                            style = MaterialTheme.typography.labelSmall,
-                            color = MaterialTheme.colorScheme.primary
-                        )
-                    }
-                }
-
-                // Name + Metadata
-                Column(modifier = Modifier.weight(1f)) {
-                    Text(
-                        text = st.name,
-                        style = MaterialTheme.typography.titleSmall,
-                        fontWeight = FontWeight.Bold,
-                        color = MaterialTheme.colorScheme.onSurface,
-                        maxLines = 1,
-                        overflow = TextOverflow.Ellipsis
-                    )
-                    Spacer(modifier = Modifier.height(2.dp))
-                    val metaText = buildString {
-                        if (summary.classGroupLabel.isNotBlank()) {
-                            append(summary.classGroupLabel)
-                        } else {
-                            append(summary.schoolName)
-                        }
-                        if (st.admNo.isNotBlank()) append("  •  Adm ${st.admNo}")
-                        if (summary.classRank != null) append("  •  Rank #${summary.classRank}")
-                    }
-                    Text(
-                        text = metaText,
-                        style = MaterialTheme.typography.bodySmall,
-                        color = MaterialTheme.colorScheme.onSurfaceVariant,
-                        maxLines = 1,
-                        overflow = TextOverflow.Ellipsis
-                    )
-                }
-            }
-
-            // Overall Academic Status Pill
+            // Class & Section Pill Badge
             Surface(
                 shape = RoundedCornerShape(10.dp),
-                color = statusBg,
-                border = BorderStroke(1.dp, statusFg.copy(alpha = 0.28f)),
-                modifier = Modifier.fillMaxWidth()
+                color = MaterialTheme.colorScheme.primaryContainer
             ) {
-                Row(
-                    modifier = Modifier.padding(horizontal = 10.dp, vertical = 6.dp),
-                    verticalAlignment = Alignment.CenterVertically,
-                    horizontalArrangement = Arrangement.spacedBy(6.dp)
+                Column(
+                    horizontalAlignment = Alignment.CenterHorizontally,
+                    modifier = Modifier.padding(horizontal = 10.dp, vertical = 6.dp)
                 ) {
-                    Icon(
-                        imageVector = statusIcon,
-                        contentDescription = summary.status.label,
-                        tint = statusFg,
-                        modifier = Modifier.size(16.dp)
+                    Text(
+                        text = "${st.className}-${st.section}",
+                        style = MaterialTheme.typography.labelLarge,
+                        fontWeight = FontWeight.Bold,
+                        color = MaterialTheme.colorScheme.onPrimaryContainer,
+                        maxLines = 1,
+                        softWrap = false
                     )
                     Text(
-                        text = statusText,
-                        style = MaterialTheme.typography.labelMedium,
-                        fontWeight = FontWeight.Bold,
-                        color = statusFg,
+                        text = "Roll ${st.rollNo}",
+                        style = MaterialTheme.typography.labelSmall,
+                        color = colors.primaryAccent,
                         maxLines = 1,
-                        overflow = TextOverflow.Ellipsis
+                        softWrap = false
                     )
                 }
             }
 
-            if (onOpenProfile != null || canOpenMarks || canOpenCoScholastic || canOpenReport) {
-                HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.65f))
+            // Name + Metadata
+            Column(modifier = Modifier.weight(1f)) {
+                AdaptiveTitleText(
+                    text = st.name,
+                    style = MaterialTheme.typography.titleSmall,
+                    color = colors.textPrimary,
+                    maxLines = 2
+                )
+                Spacer(modifier = Modifier.height(2.dp))
+                val metaText = buildString {
+                    if (summary.classGroupLabel.isNotBlank()) {
+                        append(summary.classGroupLabel)
+                    } else {
+                        append(summary.schoolName)
+                    }
+                    if (st.admNo.isNotBlank()) append("  •  Adm ${st.admNo}")
+                    if (summary.classRank != null) append("  •  Rank #${summary.classRank}")
+                }
+                Text(
+                    text = metaText,
+                    style = MaterialTheme.typography.bodySmall,
+                    color = colors.textSecondary,
+                    maxLines = 1,
+                    overflow = TextOverflow.Ellipsis
+                )
+            }
+        }
 
-                // Quick Navigation Action Strip
-                Row(
-                    modifier = Modifier.fillMaxWidth(),
-                    horizontalArrangement = Arrangement.spacedBy(8.dp)
-                ) {
-                    if (onOpenProfile != null) {
-                        StudentQuickNavChip(
-                            label = "Profile",
-                            icon = Icons.Default.Person,
-                            tint = MaterialTheme.colorScheme.primary,
-                            onClick = { onOpenProfile(st) },
-                            modifier = Modifier
-                                .weight(1f)
-                                .testTag("dashboard_student_profile_${st.id}")
-                        )
-                    }
-                    if (canOpenMarks) {
-                        StudentQuickNavChip(
-                            label = "Marks",
-                            icon = Icons.Default.EditNote,
-                            tint = MaterialTheme.colorScheme.primary,
-                            onClick = { onOpenMarks(st) },
-                            modifier = Modifier
-                                .weight(1f)
-                                .testTag("dashboard_student_marks_${st.id}")
-                        )
-                    }
-                    if (canOpenCoScholastic) {
-                        StudentQuickNavChip(
-                            label = "Attendance",
-                            icon = Icons.Default.FactCheck,
-                            tint = MaterialTheme.colorScheme.secondary,
-                            onClick = { onOpenCoScholastic(st) },
-                            modifier = Modifier
-                                .weight(1f)
-                                .testTag("dashboard_student_coschol_${st.id}")
-                        )
-                    }
-                    if (canOpenReport) {
-                        StudentQuickNavChip(
-                            label = "Report",
-                            icon = Icons.Default.Description,
-                            tint = MaterialTheme.colorScheme.primary,
-                            onClick = { onOpenReport(st) },
-                            modifier = Modifier
-                                .weight(1f)
-                                .testTag("dashboard_student_report_${st.id}")
-                        )
-                    }
+        // Overall Academic Status Pill
+        Surface(
+            shape = RoundedCornerShape(10.dp),
+            color = statusBg,
+            border = BorderStroke(1.dp, statusFg.copy(alpha = 0.28f)),
+            modifier = Modifier.fillMaxWidth()
+        ) {
+            Row(
+                modifier = Modifier.padding(horizontal = 10.dp, vertical = 6.dp),
+                verticalAlignment = Alignment.CenterVertically,
+                horizontalArrangement = Arrangement.spacedBy(6.dp)
+            ) {
+                Icon(
+                    imageVector = statusIcon,
+                    contentDescription = summary.status.label,
+                    tint = statusFg,
+                    modifier = Modifier.size(16.dp)
+                )
+                Text(
+                    text = statusText,
+                    style = MaterialTheme.typography.labelMedium,
+                    fontWeight = FontWeight.Bold,
+                    color = statusFg,
+                    maxLines = 1,
+                    overflow = TextOverflow.Ellipsis
+                )
+            }
+        }
+
+        if (onOpenProfile != null || canOpenMarks || canOpenCoScholastic || canOpenReport) {
+            HorizontalDivider(color = colors.solidBorder.copy(alpha = 0.65f))
+
+            // Quick Navigation Action Strip (wraps cleanly on narrow screens & large fonts)
+            FlowRow(
+                modifier = Modifier.fillMaxWidth(),
+                horizontalArrangement = Arrangement.spacedBy(8.dp),
+                verticalArrangement = Arrangement.spacedBy(8.dp)
+            ) {
+                if (onOpenProfile != null) {
+                    StudentQuickNavChip(
+                        label = "Profile",
+                        icon = Icons.Default.Person,
+                        tint = colors.primaryAccent,
+                        onClick = { onOpenProfile(st) },
+                        modifier = Modifier.testTag("dashboard_student_profile_${st.id}")
+                    )
+                }
+                if (canOpenMarks) {
+                    StudentQuickNavChip(
+                        label = "Marks",
+                        icon = Icons.Default.EditNote,
+                        tint = colors.primaryAccent,
+                        onClick = { onOpenMarks(st) },
+                        modifier = Modifier.testTag("dashboard_student_marks_${st.id}")
+                    )
+                }
+                if (canOpenCoScholastic) {
+                    StudentQuickNavChip(
+                        label = "Attendance",
+                        icon = Icons.Default.FactCheck,
+                        tint = colors.secondaryAccent,
+                        onClick = { onOpenCoScholastic(st) },
+                        modifier = Modifier.testTag("dashboard_student_coschol_${st.id}")
+                    )
+                }
+                if (canOpenReport) {
+                    StudentQuickNavChip(
+                        label = "Report",
+                        icon = Icons.Default.Description,
+                        tint = colors.primaryAccent,
+                        onClick = { onOpenReport(st) },
+                        modifier = Modifier.testTag("dashboard_student_report_${st.id}")
+                    )
                 }
             }
         }
@@ -401,15 +409,17 @@ private fun StudentQuickNavChip(
 ) {
     Surface(
         shape = RoundedCornerShape(10.dp),
-        color = tint.copy(alpha = 0.09f),
+        color = tint.copy(alpha = 0.11f),
+        border = BorderStroke(1.dp, tint.copy(alpha = 0.22f)),
         modifier = modifier
+            .heightIn(min = 48.dp)
             .minimumInteractiveComponentSize()
             .clickable(onClick = onClick)
     ) {
         Row(
             modifier = Modifier
-                .fillMaxWidth()
-                .padding(horizontal = 8.dp, vertical = 10.dp),
+                .heightIn(min = 48.dp)
+                .padding(horizontal = 12.dp, vertical = 10.dp),
             verticalAlignment = Alignment.CenterVertically,
             horizontalArrangement = Arrangement.Center
         ) {
@@ -426,6 +436,7 @@ private fun StudentQuickNavChip(
                 fontWeight = FontWeight.SemiBold,
                 color = tint,
                 maxLines = 1,
+                softWrap = false,
                 overflow = TextOverflow.Ellipsis
             )
         }

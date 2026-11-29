@@ -6,11 +6,12 @@ import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.PickVisualMediaRequest
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.foundation.BorderStroke
-import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.ExperimentalLayoutApi
+import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
@@ -22,11 +23,9 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.LazyColumn
-import androidx.compose.foundation.lazy.items
-import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.lazy.itemsIndexed
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.text.KeyboardOptions
-import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.ArrowBack
 import androidx.compose.material.icons.filled.Add
@@ -39,22 +38,16 @@ import androidx.compose.material.icons.filled.DeleteOutline
 import androidx.compose.material.icons.filled.Edit
 import androidx.compose.material.icons.filled.PhotoLibrary
 import androidx.compose.material.icons.filled.PowerSettingsNew
-import androidx.compose.material3.AlertDialog
-import androidx.compose.material3.Button
-import androidx.compose.material3.Card
-import androidx.compose.material3.CardDefaults
 import androidx.compose.material3.FloatingActionButton
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.OutlinedButton
-import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.RadioButton
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Switch
 import androidx.compose.material3.Text
-import androidx.compose.material3.TextButton
+import androidx.compose.material3.minimumInteractiveComponentSize
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableLongStateOf
@@ -64,6 +57,7 @@ import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.graphics.RectangleShape
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.text.font.FontWeight
@@ -80,10 +74,21 @@ import com.example.domain.AppModule
 import com.example.domain.NameAliasResolver
 import com.example.domain.RenameAliasRecord
 import com.example.domain.RenameTargetType
+import com.example.ui.designsystem.AdaptiveTitleText
+import com.example.ui.designsystem.GlassBackdropCanvas
+import com.example.ui.designsystem.GlassButton
+import com.example.ui.designsystem.GlassButtonVariant
+import com.example.ui.designsystem.GlassCard
+import com.example.ui.designsystem.GlassDialog
+import com.example.ui.designsystem.GlassIntensity
+import com.example.ui.designsystem.GlassSurface
+import com.example.ui.designsystem.GlassTextField
 import com.example.ui.theme.AbsentAmber
 import com.example.ui.theme.AbsentAmberContainer
+import com.example.ui.theme.AppTheme
 import com.example.ui.theme.PassGreen
 import com.example.ui.theme.PassGreenContainer
+import com.example.ui.theme.calmEnterOnce
 import com.example.util.ImageUtils
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
@@ -109,131 +114,150 @@ fun SchoolsScreen(
     val isHindi = uiState.phase10HindiLabels
     val anyDataEntryDialogOpen = showAddEditDialog || managingClassesSchoolId != null || deletingSchool != null
 
-    Column(
-        modifier = modifier
-            .fillMaxSize()
-            .background(MaterialTheme.colorScheme.background)
-    ) {
-        Box(
-            modifier = Modifier
-                .weight(1f)
-                .fillMaxWidth()
-        ) {
-            Column(modifier = Modifier.fillMaxSize()) {
-            Surface(color = MaterialTheme.colorScheme.surface, shadowElevation = 2.dp) {
-                Row(
-                    modifier = Modifier
-                        .fillMaxWidth()
-                        .padding(horizontal = 8.dp, vertical = 10.dp),
-                    verticalAlignment = Alignment.CenterVertically,
-                    horizontalArrangement = Arrangement.spacedBy(6.dp)
-                ) {
-                    IconButton(onClick = onBack, modifier = Modifier.testTag("schools_back_button")) {
-                        Icon(Icons.AutoMirrored.Filled.ArrowBack, contentDescription = "Back")
-                    }
-                    Column(modifier = Modifier.weight(1f)) {
-                        Text(
-                            text = "Schools & Classes",
-                            style = MaterialTheme.typography.titleLarge,
-                            color = MaterialTheme.colorScheme.primary
-                        )
-                        Text(
-                            text = "${uiState.activeSchools.size} active  •  ${uiState.schools.size} total school(s)",
-                            style = MaterialTheme.typography.bodySmall,
-                            color = MaterialTheme.colorScheme.onSurfaceVariant
-                        )
-                    }
-                }
-            }
+    val colors = AppTheme.colors
+    val spacing = AppTheme.spacing
 
-            if (uiState.schools.isEmpty()) {
-                Box(modifier = Modifier.padding(16.dp)) {
-                    EmptyStatePanel(
-                        icon = Icons.Default.Apartment,
-                        title = "No schools added yet",
-                        message = if (canEditSchools)
-                            "Tap + to add your first school with its own logo, address, classes, and subjects."
-                        else
-                            "No schools assigned to your account yet.",
-                        actionLabel = if (canEditSchools) "Add School" else null,
-                        onAction = if (canEditSchools) {
-                            {
-                                editingSchool = null
-                                showAddEditDialog = true
+    GlassBackdropCanvas(modifier = modifier.fillMaxSize()) {
+        Column(modifier = Modifier.fillMaxSize()) {
+            Box(
+                modifier = Modifier
+                    .weight(1f)
+                    .fillMaxWidth()
+            ) {
+                Column(modifier = Modifier.fillMaxSize()) {
+                    GlassSurface(
+                        shape = RectangleShape,
+                        intensity = GlassIntensity.Prominent,
+                        modifier = Modifier.fillMaxWidth()
+                    ) {
+                        Row(
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .padding(horizontal = spacing.sm, vertical = spacing.sm),
+                            verticalAlignment = Alignment.CenterVertically,
+                            horizontalArrangement = Arrangement.spacedBy(spacing.xs)
+                        ) {
+                            IconButton(
+                                onClick = onBack,
+                                modifier = Modifier
+                                    .minimumInteractiveComponentSize()
+                                    .size(48.dp)
+                                    .testTag("schools_back_button")
+                            ) {
+                                Icon(
+                                    imageVector = Icons.AutoMirrored.Filled.ArrowBack,
+                                    contentDescription = "Back",
+                                    tint = colors.primaryAccent
+                                )
                             }
-                        } else null
-                    )
-                }
-            } else {
-                LazyColumn(
-                    modifier = Modifier.fillMaxSize(),
-                    contentPadding = PaddingValues(start = 16.dp, end = 16.dp, top = 14.dp, bottom = 92.dp),
-                    verticalArrangement = Arrangement.spacedBy(12.dp)
-                ) {
-                    items(uiState.schools, key = { it.id }) { school ->
-                        val studentCount = uiState.studentCountForSchool(school.id)
-                        val classCount = uiState.classCountForSchool(school.id)
-                        val isCurrent = uiState.activeSchool.id == school.id
-
-                        SchoolListCard(
-                            school = school,
-                            studentCount = studentCount,
-                            classCount = classCount,
-                            isCurrent = isCurrent,
-                            canEdit = canEditSchools,
-                            onSelect = { viewModel.selectSchool(school.id) },
-                            onEdit = {
-                                editingSchool = school
-                                showAddEditDialog = true
-                            },
-                            onManageClasses = { managingClassesSchoolId = school.id },
-                            onToggleActive = { viewModel.setSchoolActive(school, !school.active) },
-                            onDelete = { deletingSchool = school }
-                        )
+                            Column(modifier = Modifier.weight(1f)) {
+                                AdaptiveTitleText(
+                                    text = "Schools & Classes",
+                                    style = MaterialTheme.typography.titleLarge,
+                                    color = colors.primaryAccent,
+                                    maxLines = 2
+                                )
+                                Text(
+                                    text = "${uiState.activeSchools.size} active  •  ${uiState.schools.size} total school(s)",
+                                    style = MaterialTheme.typography.bodySmall,
+                                    color = colors.textSecondary,
+                                    maxLines = 1,
+                                    overflow = TextOverflow.Ellipsis
+                                )
+                            }
+                        }
                     }
 
-                    if (adsUiState.rewardedOfferStatus.visible) {
-                        item(key = "schools_rewarded_ad_free_card") {
-                            RewardedAdFreeCard(
-                                offerStatus = adsUiState.rewardedOfferStatus,
-                                isHindi = isHindi,
-                                isRewardedLoading = adsUiState.isRewardedLoading,
-                                onWatchConfirmed = { viewModel.watchRewardedAdForAdFreeTime(activity) },
-                                compact = true,
-                                testTagPrefix = "school_chooser_rewarded"
+                    if (uiState.schools.isEmpty()) {
+                        Box(modifier = Modifier.padding(spacing.lg)) {
+                            EmptyStatePanel(
+                                icon = Icons.Default.Apartment,
+                                title = "No schools added yet",
+                                message = if (canEditSchools)
+                                    "Tap + to add your first school with its own logo, address, classes, and subjects."
+                                else
+                                    "No schools assigned to your account yet.",
+                                actionLabel = if (canEditSchools) "Add School" else null,
+                                onAction = if (canEditSchools) {
+                                    {
+                                        editingSchool = null
+                                        showAddEditDialog = true
+                                    }
+                                } else null
                             )
+                        }
+                    } else {
+                        LazyColumn(
+                            modifier = Modifier.fillMaxSize(),
+                            contentPadding = PaddingValues(start = spacing.lg, end = spacing.lg, top = spacing.md, bottom = 92.dp),
+                            verticalArrangement = Arrangement.spacedBy(spacing.md)
+                        ) {
+                            itemsIndexed(uiState.schools, key = { _, it -> it.id }) { idx, school ->
+                                val studentCount = uiState.studentCountForSchool(school.id)
+                                val classCount = uiState.classCountForSchool(school.id)
+                                val isCurrent = uiState.activeSchool.id == school.id
+
+                                SchoolListCard(
+                                    school = school,
+                                    studentCount = studentCount,
+                                    classCount = classCount,
+                                    isCurrent = isCurrent,
+                                    canEdit = canEditSchools,
+                                    onSelect = { viewModel.selectSchool(school.id) },
+                                    onEdit = {
+                                        editingSchool = school
+                                        showAddEditDialog = true
+                                    },
+                                    onManageClasses = { managingClassesSchoolId = school.id },
+                                    onToggleActive = { viewModel.setSchoolActive(school, !school.active) },
+                                    onDelete = { deletingSchool = school },
+                                    modifier = Modifier.calmEnterOnce(index = idx)
+                                )
+                            }
+
+                            if (adsUiState.rewardedOfferStatus.visible) {
+                                item(key = "schools_rewarded_ad_free_card") {
+                                    RewardedAdFreeCard(
+                                        offerStatus = adsUiState.rewardedOfferStatus,
+                                        isHindi = isHindi,
+                                        isRewardedLoading = adsUiState.isRewardedLoading,
+                                        onWatchConfirmed = { viewModel.watchRewardedAdForAdFreeTime(activity) },
+                                        compact = true,
+                                        testTagPrefix = "school_chooser_rewarded"
+                                    )
+                                }
+                            }
                         }
                     }
                 }
-            }
-        }
 
-            if (canEditSchools) {
-                FloatingActionButton(
-                    onClick = {
-                        editingSchool = null
-                        showAddEditDialog = true
-                    },
-                    containerColor = MaterialTheme.colorScheme.primary,
-                    contentColor = MaterialTheme.colorScheme.onPrimary,
-                    modifier = Modifier
-                        .align(Alignment.BottomEnd)
-                        .padding(16.dp)
-                        .testTag("add_school_fab")
-                ) {
-                    Icon(Icons.Default.Add, contentDescription = "Add School")
+                if (canEditSchools) {
+                    FloatingActionButton(
+                        onClick = {
+                            editingSchool = null
+                            showAddEditDialog = true
+                        },
+                        containerColor = MaterialTheme.colorScheme.primary,
+                        contentColor = MaterialTheme.colorScheme.onPrimary,
+                        modifier = Modifier
+                            .align(Alignment.BottomEnd)
+                            .padding(spacing.lg)
+                            .testTag("add_school_fab")
+                    ) {
+                        Icon(Icons.Default.Add, contentDescription = "Add School")
+                    }
                 }
             }
-        }
 
-        // Phase 16A: Adaptive Banner strictly at bottom of School Chooser (below FAB, hidden during dialogs)
-        if (!anyDataEntryDialogOpen) {
-            AdaptiveAdBannerSlot(
-                eligibility = adsUiState.bannerEligibility(com.example.domain.AdScreenSurface.SCHOOL_CHOOSER),
-                canRequestAds = adsUiState.canRequestAdsFromConsent,
-                bannerUnitId = adsUiState.unitIds.bannerId,
-                testTagPrefix = "school_chooser"
-            )
+            // Phase 16A: Adaptive Banner strictly at bottom of School Chooser (below FAB, hidden during dialogs)
+            if (!anyDataEntryDialogOpen) {
+                AdaptiveAdBannerSlot(
+                    eligibility = adsUiState.bannerEligibility(com.example.domain.AdScreenSurface.SCHOOL_CHOOSER),
+                    canRequestAds = adsUiState.canRequestAdsFromConsent,
+                    bannerUnitId = adsUiState.unitIds.bannerId,
+                    testTagPrefix = "school_chooser"
+                )
+            }
         }
     }
 
@@ -264,29 +288,23 @@ fun SchoolsScreen(
     deletingSchool?.let { school ->
         val count = uiState.studentCountForSchool(school.id)
         if (count > 0) {
-            AlertDialog(
+            GlassDialog(
                 onDismissRequest = { deletingSchool = null },
-                title = { Text("Cannot Delete School", style = MaterialTheme.typography.titleLarge) },
-                text = {
-                    Text(
-                        text = "'${school.name}' still has $count student(s). Remove its students first or deactivate the school instead.",
-                        style = MaterialTheme.typography.bodyMedium
-                    )
+                title = "Cannot Delete School",
+                confirmLabel = "Deactivate Instead",
+                onConfirm = {
+                    viewModel.setSchoolActive(school, false)
+                    deletingSchool = null
                 },
-                confirmButton = {
-                    Button(
-                        onClick = {
-                            viewModel.setSchoolActive(school, false)
-                            deletingSchool = null
-                        }
-                    ) {
-                        Text("Deactivate Instead")
-                    }
-                },
-                dismissButton = {
-                    TextButton(onClick = { deletingSchool = null }) { Text("Close") }
-                }
-            )
+                dismissLabel = "Close",
+                onDismiss = { deletingSchool = null }
+            ) {
+                Text(
+                    text = "'${school.name}' still has $count student(s). Remove its students first or deactivate the school instead.",
+                    style = MaterialTheme.typography.bodyMedium,
+                    color = AppTheme.colors.textPrimary
+                )
+            }
         } else {
             ConfirmDangerDialog(
                 title = "Delete '${school.name}'?",
@@ -302,6 +320,7 @@ fun SchoolsScreen(
     }
 }
 
+@OptIn(ExperimentalLayoutApi::class)
 @Composable
 private fun SchoolListCard(
     school: SchoolEntity,
@@ -313,43 +332,38 @@ private fun SchoolListCard(
     onEdit: () -> Unit,
     onManageClasses: () -> Unit,
     onToggleActive: () -> Unit,
-    onDelete: () -> Unit
+    onDelete: () -> Unit,
+    modifier: Modifier = Modifier
 ) {
-    Card(
-        shape = RoundedCornerShape(16.dp),
-        colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surface),
-        border = BorderStroke(
-            width = if (isCurrent) 1.5.dp else 1.dp,
-            color = if (isCurrent) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.outlineVariant
-        ),
-        modifier = Modifier
+    val colors = AppTheme.colors
+    val spacing = AppTheme.spacing
+    GlassCard(
+        onClick = if (school.active) onSelect else null,
+        borderOverride = if (isCurrent) BorderStroke(1.5.dp, MaterialTheme.colorScheme.primary) else null,
+        modifier = modifier
             .fillMaxWidth()
-            .clickable(enabled = school.active, onClick = onSelect)
             .testTag("school_card_${school.id}")
     ) {
         Column(
-            modifier = Modifier
-                .fillMaxWidth()
-                .padding(14.dp),
-            verticalArrangement = Arrangement.spacedBy(10.dp)
+            modifier = Modifier.fillMaxWidth(),
+            verticalArrangement = Arrangement.spacedBy(spacing.sm)
         ) {
             Row(
                 verticalAlignment = Alignment.CenterVertically,
-                horizontalArrangement = Arrangement.spacedBy(12.dp)
+                horizontalArrangement = Arrangement.spacedBy(spacing.md)
             ) {
                 SchoolLogoAvatar(school = school, size = 56.dp)
-                Column(modifier = Modifier.weight(1f)) {
+                Column(modifier = Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(2.dp)) {
                     Row(
                         verticalAlignment = Alignment.CenterVertically,
                         horizontalArrangement = Arrangement.spacedBy(6.dp)
                     ) {
-                        Text(
+                        AdaptiveTitleText(
                             text = school.name,
                             style = MaterialTheme.typography.titleMedium,
                             fontWeight = FontWeight.Bold,
-                            color = MaterialTheme.colorScheme.onSurface,
-                            maxLines = 1,
-                            overflow = TextOverflow.Ellipsis,
+                            color = colors.textPrimary,
+                            maxLines = 2,
                             modifier = Modifier.weight(1f, fill = false)
                         )
                         Surface(
@@ -361,6 +375,8 @@ private fun SchoolListCard(
                                 style = MaterialTheme.typography.labelSmall,
                                 fontWeight = FontWeight.Bold,
                                 color = if (school.active) PassGreen else AbsentAmber,
+                                maxLines = 1,
+                                softWrap = false,
                                 modifier = Modifier.padding(horizontal = 6.dp, vertical = 2.dp)
                             )
                         }
@@ -369,7 +385,7 @@ private fun SchoolListCard(
                         Text(
                             text = school.address,
                             style = MaterialTheme.typography.bodySmall,
-                            color = MaterialTheme.colorScheme.onSurfaceVariant,
+                            color = colors.textSecondary,
                             maxLines = 2,
                             overflow = TextOverflow.Ellipsis
                         )
@@ -382,77 +398,85 @@ private fun SchoolListCard(
                         Text(
                             text = contact,
                             style = MaterialTheme.typography.labelSmall,
-                            color = MaterialTheme.colorScheme.onSurfaceVariant,
+                            color = colors.textSecondary,
                             maxLines = 1,
                             overflow = TextOverflow.Ellipsis
                         )
                     }
-                    Spacer(modifier = Modifier.height(2.dp))
                     Text(
                         text = "$classCount class(es)  •  $studentCount student(s)" +
                             if (isCurrent) "  •  Currently Selected" else "",
                         style = MaterialTheme.typography.labelMedium,
-                        color = if (isCurrent) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.secondary,
+                        color = if (isCurrent) colors.primaryAccent else MaterialTheme.colorScheme.secondary,
                         fontWeight = FontWeight.SemiBold
                     )
                 }
             }
 
-            HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant)
+            HorizontalDivider(color = colors.solidBorder)
 
-            Row(
+            FlowRow(
                 modifier = Modifier.fillMaxWidth(),
-                horizontalArrangement = Arrangement.SpaceBetween,
-                verticalAlignment = Alignment.CenterVertically
+                horizontalArrangement = Arrangement.spacedBy(spacing.sm),
+                verticalArrangement = Arrangement.spacedBy(spacing.sm)
             ) {
-                Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
-                    if (canEdit) {
-                        OutlinedButton(
-                            onClick = onManageClasses,
-                            contentPadding = PaddingValues(horizontal = 10.dp, vertical = 6.dp),
-                            modifier = Modifier.testTag("manage_classes_${school.id}")
-                        ) {
-                            Icon(Icons.Default.Class, contentDescription = null, modifier = Modifier.size(16.dp))
-                            Spacer(modifier = Modifier.width(4.dp))
-                            Text("Classes", style = MaterialTheme.typography.labelMedium)
-                        }
-                    }
-                    if (school.active && !isCurrent) {
-                        OutlinedButton(
-                            onClick = onSelect,
-                            contentPadding = PaddingValues(horizontal = 10.dp, vertical = 6.dp),
-                            modifier = Modifier.testTag("use_school_${school.id}")
-                        ) {
-                            Icon(Icons.Default.CheckCircle, contentDescription = null, modifier = Modifier.size(16.dp))
-                            Spacer(modifier = Modifier.width(4.dp))
-                            Text("Switch", style = MaterialTheme.typography.labelMedium)
-                        }
-                    }
-                }
-
                 if (canEdit) {
-                    Row(horizontalArrangement = Arrangement.spacedBy(2.dp)) {
-                        IconButton(onClick = onEdit, modifier = Modifier.testTag("edit_school_${school.id}")) {
-                            Icon(
-                                imageVector = Icons.Default.Edit,
-                                contentDescription = "Edit school",
-                                tint = MaterialTheme.colorScheme.primary
-                            )
-                        }
-                        IconButton(onClick = onToggleActive, modifier = Modifier.testTag("toggle_school_active_${school.id}")) {
-                            Icon(
-                                imageVector = Icons.Default.PowerSettingsNew,
-                                contentDescription = if (school.active) "Deactivate school" else "Activate school",
-                                tint = if (school.active) AbsentAmber else PassGreen
-                            )
-                        }
-                        IconButton(onClick = onDelete, modifier = Modifier.testTag("delete_school_${school.id}")) {
-                            Icon(
-                                imageVector = Icons.Default.DeleteOutline,
-                                contentDescription = "Delete school",
-                                tint = if (studentCount == 0) MaterialTheme.colorScheme.error else MaterialTheme.colorScheme.outline
-                            )
-                        }
+                    GlassButton(
+                        text = "Classes",
+                        onClick = onManageClasses,
+                        variant = GlassButtonVariant.Secondary,
+                        leadingIcon = Icons.Default.Class,
+                        modifier = Modifier.testTag("manage_classes_${school.id}")
+                    )
+                }
+                if (school.active && !isCurrent) {
+                    GlassButton(
+                        text = "Switch",
+                        onClick = onSelect,
+                        variant = GlassButtonVariant.Secondary,
+                        leadingIcon = Icons.Default.CheckCircle,
+                        modifier = Modifier.testTag("use_school_${school.id}")
+                    )
+                }
+                if (canEdit) {
+                    IconButton(
+                        onClick = onEdit,
+                        modifier = Modifier
+                            .minimumInteractiveComponentSize()
+                            .size(48.dp)
+                            .testTag("edit_school_${school.id}")
+                    ) {
+                        Icon(
+                            imageVector = Icons.Default.Edit,
+                            contentDescription = "Edit school",
+                            tint = colors.primaryAccent
+                        )
+                    }
+                    IconButton(
+                        onClick = onToggleActive,
+                        modifier = Modifier
+                            .minimumInteractiveComponentSize()
+                            .size(48.dp)
+                            .testTag("toggle_school_active_${school.id}")
+                    ) {
+                        Icon(
+                            imageVector = Icons.Default.PowerSettingsNew,
+                            contentDescription = if (school.active) "Deactivate school" else "Activate school",
+                            tint = if (school.active) AbsentAmber else PassGreen
+                        )
+                    }
+                    IconButton(
+                        onClick = onDelete,
+                        modifier = Modifier
+                            .minimumInteractiveComponentSize()
+                            .size(48.dp)
+                            .testTag("delete_school_${school.id}")
+                    ) {
+                        Icon(
+                            imageVector = Icons.Default.DeleteOutline,
+                            contentDescription = "Delete school",
+                            tint = if (studentCount == 0) MaterialTheme.colorScheme.error else MaterialTheme.colorScheme.outline
+                        )
                     }
                 }
             }
@@ -506,231 +530,210 @@ private fun SchoolFormDialog(
         if (bytes > 0) ((bytes + 1023) / 1024) else 0
     }
 
-    AlertDialog(
+    GlassDialog(
         onDismissRequest = onDismiss,
-        title = {
-            Text(
-                text = if (existing == null) "Add School" else "Edit School",
-                style = MaterialTheme.typography.titleLarge
-            )
-        },
-        text = {
-            Column(
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .heightIn(max = 460.dp)
-                    .verticalScroll(rememberScrollState()),
-                verticalArrangement = Arrangement.spacedBy(10.dp)
-            ) {
-                Row(
-                    verticalAlignment = Alignment.CenterVertically,
-                    horizontalArrangement = Arrangement.spacedBy(12.dp)
-                ) {
-                    SchoolLogoAvatar(
+        title = if (existing == null) "Add School" else "Edit School",
+        confirmLabel = "Save",
+        onConfirm = {
+            if (name.isBlank()) {
+                errorMessage = "School name is required."
+                return@GlassDialog
+            }
+            if (existing == null) {
+                val templateSource = if (useCopyTemplate && copySourceSchoolId > 0L) {
+                    SchoolTemplateSource.CopyFromSchool(copySourceSchoolId)
+                } else {
+                    SchoolTemplateSource.DefaultTemplate
+                }
+                onSaveNew(name, address, mobile, email, logoBase64, active, templateSource) { ok, err ->
+                    if (ok) onDismiss() else errorMessage = err
+                }
+            } else {
+                onSaveEdit(
+                    existing.copy(
+                        name = name,
+                        address = address,
+                        mobile = mobile,
+                        email = email,
                         logoBase64 = logoBase64,
-                        schoolName = name.ifBlank { "SC" },
-                        size = 64.dp
+                        active = active
                     )
-                    Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
-                        OutlinedButton(
-                            onClick = {
-                                logoPicker.launch(
-                                    PickVisualMediaRequest(ActivityResultContracts.PickVisualMedia.ImageOnly)
-                                )
-                            },
-                            modifier = Modifier.testTag("school_pick_logo_button")
-                        ) {
-                            Icon(Icons.Default.PhotoLibrary, contentDescription = null, modifier = Modifier.size(18.dp))
-                            Spacer(modifier = Modifier.width(6.dp))
-                            Text(if (logoBase64.isEmpty()) "Upload Logo (<200 KB)" else "Change Logo")
-                        }
-                        if (logoBase64.isNotEmpty()) {
-                            Row(
-                                verticalAlignment = Alignment.CenterVertically,
-                                horizontalArrangement = Arrangement.spacedBy(8.dp)
-                            ) {
-                                Text(
-                                    text = "Ready (~${logoKb} KB)",
-                                    style = MaterialTheme.typography.labelSmall,
-                                    color = PassGreen,
-                                    fontWeight = FontWeight.SemiBold
-                                )
-                                TextButton(
-                                    onClick = { logoBase64 = "" },
-                                    contentPadding = PaddingValues(horizontal = 6.dp, vertical = 2.dp)
-                                ) {
-                                    Text("Remove", color = MaterialTheme.colorScheme.error)
-                                }
-                            }
-                        }
-                    }
+                ) { ok, err ->
+                    if (ok) onDismiss() else errorMessage = err
                 }
-
-                OutlinedTextField(
-                    value = name,
-                    onValueChange = { name = it },
-                    label = { Text("School Name*") },
-                    placeholder = { Text("e.g. Your School Name") },
-                    singleLine = true,
-                    modifier = Modifier
-                        .fillMaxWidth()
-                        .testTag("school_name_input")
+            }
+        },
+        dismissLabel = "Cancel",
+        onDismiss = onDismiss,
+        confirmTestTag = "save_school_button"
+    ) {
+        val colors = AppTheme.colors
+        Row(
+            verticalAlignment = Alignment.CenterVertically,
+            horizontalArrangement = Arrangement.spacedBy(12.dp)
+        ) {
+            SchoolLogoAvatar(
+                logoBase64 = logoBase64,
+                schoolName = name.ifBlank { "SC" },
+                size = 64.dp
+            )
+            Column(verticalArrangement = Arrangement.spacedBy(4.dp), modifier = Modifier.weight(1f)) {
+                GlassButton(
+                    text = if (logoBase64.isEmpty()) "Upload Logo (<200 KB)" else "Change Logo",
+                    onClick = {
+                        logoPicker.launch(
+                            PickVisualMediaRequest(ActivityResultContracts.PickVisualMedia.ImageOnly)
+                        )
+                    },
+                    variant = GlassButtonVariant.Secondary,
+                    leadingIcon = Icons.Default.PhotoLibrary,
+                    modifier = Modifier.testTag("school_pick_logo_button")
                 )
-
-                OutlinedTextField(
-                    value = address,
-                    onValueChange = { address = it },
-                    label = { Text("School Address") },
-                    maxLines = 2,
-                    modifier = Modifier.fillMaxWidth()
-                )
-
-                Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                    OutlinedTextField(
-                        value = mobile,
-                        onValueChange = { mobile = it },
-                        label = { Text("Mobile") },
-                        singleLine = true,
-                        keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Phone),
-                        modifier = Modifier.weight(1f)
-                    )
-                    OutlinedTextField(
-                        value = email,
-                        onValueChange = { email = it },
-                        label = { Text("E-mail") },
-                        singleLine = true,
-                        keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Email),
-                        modifier = Modifier.weight(1.1f)
-                    )
-                }
-
-                Row(
-                    modifier = Modifier.fillMaxWidth(),
-                    verticalAlignment = Alignment.CenterVertically,
-                    horizontalArrangement = Arrangement.SpaceBetween
-                ) {
-                    Column(modifier = Modifier.weight(1f)) {
-                        Text("Active School", style = MaterialTheme.typography.titleSmall)
+                if (logoBase64.isNotEmpty()) {
+                    Row(
+                        verticalAlignment = Alignment.CenterVertically,
+                        horizontalArrangement = Arrangement.spacedBy(8.dp)
+                    ) {
                         Text(
-                            text = "Shown in the top school switcher",
-                            style = MaterialTheme.typography.bodySmall,
-                            color = MaterialTheme.colorScheme.onSurfaceVariant
+                            text = "Ready (~${logoKb} KB)",
+                            style = MaterialTheme.typography.labelSmall,
+                            color = PassGreen,
+                            fontWeight = FontWeight.SemiBold
+                        )
+                        GlassButton(
+                            text = "Remove",
+                            onClick = { logoBase64 = "" },
+                            variant = GlassButtonVariant.Text,
+                            isDestructive = true
                         )
                     }
-                    Switch(checked = active, onCheckedChange = { active = it })
+                }
+            }
+        }
+
+        GlassTextField(
+            value = name,
+            onValueChange = { name = it },
+            label = "School Name*",
+            placeholder = "e.g. Your School Name",
+            singleLine = true,
+            modifier = Modifier.testTag("school_name_input")
+        )
+
+        GlassTextField(
+            value = address,
+            onValueChange = { address = it },
+            label = "School Address",
+            singleLine = false,
+            maxLines = 2
+        )
+
+        GlassTextField(
+            value = mobile,
+            onValueChange = { mobile = it },
+            label = "Mobile",
+            singleLine = true,
+            keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Phone)
+        )
+
+        GlassTextField(
+            value = email,
+            onValueChange = { email = it },
+            label = "E-mail",
+            singleLine = true,
+            keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Email)
+        )
+
+        Row(
+            modifier = Modifier
+                .fillMaxWidth()
+                .heightIn(min = 48.dp),
+            verticalAlignment = Alignment.CenterVertically,
+            horizontalArrangement = Arrangement.SpaceBetween
+        ) {
+            Column(modifier = Modifier.weight(1f)) {
+                Text("Active School", style = MaterialTheme.typography.titleSmall, color = colors.textPrimary)
+                Text(
+                    text = "Shown in the top school switcher",
+                    style = MaterialTheme.typography.bodySmall,
+                    color = colors.textSecondary
+                )
+            }
+            Switch(checked = active, onCheckedChange = { active = it })
+        }
+
+        if (existing == null) {
+            HorizontalDivider(color = colors.solidBorder)
+            Text(
+                text = "Initial Classes & Subjects",
+                style = MaterialTheme.typography.titleSmall,
+                color = colors.primaryAccent
+            )
+
+            Row(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .heightIn(min = 48.dp)
+                    .clickable { useCopyTemplate = false },
+                verticalAlignment = Alignment.CenterVertically
+            ) {
+                RadioButton(selected = !useCopyTemplate, onClick = { useCopyTemplate = false })
+                Column {
+                    Text("Built-in Default Template", style = MaterialTheme.typography.bodyMedium, fontWeight = FontWeight.SemiBold)
+                    Text(
+                        "Nursery–UKG (7), 1st–5th (6), 6th–8th (8 subjects)",
+                        style = MaterialTheme.typography.labelSmall,
+                        color = colors.textSecondary
+                    )
+                }
+            }
+
+            if (existingSchools.isNotEmpty()) {
+                Row(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .heightIn(min = 48.dp)
+                        .clickable { useCopyTemplate = true },
+                    verticalAlignment = Alignment.CenterVertically
+                ) {
+                    RadioButton(selected = useCopyTemplate, onClick = { useCopyTemplate = true })
+                    Column {
+                        Text("Copy from Existing School", style = MaterialTheme.typography.bodyMedium, fontWeight = FontWeight.SemiBold)
+                        Text(
+                            "Copies class list, class groups, and subject lists",
+                            style = MaterialTheme.typography.labelSmall,
+                            color = colors.textSecondary
+                        )
+                    }
                 }
 
-                if (existing == null) {
-                    HorizontalDivider()
-                    Text(
-                        text = "Initial Classes & Subjects",
-                        style = MaterialTheme.typography.titleSmall,
-                        color = MaterialTheme.colorScheme.primary
-                    )
-
-                    Row(
-                        modifier = Modifier
-                            .fillMaxWidth()
-                            .clickable { useCopyTemplate = false },
-                        verticalAlignment = Alignment.CenterVertically
-                    ) {
-                        RadioButton(selected = !useCopyTemplate, onClick = { useCopyTemplate = false })
-                        Column {
-                            Text("Built-in Default Template", style = MaterialTheme.typography.bodyMedium, fontWeight = FontWeight.SemiBold)
-                            Text(
-                                "Nursery–UKG (7), 1st–5th (6), 6th–8th (8 subjects)",
-                                style = MaterialTheme.typography.labelSmall,
-                                color = MaterialTheme.colorScheme.onSurfaceVariant
-                            )
-                        }
-                    }
-
-                    if (existingSchools.isNotEmpty()) {
-                        Row(
-                            modifier = Modifier
-                                .fillMaxWidth()
-                                .clickable { useCopyTemplate = true },
-                            verticalAlignment = Alignment.CenterVertically
-                        ) {
-                            RadioButton(selected = useCopyTemplate, onClick = { useCopyTemplate = true })
-                            Column {
-                                Text("Copy from Existing School", style = MaterialTheme.typography.bodyMedium, fontWeight = FontWeight.SemiBold)
-                                Text(
-                                    "Copies class list, class groups, and subject lists",
-                                    style = MaterialTheme.typography.labelSmall,
-                                    color = MaterialTheme.colorScheme.onSurfaceVariant
-                                )
+                if (useCopyTemplate) {
+                    val selectedSourceName = existingSchools
+                        .firstOrNull { it.id == copySourceSchoolId }?.name
+                        ?: existingSchools.first().name
+                    CompactDropdownSelector(
+                        label = "Copy Structure From",
+                        selectedValue = selectedSourceName,
+                        options = existingSchools.map { it.name },
+                        onSelect = { chosen ->
+                            existingSchools.firstOrNull { it.name == chosen }?.let {
+                                copySourceSchoolId = it.id
                             }
                         }
-
-                        if (useCopyTemplate) {
-                            val selectedSourceName = existingSchools
-                                .firstOrNull { it.id == copySourceSchoolId }?.name
-                                ?: existingSchools.first().name
-                            CompactDropdownSelector(
-                                label = "Copy Structure From",
-                                selectedValue = selectedSourceName,
-                                options = existingSchools.map { it.name },
-                                onSelect = { chosen ->
-                                    existingSchools.firstOrNull { it.name == chosen }?.let {
-                                        copySourceSchoolId = it.id
-                                    }
-                                }
-                            )
-                        }
-                    }
-                }
-
-                if (errorMessage != null) {
-                    Text(
-                        text = errorMessage!!,
-                        style = MaterialTheme.typography.bodySmall,
-                        color = MaterialTheme.colorScheme.error,
-                        fontWeight = FontWeight.Medium
                     )
                 }
             }
-        },
-        confirmButton = {
-            Button(
-                onClick = {
-                    if (name.isBlank()) {
-                        errorMessage = "School name is required."
-                        return@Button
-                    }
-                    if (existing == null) {
-                        val templateSource = if (useCopyTemplate && copySourceSchoolId > 0L) {
-                            SchoolTemplateSource.CopyFromSchool(copySourceSchoolId)
-                        } else {
-                            SchoolTemplateSource.DefaultTemplate
-                        }
-                        onSaveNew(name, address, mobile, email, logoBase64, active, templateSource) { ok, err ->
-                            if (ok) onDismiss() else errorMessage = err
-                        }
-                    } else {
-                        onSaveEdit(
-                            existing.copy(
-                                name = name,
-                                address = address,
-                                mobile = mobile,
-                                email = email,
-                                logoBase64 = logoBase64,
-                                active = active
-                            )
-                        ) { ok, err ->
-                            if (ok) onDismiss() else errorMessage = err
-                        }
-                    }
-                },
-                modifier = Modifier.testTag("save_school_button")
-            ) {
-                Text("Save")
-            }
-        },
-        dismissButton = {
-            TextButton(onClick = onDismiss) { Text("Cancel") }
         }
-    )
+
+        if (errorMessage != null) {
+            Text(
+                text = errorMessage!!,
+                style = MaterialTheme.typography.bodySmall,
+                color = colors.negativeAmount,
+                fontWeight = FontWeight.Medium
+            )
+        }
+    }
 }
 
 @Composable
@@ -755,175 +758,164 @@ private fun SchoolClassesManagerDialog(
     var activePropagationAlias by remember { mutableStateOf<RenameAliasRecord?>(null) }
     var showAddGroupDialog by remember { mutableStateOf(false) }
 
-    AlertDialog(
+    GlassDialog(
         onDismissRequest = onDismiss,
-        title = {
-            Column {
-                Text(
-                    text = "${school.name} — Classes",
-                    style = MaterialTheme.typography.titleLarge,
-                    maxLines = 1,
-                    overflow = TextOverflow.Ellipsis
-                )
-                Text(
-                    text = "${classes.size} class(es)  •  ${groups.size} class group(s)",
-                    style = MaterialTheme.typography.bodySmall,
-                    color = MaterialTheme.colorScheme.onSurfaceVariant
-                )
-            }
-        },
-        text = {
-            Column(
+        title = "${school.name} — Classes",
+        subtitle = "${classes.size} class(es)  •  ${groups.size} class group(s)",
+        confirmLabel = "Done",
+        onConfirm = onDismiss,
+        dismissLabel = null,
+        onDismiss = null
+    ) {
+        val colors = AppTheme.colors
+        @OptIn(ExperimentalLayoutApi::class)
+        FlowRow(
+            modifier = Modifier.fillMaxWidth(),
+            horizontalArrangement = Arrangement.spacedBy(8.dp),
+            verticalArrangement = Arrangement.spacedBy(8.dp)
+        ) {
+            GlassButton(
+                text = "Add Class",
+                onClick = { showAddClassDialog = true },
+                enabled = groups.isNotEmpty(),
+                variant = GlassButtonVariant.Secondary,
+                leadingIcon = Icons.Default.Add,
+                modifier = Modifier.testTag("add_class_button")
+            )
+            GlassButton(
+                text = "Add Group",
+                onClick = { showAddGroupDialog = true },
+                variant = GlassButtonVariant.Secondary,
+                leadingIcon = Icons.Default.Add,
+                modifier = Modifier.testTag("add_class_group_button")
+            )
+        }
+
+        if (uiState.isAdmin && classes.isNotEmpty()) {
+            GlassButton(
+                text = "Rename Section with Alias",
+                onClick = { showSectionRenameDialog = true },
+                variant = GlassButtonVariant.Secondary,
+                leadingIcon = Icons.Default.Edit,
                 modifier = Modifier
                     .fillMaxWidth()
-                    .heightIn(max = 460.dp)
-                    .verticalScroll(rememberScrollState()),
-                verticalArrangement = Arrangement.spacedBy(8.dp)
-            ) {
+                    .testTag("rename_section_alias_button")
+            )
+        }
+
+        if (classes.isEmpty()) {
+            Text(
+                text = "No classes yet. Tap 'Add Class' to create classes such as Nursery, 1st, 9th, or 10th.",
+                style = MaterialTheme.typography.bodySmall,
+                color = colors.textSecondary
+            )
+        } else {
+            classes.forEachIndexed { idx, sc ->
+                val grpName = groupById[sc.classGroupId]?.shortLabel ?: "Unassigned"
+                val stCount = uiState.studentCountForClass(sc)
                 Row(
-                    modifier = Modifier.fillMaxWidth(),
-                    horizontalArrangement = Arrangement.spacedBy(8.dp)
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .padding(vertical = 2.dp),
+                    verticalAlignment = Alignment.CenterVertically
                 ) {
-                    OutlinedButton(
-                        onClick = { showAddClassDialog = true },
-                        enabled = groups.isNotEmpty(),
-                        modifier = Modifier
-                            .weight(1f)
-                            .heightIn(min = 48.dp)
-                            .testTag("add_class_button")
-                    ) {
-                        Icon(Icons.Default.Add, contentDescription = null, modifier = Modifier.size(16.dp))
-                        Spacer(modifier = Modifier.width(4.dp))
-                        Text("Add Class", maxLines = 1)
+                    Column(modifier = Modifier.weight(1f)) {
+                        Text(
+                            text = sc.name,
+                            style = MaterialTheme.typography.titleSmall,
+                            fontWeight = FontWeight.Bold,
+                            color = colors.textPrimary,
+                            maxLines = 1,
+                            overflow = TextOverflow.Ellipsis
+                        )
+                        Text(
+                            text = "$grpName  •  $stCount student(s)",
+                            style = MaterialTheme.typography.labelSmall,
+                            color = colors.textSecondary
+                        )
                     }
-                    OutlinedButton(
-                        onClick = { showAddGroupDialog = true },
+                    IconButton(
+                        onClick = { viewModel.moveSchoolClass(school.id, sc.id, moveUp = true) },
+                        enabled = idx > 0,
                         modifier = Modifier
-                            .weight(1f)
-                            .heightIn(min = 48.dp)
-                            .testTag("add_class_group_button")
+                            .minimumInteractiveComponentSize()
+                            .size(48.dp)
                     ) {
-                        Icon(Icons.Default.Add, contentDescription = null, modifier = Modifier.size(16.dp))
-                        Spacer(modifier = Modifier.width(4.dp))
-                        Text("Add Group", maxLines = 1)
+                        Icon(Icons.Default.ArrowUpward, contentDescription = "Move class up", modifier = Modifier.size(18.dp))
+                    }
+                    IconButton(
+                        onClick = { viewModel.moveSchoolClass(school.id, sc.id, moveUp = false) },
+                        enabled = idx < classes.lastIndex,
+                        modifier = Modifier
+                            .minimumInteractiveComponentSize()
+                            .size(48.dp)
+                    ) {
+                        Icon(Icons.Default.ArrowDownward, contentDescription = "Move class down", modifier = Modifier.size(18.dp))
+                    }
+                    IconButton(
+                        onClick = { editingClass = sc },
+                        modifier = Modifier
+                            .minimumInteractiveComponentSize()
+                            .size(48.dp)
+                    ) {
+                        Icon(Icons.Default.Edit, contentDescription = "Edit class", modifier = Modifier.size(18.dp))
+                    }
+                    IconButton(
+                        onClick = { deletingClass = sc },
+                        enabled = uiState.isAdmin,
+                        modifier = Modifier
+                            .minimumInteractiveComponentSize()
+                            .size(48.dp)
+                    ) {
+                        Icon(
+                            Icons.Default.DeleteOutline,
+                            contentDescription = "Delete class",
+                            tint = if (stCount == 0 && uiState.isAdmin) MaterialTheme.colorScheme.error else MaterialTheme.colorScheme.outline,
+                            modifier = Modifier.size(18.dp)
+                        )
                     }
                 }
-
-                if (uiState.isAdmin && classes.isNotEmpty()) {
-                    OutlinedButton(
-                        onClick = { showSectionRenameDialog = true },
-                        modifier = Modifier
-                            .fillMaxWidth()
-                            .heightIn(min = 48.dp)
-                            .testTag("rename_section_alias_button")
-                    ) {
-                        Icon(Icons.Default.Edit, contentDescription = null, modifier = Modifier.size(16.dp))
-                        Spacer(modifier = Modifier.width(6.dp))
-                        Text("Rename Section with Alias", maxLines = 1, overflow = TextOverflow.Ellipsis)
-                    }
-                }
-
-                if (classes.isEmpty()) {
-                    Text(
-                        text = "No classes yet. Tap 'Add Class' to create classes such as Nursery, 1st, 9th, or 10th.",
-                        style = MaterialTheme.typography.bodySmall,
-                        color = MaterialTheme.colorScheme.onSurfaceVariant
-                    )
-                } else {
-                    classes.forEachIndexed { idx, sc ->
-                        val grpName = groupById[sc.classGroupId]?.shortLabel ?: "Unassigned"
-                        val stCount = uiState.studentCountForClass(sc)
-                        Row(
-                            modifier = Modifier
-                                .fillMaxWidth()
-                                .padding(vertical = 2.dp),
-                            verticalAlignment = Alignment.CenterVertically
-                        ) {
-                            Column(modifier = Modifier.weight(1f)) {
-                                Text(
-                                    text = sc.name,
-                                    style = MaterialTheme.typography.titleSmall,
-                                    fontWeight = FontWeight.Bold
-                                )
-                                Text(
-                                    text = "$grpName  •  $stCount student(s)",
-                                    style = MaterialTheme.typography.labelSmall,
-                                    color = MaterialTheme.colorScheme.onSurfaceVariant
-                                )
-                            }
-                            IconButton(
-                                onClick = { viewModel.moveSchoolClass(school.id, sc.id, moveUp = true) },
-                                enabled = idx > 0
-                            ) {
-                                Icon(Icons.Default.ArrowUpward, contentDescription = "Move class up", modifier = Modifier.size(18.dp))
-                            }
-                            IconButton(
-                                onClick = { viewModel.moveSchoolClass(school.id, sc.id, moveUp = false) },
-                                enabled = idx < classes.lastIndex
-                            ) {
-                                Icon(Icons.Default.ArrowDownward, contentDescription = "Move class down", modifier = Modifier.size(18.dp))
-                            }
-                            IconButton(onClick = { editingClass = sc }) {
-                                Icon(Icons.Default.Edit, contentDescription = "Edit class", modifier = Modifier.size(18.dp))
-                            }
-                            IconButton(
-                                onClick = { deletingClass = sc },
-                                enabled = uiState.isAdmin
-                            ) {
-                                Icon(
-                                    Icons.Default.DeleteOutline,
-                                    contentDescription = "Delete class",
-                                    tint = if (stCount == 0 && uiState.isAdmin) MaterialTheme.colorScheme.error else MaterialTheme.colorScheme.outline,
-                                    modifier = Modifier.size(18.dp)
-                                )
-                            }
-                        }
-                        if (idx < classes.lastIndex) {
-                            HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant)
-                        }
-                    }
-                }
-
-                val savedAliases = schoolRec?.renameAliases.orEmpty()
-                if (uiState.isAdmin && savedAliases.isNotEmpty()) {
-                    HorizontalDivider()
-                    Text(
-                        text = "Saved Name Aliases (${savedAliases.size})",
-                        style = MaterialTheme.typography.labelLarge,
-                        fontWeight = FontWeight.Bold,
-                        color = MaterialTheme.colorScheme.primary
-                    )
-                    savedAliases.takeLast(6).reversed().forEach { al ->
-                        Row(
-                            modifier = Modifier.fillMaxWidth(),
-                            verticalAlignment = Alignment.CenterVertically,
-                            horizontalArrangement = Arrangement.SpaceBetween
-                        ) {
-                            Text(
-                                text = "${al.targetType.label}: ${al.oldName} → ${al.newName}",
-                                style = MaterialTheme.typography.bodySmall,
-                                modifier = Modifier.weight(1f),
-                                maxLines = 1,
-                                overflow = TextOverflow.Ellipsis
-                            )
-                            TextButton(
-                                onClick = {
-                                    viewModel.clearPropagationState()
-                                    activePropagationAlias = al
-                                },
-                                modifier = Modifier.heightIn(min = 48.dp)
-                            ) {
-                                Text("Sync")
-                            }
-                        }
-                    }
+                if (idx < classes.lastIndex) {
+                    HorizontalDivider(color = colors.solidBorder)
                 }
             }
-        },
-        confirmButton = {
-            Button(onClick = onDismiss) { Text("Done") }
         }
-    )
+
+        val savedAliases = schoolRec?.renameAliases.orEmpty()
+        if (uiState.isAdmin && savedAliases.isNotEmpty()) {
+            HorizontalDivider(color = colors.solidBorder)
+            Text(
+                text = "Saved Name Aliases (${savedAliases.size})",
+                style = MaterialTheme.typography.labelLarge,
+                fontWeight = FontWeight.Bold,
+                color = colors.primaryAccent
+            )
+            savedAliases.takeLast(6).reversed().forEach { al ->
+                Row(
+                    modifier = Modifier.fillMaxWidth(),
+                    verticalAlignment = Alignment.CenterVertically,
+                    horizontalArrangement = Arrangement.SpaceBetween
+                ) {
+                    Text(
+                        text = "${al.targetType.label}: ${al.oldName} → ${al.newName}",
+                        style = MaterialTheme.typography.bodySmall,
+                        color = colors.textPrimary,
+                        modifier = Modifier.weight(1f),
+                        maxLines = 1,
+                        overflow = TextOverflow.Ellipsis
+                    )
+                    GlassButton(
+                        text = "Sync",
+                        onClick = {
+                            viewModel.clearPropagationState()
+                            activePropagationAlias = al
+                        },
+                        variant = GlassButtonVariant.Text
+                    )
+                }
+            }
+        }
+    }
 
     if (showAddClassDialog || editingClass != null) {
         ClassFormDialog(
@@ -1072,80 +1064,69 @@ private fun ClassFormDialog(
         )
     }
 
-    AlertDialog(
+    GlassDialog(
         onDismissRequest = onDismiss,
-        title = { Text(if (existing == null) "Add Class" else "Edit Class") },
-        text = {
-            Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
-                if (isRenaming && !isAdmin) {
-                    Text(
-                        text = "Only Owner or Admin can rename classes.",
-                        style = MaterialTheme.typography.bodySmall,
-                        color = MaterialTheme.colorScheme.error
-                    )
-                }
-                OutlinedTextField(
-                    value = name,
-                    onValueChange = { name = it },
-                    label = { Text("Class Name (e.g. 9th, 10th, Playgroup)") },
-                    singleLine = true,
-                    modifier = Modifier
-                        .fillMaxWidth()
-                        .testTag("class_name_input")
-                )
-                CompactDropdownSelector(
-                    label = "Class Group (Subject List)",
-                    selectedValue = selectedGroupName,
-                    options = groups.map { it.name },
-                    onSelect = { chosen ->
-                        groups.firstOrNull { it.name == chosen }?.let { selectedGroupId = it.id }
-                    }
-                )
-                if (renameValidation != null && !renameValidation.isAllowed && renameValidation.blockingReason != null) {
-                    Text(
-                        text = renameValidation.blockingReason,
-                        style = MaterialTheme.typography.bodySmall,
-                        color = MaterialTheme.colorScheme.error
-                    )
-                } else if (renameValidation?.warningMessage != null) {
-                    Text(
-                        text = renameValidation.warningMessage,
-                        style = MaterialTheme.typography.bodySmall,
-                        color = MaterialTheme.colorScheme.tertiary
-                    )
-                } else if (isRenaming) {
-                    Text(
-                        text = "Renaming saves a school alias so past marks, attendance & fee structures stay linked.",
-                        style = MaterialTheme.typography.bodySmall,
-                        color = MaterialTheme.colorScheme.primary
-                    )
-                }
-                if (error != null) {
-                    Text(error!!, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.error)
-                }
+        title = if (existing == null) "Add Class" else "Edit Class",
+        confirmLabel = "Save",
+        onConfirm = {
+            if (name.isBlank()) {
+                error = "Class name is required."
+                return@GlassDialog
+            }
+            onSave(name, selectedGroupId) { ok, err ->
+                if (ok) onDismiss() else error = err
             }
         },
-        confirmButton = {
-            Button(
-                onClick = {
-                    if (name.isBlank()) {
-                        error = "Class name is required."
-                        return@Button
-                    }
-                    onSave(name, selectedGroupId) { ok, err ->
-                        if (ok) onDismiss() else error = err
-                    }
-                },
-                enabled = (!isRenaming || (isAdmin && renameValidation?.isAllowed != false)),
-                modifier = Modifier.testTag("save_class_button")
-            ) {
-                Text("Save")
-            }
-        },
-        dismissButton = {
-            TextButton(onClick = onDismiss) { Text("Cancel") }
+        confirmEnabled = (!isRenaming || (isAdmin && renameValidation?.isAllowed != false)),
+        dismissLabel = "Cancel",
+        onDismiss = onDismiss,
+        confirmTestTag = "save_class_button"
+    ) {
+        if (isRenaming && !isAdmin) {
+            Text(
+                text = "Only Owner or Admin can rename classes.",
+                style = MaterialTheme.typography.bodySmall,
+                color = MaterialTheme.colorScheme.error
+            )
         }
-    )
+        GlassTextField(
+            value = name,
+            onValueChange = { name = it },
+            label = "Class Name (e.g. 9th, 10th, Playgroup)",
+            singleLine = true,
+            modifier = Modifier.testTag("class_name_input")
+        )
+        CompactDropdownSelector(
+            label = "Class Group (Subject List)",
+            selectedValue = selectedGroupName,
+            options = groups.map { it.name },
+            onSelect = { chosen ->
+                groups.firstOrNull { it.name == chosen }?.let { selectedGroupId = it.id }
+            }
+        )
+        if (renameValidation != null && !renameValidation.isAllowed && renameValidation.blockingReason != null) {
+            Text(
+                text = renameValidation.blockingReason,
+                style = MaterialTheme.typography.bodySmall,
+                color = MaterialTheme.colorScheme.error
+            )
+        } else if (renameValidation?.warningMessage != null) {
+            Text(
+                text = renameValidation.warningMessage,
+                style = MaterialTheme.typography.bodySmall,
+                color = MaterialTheme.colorScheme.tertiary
+            )
+        } else if (isRenaming) {
+            Text(
+                text = "Renaming saves a school alias so past marks, attendance & fee structures stay linked.",
+                style = MaterialTheme.typography.bodySmall,
+                color = AppTheme.colors.primaryAccent
+            )
+        }
+        if (error != null) {
+            Text(error!!, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.error)
+        }
+    }
 }
 
 @Composable
@@ -1159,58 +1140,46 @@ fun AddClassGroupDialog(
     var subjectsCsv by remember { mutableStateOf("ENGLISH, HINDI, MATHS, SCIENCE, SOCIAL SCIENCE, COMPUTER") }
     var error by remember { mutableStateOf<String?>(null) }
 
-    AlertDialog(
+    GlassDialog(
         onDismissRequest = onDismiss,
-        title = { Text("Add Class Group ($schoolName)") },
-        text = {
-            Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
-                OutlinedTextField(
-                    value = name,
-                    onValueChange = { name = it },
-                    label = { Text("Group Name (e.g. 9th – 10th)") },
-                    singleLine = true,
-                    modifier = Modifier
-                        .fillMaxWidth()
-                        .testTag("group_name_input")
-                )
-                OutlinedTextField(
-                    value = shortLabel,
-                    onValueChange = { shortLabel = it },
-                    label = { Text("Short Chip Label (e.g. 9th–10th)") },
-                    singleLine = true,
-                    modifier = Modifier.fillMaxWidth()
-                )
-                OutlinedTextField(
-                    value = subjectsCsv,
-                    onValueChange = { subjectsCsv = it },
-                    label = { Text("Initial Subjects (comma-separated)") },
-                    maxLines = 3,
-                    modifier = Modifier.fillMaxWidth()
-                )
-                if (error != null) {
-                    Text(error!!, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.error)
-                }
+        title = "Add Class Group ($schoolName)",
+        confirmLabel = "Add Group",
+        onConfirm = {
+            if (name.isBlank()) {
+                error = "Group name is required."
+                return@GlassDialog
+            }
+            val subs = subjectsCsv.split(",").map { it.trim() }.filter { it.isNotEmpty() }
+            onSave(name, shortLabel, subs) { ok, err ->
+                if (ok) onDismiss() else error = err
             }
         },
-        confirmButton = {
-            Button(
-                onClick = {
-                    if (name.isBlank()) {
-                        error = "Group name is required."
-                        return@Button
-                    }
-                    val subs = subjectsCsv.split(",").map { it.trim() }.filter { it.isNotEmpty() }
-                    onSave(name, shortLabel, subs) { ok, err ->
-                        if (ok) onDismiss() else error = err
-                    }
-                },
-                modifier = Modifier.testTag("save_group_button")
-            ) {
-                Text("Add Group")
-            }
-        },
-        dismissButton = {
-            TextButton(onClick = onDismiss) { Text("Cancel") }
+        dismissLabel = "Cancel",
+        onDismiss = onDismiss,
+        confirmTestTag = "save_group_button"
+    ) {
+        GlassTextField(
+            value = name,
+            onValueChange = { name = it },
+            label = "Group Name (e.g. 9th – 10th)",
+            singleLine = true,
+            modifier = Modifier.testTag("group_name_input")
+        )
+        GlassTextField(
+            value = shortLabel,
+            onValueChange = { shortLabel = it },
+            label = "Short Chip Label (e.g. 9th–10th)",
+            singleLine = true
+        )
+        GlassTextField(
+            value = subjectsCsv,
+            onValueChange = { subjectsCsv = it },
+            label = "Initial Subjects (comma-separated)",
+            singleLine = false,
+            maxLines = 3
+        )
+        if (error != null) {
+            Text(error!!, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.error)
         }
-    )
+    }
 }

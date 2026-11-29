@@ -65,13 +65,20 @@ import com.example.data.LegacyImportTarget
 import com.example.data.SchoolEntity
 import com.example.data.cloud.LocalMigrationSummary
 import com.example.domain.LegalConfig
+import com.example.ui.designsystem.AdaptiveTitleText
 import com.example.ui.designsystem.EmptyState
 import com.example.ui.designsystem.GlassBackdropCanvas
+import com.example.ui.designsystem.GlassButton
+import com.example.ui.designsystem.GlassButtonVariant
+import com.example.ui.designsystem.GlassCard
 import com.example.ui.designsystem.GlassChip
+import com.example.ui.designsystem.GlassDialog
 import com.example.ui.designsystem.GlassListItem
 import com.example.ui.designsystem.GlassTextField
 import com.example.ui.designsystem.GlassTopBar
 import com.example.ui.designsystem.SectionHeader
+import com.example.ui.theme.AppTheme
+import com.example.ui.theme.calmEnterOnce
 
 @Composable
 fun SettingsScreen(
@@ -301,7 +308,7 @@ fun SettingsScreen(
                         }
                     )
 
-                    visibleGroups.forEach { group ->
+                    visibleGroups.forEachIndexed { index, group ->
                         val canEditGroup = group.canEdit(uiState)
                         val badge = group.statusBadge(uiState)
                         val overline = if (!canEditGroup) {
@@ -321,7 +328,9 @@ fun SettingsScreen(
                                     tint = MaterialTheme.colorScheme.primary
                                 )
                             },
-                            modifier = Modifier.testTag(group.testTag)
+                            modifier = Modifier
+                                .calmEnterOnce(index)
+                                .testTag(group.testTag)
                         )
                     }
                 }
@@ -349,133 +358,126 @@ internal fun LegacyBackupMigrationDialog(
         mutableLongStateOf(existingSchools.firstOrNull()?.id ?: 0L)
     }
 
-    AlertDialog(
+    GlassDialog(
         onDismissRequest = onDismiss,
-        title = {
-            Text(
-                text = "Import Older Backup Format",
-                style = MaterialTheme.typography.titleLarge
-            )
-        },
-        text = {
-            Column(
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .heightIn(max = 420.dp)
-                    .verticalScroll(rememberScrollState()),
-                verticalArrangement = Arrangement.spacedBy(10.dp)
-            ) {
-                Text(
-                    text = "This backup was created before multi-school support (${payload.students.size} student(s), ${payload.marks.size} marks, ${payload.termInfos.size} attendance records). Choose which school these students belong to:",
-                    style = MaterialTheme.typography.bodyMedium
+        title = "Import Older Backup Format",
+        confirmLabel = "Import All Data",
+        onConfirm = {
+            val target = if (createNewSchool) {
+                LegacyImportTarget.CreateNewSchool(
+                    name = newSchoolName.trim(),
+                    address = newSchoolAddress.trim(),
+                    mobile = newSchoolMobile.trim(),
+                    email = newSchoolEmail.trim(),
+                    logoBase64 = payload.suggestedSchools.firstOrNull {
+                        it.suggestedName == newSchoolName.trim()
+                    }?.logoBase64 ?: suggested?.logoBase64.orEmpty()
                 )
+            } else {
+                LegacyImportTarget.ExistingSchool(selectedExistingSchoolId)
+            }
+            onConfirm(target)
+        },
+        dismissLabel = "Cancel",
+        onDismiss = onDismiss,
+        confirmEnabled = !createNewSchool || newSchoolName.isNotBlank(),
+        confirmTestTag = "confirm_legacy_backup_import_button"
+    ) {
+        Text(
+            text = "This backup was created before multi-school support (${payload.students.size} student(s), ${payload.marks.size} marks, ${payload.termInfos.size} attendance records). Choose which school these students belong to:",
+            style = MaterialTheme.typography.bodyMedium,
+            color = AppTheme.colors.textSecondary
+        )
 
+        Row(
+            modifier = Modifier
+                .fillMaxWidth()
+                .heightIn(min = 48.dp)
+                .clickable { createNewSchool = true },
+            verticalAlignment = Alignment.CenterVertically
+        ) {
+            RadioButton(selected = createNewSchool, onClick = { createNewSchool = true })
+            Text(
+                "Create a new school from backup",
+                style = MaterialTheme.typography.bodyMedium,
+                fontWeight = FontWeight.SemiBold,
+                color = AppTheme.colors.textPrimary
+            )
+        }
+
+        if (createNewSchool) {
+            if (payload.suggestedSchools.size > 1) {
                 Row(
                     modifier = Modifier
                         .fillMaxWidth()
-                        .clickable { createNewSchool = true },
-                    verticalAlignment = Alignment.CenterVertically
+                        .horizontalScroll(rememberScrollState()),
+                    horizontalArrangement = Arrangement.spacedBy(8.dp)
                 ) {
-                    RadioButton(selected = createNewSchool, onClick = { createNewSchool = true })
-                    Text("Create a new school from backup", style = MaterialTheme.typography.bodyMedium, fontWeight = FontWeight.SemiBold)
-                }
-
-                if (createNewSchool) {
-                    if (payload.suggestedSchools.size > 1) {
-                        Row(
-                            modifier = Modifier
-                                .fillMaxWidth()
-                                .horizontalScroll(rememberScrollState()),
-                            horizontalArrangement = Arrangement.spacedBy(6.dp)
-                        ) {
-                            payload.suggestedSchools.forEach { preset ->
-                                FilterChip(
-                                    selected = newSchoolName == preset.suggestedName,
-                                    onClick = {
-                                        newSchoolName = preset.suggestedName
-                                        newSchoolAddress = preset.address
-                                        newSchoolMobile = preset.mobile
-                                        newSchoolEmail = preset.email
-                                    },
-                                    label = { Text(preset.suggestedName) }
-                                )
+                    payload.suggestedSchools.forEach { preset ->
+                        GlassChip(
+                            label = preset.suggestedName,
+                            selected = newSchoolName == preset.suggestedName,
+                            onClick = {
+                                newSchoolName = preset.suggestedName
+                                newSchoolAddress = preset.address
+                                newSchoolMobile = preset.mobile
+                                newSchoolEmail = preset.email
                             }
+                        )
+                    }
+                }
+            }
+            GlassTextField(
+                value = newSchoolName,
+                onValueChange = { newSchoolName = it },
+                label = "New School Name*",
+                singleLine = true,
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .testTag("legacy_school_name_input")
+            )
+            GlassTextField(
+                value = newSchoolAddress,
+                onValueChange = { newSchoolAddress = it },
+                label = "Address",
+                singleLine = true,
+                modifier = Modifier.fillMaxWidth()
+            )
+        }
+
+        if (existingSchools.isNotEmpty()) {
+            Row(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .heightIn(min = 48.dp)
+                    .clickable { createNewSchool = false },
+                verticalAlignment = Alignment.CenterVertically
+            ) {
+                RadioButton(selected = !createNewSchool, onClick = { createNewSchool = false })
+                Text(
+                    "Attach to an existing school",
+                    style = MaterialTheme.typography.bodyMedium,
+                    fontWeight = FontWeight.SemiBold,
+                    color = AppTheme.colors.textPrimary
+                )
+            }
+
+            if (!createNewSchool) {
+                val currentName = existingSchools.firstOrNull { it.id == selectedExistingSchoolId }?.name
+                    ?: existingSchools.first().name
+                CompactDropdownSelector(
+                    label = "Target School",
+                    selectedValue = currentName,
+                    options = existingSchools.map { it.name },
+                    onSelect = { chosen ->
+                        existingSchools.firstOrNull { it.name == chosen }?.let {
+                            selectedExistingSchoolId = it.id
                         }
                     }
-                    OutlinedTextField(
-                        value = newSchoolName,
-                        onValueChange = { newSchoolName = it },
-                        label = { Text("New School Name*") },
-                        singleLine = true,
-                        modifier = Modifier
-                            .fillMaxWidth()
-                            .testTag("legacy_school_name_input")
-                    )
-                    OutlinedTextField(
-                        value = newSchoolAddress,
-                        onValueChange = { newSchoolAddress = it },
-                        label = { Text("Address") },
-                        singleLine = true,
-                        modifier = Modifier.fillMaxWidth()
-                    )
-                }
-
-                if (existingSchools.isNotEmpty()) {
-                    Row(
-                        modifier = Modifier
-                            .fillMaxWidth()
-                            .clickable { createNewSchool = false },
-                    verticalAlignment = Alignment.CenterVertically
-                ) {
-                        RadioButton(selected = !createNewSchool, onClick = { createNewSchool = false })
-                        Text("Attach to an existing school", style = MaterialTheme.typography.bodyMedium, fontWeight = FontWeight.SemiBold)
-                    }
-
-                    if (!createNewSchool) {
-                        val currentName = existingSchools.firstOrNull { it.id == selectedExistingSchoolId }?.name
-                            ?: existingSchools.first().name
-                        CompactDropdownSelector(
-                            label = "Target School",
-                            selectedValue = currentName,
-                            options = existingSchools.map { it.name },
-                            onSelect = { chosen ->
-                                existingSchools.firstOrNull { it.name == chosen }?.let {
-                                    selectedExistingSchoolId = it.id
-                                }
-                            }
-                        )
-                    }
-                }
+                )
             }
-        },
-        confirmButton = {
-            Button(
-                onClick = {
-                    val target = if (createNewSchool) {
-                        LegacyImportTarget.CreateNewSchool(
-                            name = newSchoolName.trim(),
-                            address = newSchoolAddress.trim(),
-                            mobile = newSchoolMobile.trim(),
-                            email = newSchoolEmail.trim(),
-                            logoBase64 = payload.suggestedSchools.firstOrNull {
-                                it.suggestedName == newSchoolName.trim()
-                            }?.logoBase64 ?: suggested?.logoBase64.orEmpty()
-                        )
-                    } else {
-                        LegacyImportTarget.ExistingSchool(selectedExistingSchoolId)
-                    }
-                    onConfirm(target)
-                },
-                enabled = !createNewSchool || newSchoolName.isNotBlank(),
-                modifier = Modifier.testTag("confirm_legacy_backup_import_button")
-            ) {
-                Text("Import All Data")
-            }
-        },
-        dismissButton = {
-            TextButton(onClick = onDismiss) { Text("Cancel") }
         }
-    )
+    }
 }
 
 @OptIn(ExperimentalLayoutApi::class)
@@ -486,111 +488,94 @@ fun SettingsAboutAndLegalCard(
     onOpenLegalDoc: (LegalDocType) -> Unit,
     modifier: Modifier = Modifier
 ) {
-    Card(
-        shape = RoundedCornerShape(16.dp),
-        colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surface),
-        border = BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant),
+    val colors = AppTheme.colors
+    GlassCard(
         modifier = modifier
             .fillMaxWidth()
             .testTag("settings_about_card")
     ) {
-        Column(
-            modifier = Modifier.padding(14.dp),
-            verticalArrangement = Arrangement.spacedBy(10.dp)
+        Row(
+            verticalAlignment = Alignment.CenterVertically,
+            horizontalArrangement = Arrangement.spacedBy(8.dp)
         ) {
-            Row(
-                verticalAlignment = Alignment.CenterVertically,
-                horizontalArrangement = Arrangement.spacedBy(8.dp)
-            ) {
-                Icon(
-                    imageVector = Icons.Default.Info,
-                    contentDescription = null,
-                    tint = MaterialTheme.colorScheme.primary
+            Icon(
+                imageVector = Icons.Default.Info,
+                contentDescription = null,
+                tint = colors.primaryAccent
+            )
+            Column(modifier = Modifier.weight(1f)) {
+                AdaptiveTitleText(
+                    text = "About ${stringResource(R.string.app_name)}",
+                    style = MaterialTheme.typography.titleMedium,
+                    color = colors.primaryAccent
                 )
-                Column(modifier = Modifier.weight(1f)) {
-                    Text(
-                        text = "About ${stringResource(R.string.app_name)}",
-                        style = MaterialTheme.typography.titleMedium,
-                        color = MaterialTheme.colorScheme.primary
-                    )
-                    Text(
-                        text = "Version $versionName (Build $versionCode)",
-                        style = MaterialTheme.typography.bodySmall,
-                        color = MaterialTheme.colorScheme.onSurfaceVariant,
-                        modifier = Modifier.testTag("settings_about_version_text")
-                    )
-                }
-            }
-
-            val uriHandler = LocalUriHandler.current
-            Column(verticalArrangement = Arrangement.spacedBy(2.dp)) {
                 Text(
-                    text = "Support contact: ${LegalConfig.CONTACT_EMAIL_PLACEHOLDER}",
-                    style = MaterialTheme.typography.bodySmall.copy(
-                        textDecoration = TextDecoration.Underline
-                    ),
-                    color = MaterialTheme.colorScheme.primary,
-                    modifier = Modifier
-                        .testTag("settings_about_contact_email_link")
-                        .clickable {
-                            runCatching {
-                                uriHandler.openUri("mailto:${LegalConfig.CONTACT_EMAIL_PLACEHOLDER}")
-                            }
+                    text = "Version $versionName (Build $versionCode)",
+                    style = MaterialTheme.typography.bodySmall,
+                    color = colors.textSecondary,
+                    modifier = Modifier.testTag("settings_about_version_text")
+                )
+            }
+        }
+
+        val uriHandler = LocalUriHandler.current
+        Column(verticalArrangement = Arrangement.spacedBy(2.dp)) {
+            Text(
+                text = "Support contact: ${LegalConfig.CONTACT_EMAIL_PLACEHOLDER}",
+                style = MaterialTheme.typography.bodySmall.copy(
+                    textDecoration = TextDecoration.Underline
+                ),
+                color = colors.primaryAccent,
+                modifier = Modifier
+                    .heightIn(min = 48.dp)
+                    .testTag("settings_about_contact_email_link")
+                    .clickable {
+                        runCatching {
+                            uriHandler.openUri("mailto:${LegalConfig.CONTACT_EMAIL_PLACEHOLDER}")
                         }
-                )
-                Text(
-                    text = "Last updated: ${LegalConfig.LAST_UPDATED_EN} (${LegalConfig.LAST_UPDATED_HI})",
-                    style = MaterialTheme.typography.labelSmall,
-                    color = MaterialTheme.colorScheme.onSurfaceVariant
-                )
-            }
+                    }
+                    .padding(vertical = 12.dp)
+            )
+            Text(
+                text = "Last updated: ${LegalConfig.LAST_UPDATED_EN} (${LegalConfig.LAST_UPDATED_HI})",
+                style = MaterialTheme.typography.labelSmall,
+                color = colors.textSecondary
+            )
+        }
 
-            FlowRow(
-                modifier = Modifier.fillMaxWidth(),
-                horizontalArrangement = Arrangement.spacedBy(8.dp),
-                verticalArrangement = Arrangement.spacedBy(8.dp)
-            ) {
-                OutlinedButton(
-                    onClick = { onOpenLegalDoc(LegalDocType.PRIVACY_POLICY) },
-                    modifier = Modifier
-                        .heightIn(min = 48.dp)
-                        .testTag("settings_about_privacy_button")
-                ) {
-                    Icon(Icons.Default.PrivacyTip, contentDescription = null, modifier = Modifier.size(16.dp))
-                    Spacer(modifier = Modifier.width(6.dp))
-                    Text("Privacy Policy")
-                }
-                OutlinedButton(
-                    onClick = { onOpenLegalDoc(LegalDocType.SUPPORT) },
-                    modifier = Modifier
-                        .heightIn(min = 48.dp)
-                        .testTag("settings_about_support_button")
-                ) {
-                    Icon(Icons.Default.HelpOutline, contentDescription = null, modifier = Modifier.size(16.dp))
-                    Spacer(modifier = Modifier.width(6.dp))
-                    Text("Support & Help")
-                }
-                OutlinedButton(
-                    onClick = { onOpenLegalDoc(LegalDocType.TERMS_OF_SERVICE) },
-                    modifier = Modifier
-                        .heightIn(min = 48.dp)
-                        .testTag("settings_about_terms_button")
-                ) {
-                    Icon(Icons.Default.Gavel, contentDescription = null, modifier = Modifier.size(16.dp))
-                    Spacer(modifier = Modifier.width(6.dp))
-                    Text("Terms")
-                }
-                OutlinedButton(
-                    onClick = { onOpenLegalDoc(LegalDocType.DELETE_ACCOUNT) },
-                    modifier = Modifier
-                        .heightIn(min = 48.dp)
-                        .testTag("settings_about_delete_account_button")
-                ) {
-                    Icon(Icons.Default.DeleteOutline, contentDescription = null, modifier = Modifier.size(16.dp))
-                    Spacer(modifier = Modifier.width(6.dp))
-                    Text("Delete Account Info")
-                }
-            }
+        FlowRow(
+            modifier = Modifier.fillMaxWidth(),
+            horizontalArrangement = Arrangement.spacedBy(8.dp),
+            verticalArrangement = Arrangement.spacedBy(8.dp)
+        ) {
+            GlassButton(
+                text = "Privacy Policy",
+                onClick = { onOpenLegalDoc(LegalDocType.PRIVACY_POLICY) },
+                variant = GlassButtonVariant.Secondary,
+                leadingIcon = Icons.Default.PrivacyTip,
+                modifier = Modifier.testTag("settings_about_privacy_button")
+            )
+            GlassButton(
+                text = "Support & Help",
+                onClick = { onOpenLegalDoc(LegalDocType.SUPPORT) },
+                variant = GlassButtonVariant.Secondary,
+                leadingIcon = Icons.Default.HelpOutline,
+                modifier = Modifier.testTag("settings_about_support_button")
+            )
+            GlassButton(
+                text = "Terms",
+                onClick = { onOpenLegalDoc(LegalDocType.TERMS_OF_SERVICE) },
+                variant = GlassButtonVariant.Secondary,
+                leadingIcon = Icons.Default.Gavel,
+                modifier = Modifier.testTag("settings_about_terms_button")
+            )
+            GlassButton(
+                text = "Delete Account Info",
+                onClick = { onOpenLegalDoc(LegalDocType.DELETE_ACCOUNT) },
+                variant = GlassButtonVariant.Secondary,
+                leadingIcon = Icons.Default.DeleteOutline,
+                modifier = Modifier.testTag("settings_about_delete_account_button")
+            )
         }
     }
 }
@@ -605,28 +590,21 @@ internal fun SingleInputDialog(
     onDismiss: () -> Unit
 ) {
     var value by remember { mutableStateOf(initialValue) }
-    AlertDialog(
+    GlassDialog(
         onDismissRequest = onDismiss,
-        title = { Text(title, style = MaterialTheme.typography.titleLarge) },
-        text = {
-            OutlinedTextField(
-                value = value,
-                onValueChange = { value = it },
-                label = { Text(label) },
-                singleLine = true,
-                modifier = Modifier.fillMaxWidth()
-            )
-        },
-        confirmButton = {
-            Button(
-                onClick = { if (value.isNotBlank()) onConfirm(value.trim()) },
-                enabled = value.isNotBlank()
-            ) {
-                Text(confirmLabel)
-            }
-        },
-        dismissButton = {
-            TextButton(onClick = onDismiss) { Text("Cancel") }
-        }
-    )
+        title = title,
+        confirmLabel = confirmLabel,
+        onConfirm = { if (value.isNotBlank()) onConfirm(value.trim()) },
+        dismissLabel = "Cancel",
+        onDismiss = onDismiss,
+        confirmEnabled = value.isNotBlank()
+    ) {
+        GlassTextField(
+            value = value,
+            onValueChange = { value = it },
+            label = label,
+            singleLine = true,
+            modifier = Modifier.fillMaxWidth()
+        )
+    }
 }

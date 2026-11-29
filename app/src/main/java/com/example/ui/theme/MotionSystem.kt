@@ -4,11 +4,20 @@ import android.animation.ValueAnimator
 import android.content.Context
 import android.os.Build
 import android.provider.Settings
+import androidx.compose.animation.EnterTransition
+import androidx.compose.animation.ExitTransition
+import androidx.compose.animation.core.Animatable
 import androidx.compose.animation.core.FastOutSlowInEasing
 import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.animation.core.tween
+import androidx.compose.animation.fadeIn
+import androidx.compose.animation.fadeOut
+import androidx.compose.animation.slideInHorizontally
+import androidx.compose.animation.slideOutHorizontally
 import androidx.compose.foundation.interaction.InteractionSource
 import androidx.compose.foundation.interaction.collectIsPressedAsState
+import androidx.compose.material3.LocalTextStyle
+import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.Immutable
 import androidx.compose.runtime.LaunchedEffect
@@ -19,31 +28,47 @@ import androidx.compose.runtime.setValue
 import androidx.compose.runtime.staticCompositionLocalOf
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.composed
+import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.text.TextStyle
+import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.style.TextOverflow
+import kotlin.math.roundToInt
 
 /**
  * Calm animation tokens & system reduce-motion integration.
  *
- * - Screen transitions: 200–300 ms
- * - Press feedback: 100–150 ms
- * - List item fade/slide-in: plays once (never loops)
- * - Respects system "remove animations" / reduce motion (returns 0 ms when enabled)
+ * - Screen transitions: 240 ms gentle fade + subtle horizontal slide
+ * - Tab indicator slide: 240 ms
+ * - Press feedback: 120 ms
+ * - Summary header count-up: 280 ms (plays once)
+ * - List item fade/slide-in: plays once for the first 8 items only (stagger 24 ms <= 30 ms)
+ * - Respects system "remove animations" / reduce motion (returns 0 ms / no transitions when enabled)
  */
 @Immutable
 data class MotionConfig(
     val reduceMotion: Boolean = false
 ) {
     fun screenTransitionDurationMs(): Int = if (reduceMotion) 0 else SCREEN_TRANSITION_MS
+    fun tabIndicatorDurationMs(): Int = if (reduceMotion) 0 else TAB_INDICATOR_MS
     fun pressFeedbackDurationMs(): Int = if (reduceMotion) 0 else PRESS_FEEDBACK_MS
     fun listItemEnterDurationMs(): Int = if (reduceMotion) 0 else LIST_ITEM_ENTER_MS
+    fun summaryCountUpDurationMs(): Int = if (reduceMotion) 0 else SUMMARY_COUNT_UP_MS
+    fun shouldAnimateListItem(index: Int): Boolean = !reduceMotion && index in 0 until LIST_ENTER_MAX_ITEMS
+    fun listItemStaggerDelayMs(index: Int): Int =
+        if (shouldAnimateListItem(index)) index * LIST_ENTER_STAGGER_MS else 0
     fun durationOrZero(normalMs: Int): Int = if (reduceMotion) 0 else normalMs.coerceAtLeast(0)
     val shouldAnimateShimmer: Boolean get() = !reduceMotion
 
     companion object {
         const val SCREEN_TRANSITION_MS = 240
+        const val TAB_INDICATOR_MS = 240
         const val PRESS_FEEDBACK_MS = 120
         const val LIST_ITEM_ENTER_MS = 220
+        const val LIST_ENTER_STAGGER_MS = 24
+        const val LIST_ENTER_MAX_ITEMS = 8
+        const val SUMMARY_COUNT_UP_MS = 280
         const val SHIMMER_CYCLE_MS = 1100
     }
 }
@@ -96,6 +121,54 @@ fun rememberMotionConfig(overrideReduceMotion: Boolean? = null): MotionConfig {
 }
 
 /**
+ * Calm NavHost screen transitions (fade + slight horizontal slide).
+ * Returns [EnterTransition.None] / [ExitTransition.None] when reduce-motion is active.
+ */
+fun calmScreenEnterTransition(motion: MotionConfig): EnterTransition {
+    if (motion.reduceMotion) return EnterTransition.None
+    val duration = motion.screenTransitionDurationMs()
+    return fadeIn(
+        animationSpec = tween(durationMillis = duration, easing = FastOutSlowInEasing)
+    ) + slideInHorizontally(
+        animationSpec = tween(durationMillis = duration, easing = FastOutSlowInEasing),
+        initialOffsetX = { fullWidth -> (fullWidth * 0.04f).roundToInt() }
+    )
+}
+
+fun calmScreenExitTransition(motion: MotionConfig): ExitTransition {
+    if (motion.reduceMotion) return ExitTransition.None
+    val duration = motion.screenTransitionDurationMs()
+    return fadeOut(
+        animationSpec = tween(durationMillis = duration, easing = FastOutSlowInEasing)
+    ) + slideOutHorizontally(
+        animationSpec = tween(durationMillis = duration, easing = FastOutSlowInEasing),
+        targetOffsetX = { fullWidth -> -(fullWidth * 0.03f).roundToInt() }
+    )
+}
+
+fun calmScreenPopEnterTransition(motion: MotionConfig): EnterTransition {
+    if (motion.reduceMotion) return EnterTransition.None
+    val duration = motion.screenTransitionDurationMs()
+    return fadeIn(
+        animationSpec = tween(durationMillis = duration, easing = FastOutSlowInEasing)
+    ) + slideInHorizontally(
+        animationSpec = tween(durationMillis = duration, easing = FastOutSlowInEasing),
+        initialOffsetX = { fullWidth -> -(fullWidth * 0.04f).roundToInt() }
+    )
+}
+
+fun calmScreenPopExitTransition(motion: MotionConfig): ExitTransition {
+    if (motion.reduceMotion) return ExitTransition.None
+    val duration = motion.screenTransitionDurationMs()
+    return fadeOut(
+        animationSpec = tween(durationMillis = duration, easing = FastOutSlowInEasing)
+    ) + slideOutHorizontally(
+        animationSpec = tween(durationMillis = duration, easing = FastOutSlowInEasing),
+        targetOffsetX = { fullWidth -> (fullWidth * 0.04f).roundToInt() }
+    )
+}
+
+/**
  * Calm press scale feedback (100–150 ms) that settles immediately when reduce-motion is on.
  */
 fun Modifier.calmPressFeedback(
@@ -121,21 +194,22 @@ fun Modifier.calmPressFeedback(
 }
 
 /**
- * Plays a gentle fade + subtle vertical slide once when an item first enters composition.
- * When reduce-motion is enabled, renders immediately without motion or delay.
+ * Plays a gentle fade + subtle vertical rise once when an item first enters composition.
+ * Only animates the first 8 items (`index in 0 until 8`) with a 24 ms stagger.
+ * Items at index >= 8 or when reduce-motion is enabled render immediately with zero motion.
  */
 fun Modifier.calmEnterOnce(
     index: Int = 0
 ): Modifier = composed {
     val motion = LocalMotionConfig.current
-    if (motion.reduceMotion) {
+    if (!motion.shouldAnimateListItem(index)) {
         return@composed this
     }
     var entered by remember { mutableStateOf(false) }
     LaunchedEffect(Unit) {
         entered = true
     }
-    val delayMs = (index.coerceIn(0, 6) * 24)
+    val delayMs = motion.listItemStaggerDelayMs(index)
     val alpha by animateFloatAsState(
         targetValue = if (entered) 1f else 0f,
         animationSpec = tween(
@@ -159,3 +233,65 @@ fun Modifier.calmEnterOnce(
         translationY = offsetY
     }
 }
+
+/**
+ * Counts up from 0 to [targetValue] once over ~280 ms when first entering composition.
+ * Returns [targetValue] immediately when reduce-motion is enabled or once already played.
+ */
+@Composable
+fun rememberCountUpOnce(
+    targetValue: Int,
+    key: Any = Unit
+): Int {
+    val motion = LocalMotionConfig.current
+    if (motion.reduceMotion || targetValue <= 0) {
+        return targetValue
+    }
+    var played by remember(key) { mutableStateOf(false) }
+    val animatable = remember(key) { Animatable(0f) }
+
+    LaunchedEffect(key, targetValue, motion.reduceMotion) {
+        if (!played) {
+            animatable.snapTo(0f)
+            animatable.animateTo(
+                targetValue = targetValue.toFloat(),
+                animationSpec = tween(
+                    durationMillis = motion.summaryCountUpDurationMs(),
+                    easing = FastOutSlowInEasing
+                )
+            )
+            played = true
+        } else {
+            animatable.snapTo(targetValue.toFloat())
+        }
+    }
+    return if (played) targetValue else animatable.value.roundToInt()
+}
+
+/**
+ * Summary header numeric text that plays a gentle one-time count-up when first shown.
+ */
+@Composable
+fun AnimatedSummaryNumber(
+    targetValue: Int,
+    modifier: Modifier = Modifier,
+    formatter: (Int) -> String = { it.toString() },
+    style: TextStyle = LocalTextStyle.current,
+    color: Color = Color.Unspecified,
+    fontWeight: FontWeight? = FontWeight.Bold,
+    maxLines: Int = 1,
+    key: Any = Unit
+) {
+    val displayValue = rememberCountUpOnce(targetValue = targetValue, key = key)
+    Text(
+        text = formatter(displayValue),
+        style = style,
+        color = color,
+        fontWeight = fontWeight,
+        maxLines = maxLines,
+        softWrap = false,
+        overflow = TextOverflow.Ellipsis,
+        modifier = modifier
+    )
+}
+

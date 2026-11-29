@@ -103,8 +103,8 @@ fun GlassButton(
                     text = text,
                     style = MaterialTheme.typography.labelLarge,
                     fontWeight = FontWeight.SemiBold,
-                    maxLines = 2,
-                    softWrap = true,
+                    maxLines = 1,
+                    softWrap = false,
                     overflow = TextOverflow.Ellipsis
                 )
             }
@@ -163,8 +163,8 @@ fun GlassButton(
                         style = MaterialTheme.typography.labelLarge,
                         fontWeight = FontWeight.SemiBold,
                         color = alphaTint,
-                        maxLines = 2,
-                        softWrap = true,
+                        maxLines = 1,
+                        softWrap = false,
                         overflow = TextOverflow.Ellipsis
                     )
                 }
@@ -196,8 +196,8 @@ fun GlassButton(
                     text = text,
                     style = MaterialTheme.typography.labelLarge,
                     fontWeight = FontWeight.SemiBold,
-                    maxLines = 2,
-                    softWrap = true,
+                    maxLines = 1,
+                    softWrap = false,
                     overflow = TextOverflow.Ellipsis
                 )
             }
@@ -206,7 +206,8 @@ fun GlassButton(
 }
 
 /**
- * Filter/selection chip enforcing >= 48dp minimum touch height and accessible text contrast.
+ * Filter/selection chip enforcing >= 48dp minimum touch height, single-line label with ellipsis,
+ * and accessible text contrast.
  */
 @Composable
 fun GlassChip(
@@ -280,8 +281,8 @@ fun GlassChip(
                 style = MaterialTheme.typography.labelLarge,
                 fontWeight = if (selected) FontWeight.Bold else FontWeight.Medium,
                 color = if (enabled) textColor else textColor.copy(alpha = 0.45f),
-                maxLines = 2,
-                softWrap = true,
+                maxLines = 1,
+                softWrap = false,
                 overflow = TextOverflow.Ellipsis
             )
         }
@@ -289,7 +290,7 @@ fun GlassChip(
 }
 
 /**
- * Form input field styled cleanly over translucent glass or solid Simple Look surfaces.
+ * Form input field styled cleanly over translucent liquid-glass or solid surfaces.
  */
 @Composable
 fun GlassTextField(

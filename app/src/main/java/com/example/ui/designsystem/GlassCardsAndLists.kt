@@ -40,7 +40,7 @@ import com.example.ui.theme.calmPressFeedback
 /**
  * Primary liquid-glass card container.
  * Uses [GlassSurface] for API 31+ backdrop blur, API 24-30 translucent fallback,
- * and Simple Look solid surface switching.
+ * and solid surface mode when Liquid glass is turned off.
  */
 @Composable
 fun GlassCard(
@@ -176,13 +176,12 @@ fun GlassListItem(
                         overflow = TextOverflow.Ellipsis
                     )
                 }
-                Text(
+                AdaptiveTitleText(
                     text = headline,
                     style = MaterialTheme.typography.titleMedium,
                     color = colors.textPrimary,
-                    maxLines = 2,
-                    softWrap = true,
-                    overflow = TextOverflow.Ellipsis
+                    fontWeight = FontWeight.SemiBold,
+                    maxLines = 2
                 )
                 if (!supportingText.isNullOrBlank()) {
                     Text(
@@ -245,7 +244,7 @@ fun SectionHeader(
     ) {
         val fontScale = androidx.compose.ui.platform.LocalDensity.current.fontScale
         val shouldStack = !actionLabel.isNullOrBlank() && onAction != null &&
-            (maxWidth < 340.dp || fontScale >= 1.25f)
+            AdaptiveLayoutRules.isTightLayout(maxWidth, fontScale)
 
         @Composable
         fun HeaderContent(contentModifier: Modifier) {
@@ -266,14 +265,12 @@ fun SectionHeader(
                     modifier = Modifier.weight(1f),
                     verticalArrangement = Arrangement.spacedBy(2.dp)
                 ) {
-                    Text(
+                    AdaptiveTitleText(
                         text = title,
                         style = MaterialTheme.typography.titleMedium,
                         fontWeight = FontWeight.Bold,
                         color = colors.textPrimary,
                         maxLines = 2,
-                        softWrap = true,
-                        overflow = TextOverflow.Ellipsis,
                         modifier = Modifier
                             .fillMaxWidth()
                             .testTag("section_header_title")

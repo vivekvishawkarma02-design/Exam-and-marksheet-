@@ -182,7 +182,8 @@ fun ErrorState(
 fun LoadingState(
     modifier: Modifier = Modifier,
     itemCount: Int = 3,
-    showHeaderSkeleton: Boolean = true
+    showHeaderSkeleton: Boolean = true,
+    message: String? = null
 ) {
     val spacing = AppTheme.spacing
     val radii = AppTheme.radii
@@ -216,6 +217,14 @@ fun LoadingState(
             .testTag("design_loading_state"),
         verticalArrangement = Arrangement.spacedBy(spacing.md)
     ) {
+        if (!message.isNullOrBlank()) {
+            Text(
+                text = message,
+                style = MaterialTheme.typography.bodyMedium,
+                color = colors.textSecondary,
+                modifier = Modifier.padding(horizontal = spacing.xs)
+            )
+        }
         if (showHeaderSkeleton) {
             Box(
                 modifier = Modifier

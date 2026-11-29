@@ -5,7 +5,10 @@ import androidx.compose.foundation.clickable
 import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.ExperimentalLayoutApi
+import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxWidth
@@ -13,7 +16,6 @@ import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
-import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
@@ -26,18 +28,11 @@ import androidx.compose.material.icons.filled.FactCheck
 import androidx.compose.material.icons.filled.Schedule
 import androidx.compose.material.icons.filled.SwapHoriz
 import androidx.compose.material.icons.filled.Today
-import androidx.compose.material3.Button
-import androidx.compose.material3.Card
-import androidx.compose.material3.CardDefaults
-import androidx.compose.material3.FilterChip
-import androidx.compose.material3.FilterChipDefaults
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
-import androidx.compose.material3.TextButton
 import androidx.compose.material3.minimumInteractiveComponentSize
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
@@ -47,6 +42,7 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
@@ -58,8 +54,17 @@ import com.example.domain.PendingMarksItem
 import com.example.domain.Phase4Validator
 import com.example.domain.Phase6DateUtils
 import com.example.domain.TeacherMyDaySummary
+import com.example.ui.designsystem.AdaptiveLayoutRules
+import com.example.ui.designsystem.AdaptiveTitleText
+import com.example.ui.designsystem.GlassButton
+import com.example.ui.designsystem.GlassButtonVariant
+import com.example.ui.designsystem.GlassCard
+import com.example.ui.designsystem.GlassChip
+import com.example.ui.designsystem.GlassSurface
+import com.example.ui.designsystem.GlassIntensity
 import com.example.ui.theme.AbsentAmber
 import com.example.ui.theme.AbsentAmberContainer
+import com.example.ui.theme.AppTheme
 import com.example.ui.theme.FailRed
 import com.example.ui.theme.FailRedContainer
 import com.example.ui.theme.PassGreen
@@ -74,6 +79,7 @@ import com.example.ui.theme.PassGreenContainer
  * - Class Teacher section quick-jump (Co-Scholastic & Attendance)
  * - Own Pending Marks tasks with 1-tap jump to Marks Entry
  */
+@OptIn(ExperimentalLayoutApi::class)
 @Composable
 fun TeacherMyDayHomeCard(
     uiState: SchoolUiState,
@@ -108,70 +114,87 @@ fun TeacherMyDayHomeCard(
     val canViewMarks = uiState.canView(AppModule.MARKS)
     val canViewTimetable = uiState.canView(AppModule.TIMETABLE)
     val canViewCoScholastic = uiState.canView(AppModule.CO_SCHOLASTIC)
+    val fontScale = LocalDensity.current.fontScale
+    val colors = AppTheme.colors
+    val radii = AppTheme.radii
 
-    Card(
-        shape = RoundedCornerShape(18.dp),
-        colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surface),
-        border = BorderStroke(1.2.dp, MaterialTheme.colorScheme.primary.copy(alpha = 0.35f)),
+    GlassCard(
         modifier = modifier
             .fillMaxWidth()
-            .testTag("teacher_my_day_card")
+            .testTag("teacher_my_day_card"),
+        intensity = GlassIntensity.Prominent
     ) {
-        Column(
-            modifier = Modifier.padding(16.dp),
-            verticalArrangement = Arrangement.spacedBy(12.dp)
-        ) {
-            // Header
-            Row(
-                modifier = Modifier.fillMaxWidth(),
-                verticalAlignment = Alignment.CenterVertically,
-                horizontalArrangement = Arrangement.SpaceBetween
-            ) {
-                Row(
-                    verticalAlignment = Alignment.CenterVertically,
-                    horizontalArrangement = Arrangement.spacedBy(8.dp),
-                    modifier = Modifier.weight(1f)
-                ) {
-                    Surface(
-                        shape = RoundedCornerShape(10.dp),
-                        color = MaterialTheme.colorScheme.primaryContainer,
-                        modifier = Modifier.size(40.dp)
+        Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
+            // Header — stacks action below title on narrow/large-font displays
+            BoxWithConstraints(modifier = Modifier.fillMaxWidth()) {
+                val isTight = AdaptiveLayoutRules.isTightLayout(maxWidth, fontScale)
+                val headerLeading: @Composable (Modifier) -> Unit = { leadMod ->
+                    Row(
+                        verticalAlignment = Alignment.CenterVertically,
+                        horizontalArrangement = Arrangement.spacedBy(10.dp),
+                        modifier = leadMod
                     ) {
-                        Box(contentAlignment = Alignment.Center) {
-                            Icon(
-                                imageVector = Icons.Default.Today,
-                                contentDescription = "My Day",
-                                tint = MaterialTheme.colorScheme.primary,
-                                modifier = Modifier.size(22.dp)
+                        Surface(
+                            shape = RoundedCornerShape(radii.sm),
+                            color = MaterialTheme.colorScheme.primaryContainer,
+                            modifier = Modifier.size(40.dp)
+                        ) {
+                            Box(contentAlignment = Alignment.Center) {
+                                Icon(
+                                    imageVector = Icons.Filled.Today,
+                                    contentDescription = "My Day",
+                                    tint = MaterialTheme.colorScheme.primary,
+                                    modifier = Modifier.size(22.dp)
+                                )
+                            }
+                        }
+                        Column(modifier = Modifier.weight(1f)) {
+                            AdaptiveTitleText(
+                                text = "My Day • ${summary.dayOfWeek.fullLabel}",
+                                style = MaterialTheme.typography.titleMedium,
+                                fontWeight = FontWeight.Bold,
+                                color = colors.primaryAccent
+                            )
+                            Text(
+                                text = "${summary.teacher.name}  •  ${summary.dateIso}",
+                                style = MaterialTheme.typography.bodySmall,
+                                color = colors.textSecondary,
+                                maxLines = 1,
+                                overflow = TextOverflow.Ellipsis
                             )
                         }
                     }
-                    Column(modifier = Modifier.weight(1f)) {
-                        Text(
-                            text = "My Day • ${summary.dayOfWeek.fullLabel}",
-                            style = MaterialTheme.typography.titleMedium,
-                            fontWeight = FontWeight.Bold,
-                            color = MaterialTheme.colorScheme.primary
-                        )
-                        Text(
-                            text = "${summary.teacher.name}  •  ${summary.dateIso}",
-                            style = MaterialTheme.typography.bodySmall,
-                            color = MaterialTheme.colorScheme.onSurfaceVariant,
-                            maxLines = 1,
-                            overflow = TextOverflow.Ellipsis
-                        )
-                    }
                 }
-                if (canViewTimetable) {
-                    TextButton(
-                        onClick = onOpenTimetable,
-                        modifier = Modifier
-                            .minimumInteractiveComponentSize()
-                            .testTag("my_day_open_timetable_button")
+                if (isTight || !canViewTimetable) {
+                    Column(
+                        modifier = Modifier.fillMaxWidth(),
+                        verticalArrangement = Arrangement.spacedBy(8.dp)
                     ) {
-                        Icon(Icons.Default.CalendarMonth, contentDescription = null, modifier = Modifier.size(16.dp))
-                        Spacer(modifier = Modifier.width(4.dp))
-                        Text("Full View")
+                        headerLeading(Modifier.fillMaxWidth())
+                        if (canViewTimetable) {
+                            GlassButton(
+                                text = "Full View",
+                                onClick = onOpenTimetable,
+                                variant = GlassButtonVariant.Secondary,
+                                leadingIcon = Icons.Filled.CalendarMonth,
+                                modifier = Modifier.testTag("my_day_open_timetable_button")
+                            )
+                        }
+                    }
+                } else {
+                    Row(
+                        modifier = Modifier.fillMaxWidth(),
+                        verticalAlignment = Alignment.CenterVertically,
+                        horizontalArrangement = Arrangement.spacedBy(8.dp)
+                    ) {
+                        headerLeading(Modifier.weight(1f))
+                        GlassButton(
+                            text = "Full View",
+                            onClick = onOpenTimetable,
+                            variant = GlassButtonVariant.Text,
+                            leadingIcon = Icons.Filled.CalendarMonth,
+                            modifier = Modifier.testTag("my_day_open_timetable_button")
+                        )
                     }
                 }
             }
@@ -208,7 +231,7 @@ fun TeacherMyDayHomeCard(
             // 1. Today's Substitutions Assigned to Me
             if (summary.todaySubstitutions.isNotEmpty()) {
                 Surface(
-                    shape = RoundedCornerShape(12.dp),
+                    shape = RoundedCornerShape(radii.md),
                     color = AbsentAmberContainer.copy(alpha = 0.72f),
                     border = BorderStroke(1.dp, AbsentAmber.copy(alpha = 0.45f)),
                     modifier = Modifier
@@ -224,12 +247,12 @@ fun TeacherMyDayHomeCard(
                             horizontalArrangement = Arrangement.spacedBy(6.dp)
                         ) {
                             Icon(
-                                imageVector = Icons.Default.SwapHoriz,
+                                imageVector = Icons.Filled.SwapHoriz,
                                 contentDescription = "Substitutions",
                                 tint = AbsentAmber,
                                 modifier = Modifier.size(18.dp)
                             )
-                            Text(
+                            AdaptiveTitleText(
                                 text = "Today's Substitutions Assigned to You (${summary.todaySubstitutions.size})",
                                 style = MaterialTheme.typography.titleSmall,
                                 fontWeight = FontWeight.Bold,
@@ -245,30 +268,56 @@ fun TeacherMyDayHomeCard(
 
             // 2. Today's Timetable / Weekly Timetable Switcher
             Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                Row(
-                    modifier = Modifier.fillMaxWidth(),
-                    verticalAlignment = Alignment.CenterVertically,
-                    horizontalArrangement = Arrangement.SpaceBetween
-                ) {
-                    Text(
-                        text = if (showWeeklySchedule) "Weekly Timetable" else "Today's Timetable",
-                        style = MaterialTheme.typography.titleSmall,
-                        fontWeight = FontWeight.Bold,
-                        color = MaterialTheme.colorScheme.onSurface
-                    )
-                    Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
-                        FilterChip(
-                            selected = !showWeeklySchedule,
-                            onClick = { showWeeklySchedule = false },
-                            label = { Text("Today") },
-                            modifier = Modifier.testTag("my_day_toggle_today")
-                        )
-                        FilterChip(
-                            selected = showWeeklySchedule,
-                            onClick = { showWeeklySchedule = true },
-                            label = { Text("Weekly") },
-                            modifier = Modifier.testTag("my_day_toggle_weekly")
-                        )
+                BoxWithConstraints(modifier = Modifier.fillMaxWidth()) {
+                    val isTight = AdaptiveLayoutRules.isTightLayout(maxWidth, fontScale)
+                    val title = if (showWeeklySchedule) "Weekly Timetable" else "Today's Timetable"
+                    val toggleRow: @Composable () -> Unit = {
+                        FlowRow(
+                            horizontalArrangement = Arrangement.spacedBy(8.dp),
+                            verticalArrangement = Arrangement.spacedBy(6.dp)
+                        ) {
+                            GlassChip(
+                                label = "Today",
+                                selected = !showWeeklySchedule,
+                                onClick = { showWeeklySchedule = false },
+                                modifier = Modifier.testTag("my_day_toggle_today")
+                            )
+                            GlassChip(
+                                label = "Weekly",
+                                selected = showWeeklySchedule,
+                                onClick = { showWeeklySchedule = true },
+                                modifier = Modifier.testTag("my_day_toggle_weekly")
+                            )
+                        }
+                    }
+                    if (isTight) {
+                        Column(
+                            modifier = Modifier.fillMaxWidth(),
+                            verticalArrangement = Arrangement.spacedBy(8.dp)
+                        ) {
+                            AdaptiveTitleText(
+                                text = title,
+                                style = MaterialTheme.typography.titleSmall,
+                                fontWeight = FontWeight.Bold,
+                                color = colors.textPrimary
+                            )
+                            toggleRow()
+                        }
+                    } else {
+                        Row(
+                            modifier = Modifier.fillMaxWidth(),
+                            verticalAlignment = Alignment.CenterVertically,
+                            horizontalArrangement = Arrangement.SpaceBetween
+                        ) {
+                            AdaptiveTitleText(
+                                text = title,
+                                style = MaterialTheme.typography.titleSmall,
+                                fontWeight = FontWeight.Bold,
+                                color = colors.textPrimary,
+                                modifier = Modifier.weight(1f)
+                            )
+                            toggleRow()
+                        }
                     }
                 }
 
@@ -281,14 +330,10 @@ fun TeacherMyDayHomeCard(
                     ) {
                         DayOfWeekCode.entries.filter { it != DayOfWeekCode.SUN }.forEach { day ->
                             val count = summary.weeklyPeriodsByDay[day].orEmpty().size
-                            FilterChip(
+                            GlassChip(
+                                label = "${day.shortLabel} ($count)",
                                 selected = selectedWeekDay == day,
                                 onClick = { selectedWeekDay = day },
-                                label = { Text("${day.shortLabel} ($count)") },
-                                colors = FilterChipDefaults.filterChipColors(
-                                    selectedContainerColor = MaterialTheme.colorScheme.primary,
-                                    selectedLabelColor = MaterialTheme.colorScheme.onPrimary
-                                ),
                                 modifier = Modifier.testTag("my_day_week_${day.wireValue}")
                             )
                         }
@@ -302,9 +347,9 @@ fun TeacherMyDayHomeCard(
                 }
 
                 if (periodsToDisplay.isEmpty()) {
-                    Surface(
-                        shape = RoundedCornerShape(10.dp),
-                        color = MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.5f),
+                    GlassSurface(
+                        shape = RoundedCornerShape(radii.sm),
+                        intensity = GlassIntensity.Subtle,
                         modifier = Modifier.fillMaxWidth()
                     ) {
                         Text(
@@ -314,7 +359,7 @@ fun TeacherMyDayHomeCard(
                                 "No regular periods scheduled for today (${summary.dayOfWeek.fullLabel})."
                             },
                             style = MaterialTheme.typography.bodySmall,
-                            color = MaterialTheme.colorScheme.onSurfaceVariant,
+                            color = colors.textSecondary,
                             modifier = Modifier.padding(12.dp)
                         )
                     }
@@ -329,9 +374,9 @@ fun TeacherMyDayHomeCard(
 
             // 3. Class Teacher Sections (if any)
             if (summary.classTeacherSections.isNotEmpty() && canViewCoScholastic) {
-                HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant)
-                Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
-                    Text(
+                HorizontalDivider(color = colors.solidBorder)
+                Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                    AdaptiveTitleText(
                         text = "My Class Teacher Section(s)",
                         style = MaterialTheme.typography.titleSmall,
                         fontWeight = FontWeight.Bold,
@@ -344,16 +389,13 @@ fun TeacherMyDayHomeCard(
                         horizontalArrangement = Arrangement.spacedBy(8.dp)
                     ) {
                         summary.classTeacherSections.forEach { (schId, cls, sec) ->
-                            OutlinedButton(
+                            GlassButton(
+                                text = "Class $cls-$sec • Co-Scholastic & Att.",
                                 onClick = { onOpenCoScholasticForSection(schId, cls, sec) },
-                                modifier = Modifier
-                                    .heightIn(min = 48.dp)
-                                    .testTag("my_day_ct_section_${cls}_$sec")
-                            ) {
-                                Icon(Icons.Default.FactCheck, contentDescription = null, modifier = Modifier.size(16.dp))
-                                Spacer(modifier = Modifier.width(6.dp))
-                                Text("Class $cls-$sec • Co-Scholastic & Att.")
-                            }
+                                variant = GlassButtonVariant.Secondary,
+                                leadingIcon = Icons.Filled.FactCheck,
+                                modifier = Modifier.testTag("my_day_ct_section_${cls}_$sec")
+                            )
                         }
                     }
                 }
@@ -361,31 +403,54 @@ fun TeacherMyDayHomeCard(
 
             // 4. My Pending Marks Tasks
             if (canViewMarks) {
-                HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant)
-                Row(
-                    modifier = Modifier.fillMaxWidth(),
-                    verticalAlignment = Alignment.CenterVertically,
-                    horizontalArrangement = Arrangement.SpaceBetween
-                ) {
-                    Text(
-                        text = "My Pending Marks (${summary.pendingMarksTasks.size})",
-                        style = MaterialTheme.typography.titleSmall,
-                        fontWeight = FontWeight.Bold,
-                        color = MaterialTheme.colorScheme.onSurface
-                    )
-                    TextButton(
-                        onClick = onOpenPendingMarks,
-                        modifier = Modifier
-                            .minimumInteractiveComponentSize()
-                            .testTag("my_day_view_all_pending_button")
-                    ) {
-                        Text("View All")
+                HorizontalDivider(color = colors.solidBorder)
+                BoxWithConstraints(modifier = Modifier.fillMaxWidth()) {
+                    val isTight = AdaptiveLayoutRules.isTightLayout(maxWidth, fontScale)
+                    val pendingTitle = "My Pending Marks (${summary.pendingMarksTasks.size})"
+                    if (isTight) {
+                        Column(
+                            modifier = Modifier.fillMaxWidth(),
+                            verticalArrangement = Arrangement.spacedBy(6.dp)
+                        ) {
+                            AdaptiveTitleText(
+                                text = pendingTitle,
+                                style = MaterialTheme.typography.titleSmall,
+                                fontWeight = FontWeight.Bold,
+                                color = colors.textPrimary
+                            )
+                            GlassButton(
+                                text = "View All",
+                                onClick = onOpenPendingMarks,
+                                variant = GlassButtonVariant.Text,
+                                modifier = Modifier.testTag("my_day_view_all_pending_button")
+                            )
+                        }
+                    } else {
+                        Row(
+                            modifier = Modifier.fillMaxWidth(),
+                            verticalAlignment = Alignment.CenterVertically,
+                            horizontalArrangement = Arrangement.SpaceBetween
+                        ) {
+                            AdaptiveTitleText(
+                                text = pendingTitle,
+                                style = MaterialTheme.typography.titleSmall,
+                                fontWeight = FontWeight.Bold,
+                                color = colors.textPrimary,
+                                modifier = Modifier.weight(1f)
+                            )
+                            GlassButton(
+                                text = "View All",
+                                onClick = onOpenPendingMarks,
+                                variant = GlassButtonVariant.Text,
+                                modifier = Modifier.testTag("my_day_view_all_pending_button")
+                            )
+                        }
                     }
                 }
 
                 if (summary.pendingMarksTasks.isEmpty()) {
                     Surface(
-                        shape = RoundedCornerShape(10.dp),
+                        shape = RoundedCornerShape(radii.sm),
                         color = PassGreenContainer.copy(alpha = 0.7f),
                         modifier = Modifier.fillMaxWidth()
                     ) {
@@ -394,7 +459,7 @@ fun TeacherMyDayHomeCard(
                             verticalAlignment = Alignment.CenterVertically,
                             horizontalArrangement = Arrangement.spacedBy(8.dp)
                         ) {
-                            Icon(Icons.Default.CheckCircle, contentDescription = null, tint = PassGreen, modifier = Modifier.size(18.dp))
+                            Icon(Icons.Filled.CheckCircle, contentDescription = null, tint = PassGreen, modifier = Modifier.size(18.dp))
                             Text(
                                 text = "All assigned class-subject marks are up to date!",
                                 style = MaterialTheme.typography.bodySmall,
@@ -406,47 +471,48 @@ fun TeacherMyDayHomeCard(
                 } else {
                     Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
                         summary.pendingMarksTasks.take(4).forEach { item ->
-                            Surface(
-                                shape = RoundedCornerShape(10.dp),
-                                color = MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.45f),
-                                border = BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant),
+                            GlassSurface(
+                                shape = RoundedCornerShape(radii.sm),
+                                intensity = GlassIntensity.Subtle,
                                 modifier = Modifier
                                     .fillMaxWidth()
+                                    .heightIn(min = 48.dp)
                                     .minimumInteractiveComponentSize()
                                     .clickable { onOpenMarksForItem(item) }
                                     .testTag("my_day_pending_${item.className}_${item.section}_${item.subjectName}_${item.exam.name}")
                             ) {
                                 Row(
-                                    modifier = Modifier.padding(horizontal = 10.dp, vertical = 8.dp),
+                                    modifier = Modifier.padding(horizontal = 12.dp, vertical = 10.dp),
                                     verticalAlignment = Alignment.CenterVertically,
                                     horizontalArrangement = Arrangement.spacedBy(8.dp)
                                 ) {
                                     Icon(
-                                        imageVector = Icons.Default.EditNote,
+                                        imageVector = Icons.Filled.EditNote,
                                         contentDescription = "Enter marks",
-                                        tint = MaterialTheme.colorScheme.primary,
+                                        tint = colors.primaryAccent,
                                         modifier = Modifier.size(20.dp)
                                     )
                                     Column(modifier = Modifier.weight(1f)) {
-                                        Text(
+                                        AdaptiveTitleText(
                                             text = "Class ${item.className}-${item.section} • ${item.subjectName} (${item.exam.label})",
                                             style = MaterialTheme.typography.labelLarge,
                                             fontWeight = FontWeight.SemiBold,
-                                            maxLines = 1,
-                                            overflow = TextOverflow.Ellipsis
+                                            color = colors.textPrimary
                                         )
                                         Text(
                                             text = "${item.enteredStudents} of ${item.totalStudents} entered" +
                                                 if (isMultiSchoolTeacher) " • ${item.schoolName}" else "",
                                             style = MaterialTheme.typography.bodySmall,
-                                            color = MaterialTheme.colorScheme.onSurfaceVariant
+                                            color = colors.textSecondary
                                         )
                                     }
                                     Text(
                                         text = "Enter",
                                         style = MaterialTheme.typography.labelMedium,
                                         fontWeight = FontWeight.Bold,
-                                        color = MaterialTheme.colorScheme.primary
+                                        color = colors.primaryAccent,
+                                        maxLines = 1,
+                                        softWrap = false
                                     )
                                 }
                             }
@@ -455,7 +521,7 @@ fun TeacherMyDayHomeCard(
                             Text(
                                 text = "+${summary.pendingMarksTasks.size - 4} more pending task(s). Tap View All to filter.",
                                 style = MaterialTheme.typography.labelSmall,
-                                color = MaterialTheme.colorScheme.onSurfaceVariant
+                                color = colors.textSecondary
                             )
                         }
                     }
@@ -471,12 +537,14 @@ private fun MyDayPeriodRow(
     showSchool: Boolean
 ) {
     val timeText = "${Phase4Validator.formatMinutes(item.startMinutes)}–${Phase4Validator.formatMinutes(item.endMinutes)}"
+    val colors = AppTheme.colors
+    val radii = AppTheme.radii
     Surface(
-        shape = RoundedCornerShape(10.dp),
-        color = if (item.isSubstitution) MaterialTheme.colorScheme.surface else MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.45f),
+        shape = RoundedCornerShape(radii.sm),
+        color = if (item.isSubstitution) MaterialTheme.colorScheme.surface else colors.glassTintSubtle,
         border = BorderStroke(
             1.dp,
-            if (item.isSubstitution) AbsentAmber.copy(alpha = 0.5f) else MaterialTheme.colorScheme.outlineVariant
+            if (item.isSubstitution) AbsentAmber.copy(alpha = 0.5f) else colors.glassSubtleBorder
         ),
         modifier = Modifier.fillMaxWidth()
     ) {
@@ -487,31 +555,33 @@ private fun MyDayPeriodRow(
         ) {
             Column(horizontalAlignment = Alignment.CenterHorizontally) {
                 Icon(
-                    imageVector = Icons.Default.Schedule,
+                    imageVector = Icons.Filled.Schedule,
                     contentDescription = null,
-                    tint = if (item.isSubstitution) AbsentAmber else MaterialTheme.colorScheme.primary,
+                    tint = if (item.isSubstitution) AbsentAmber else colors.primaryAccent,
                     modifier = Modifier.size(16.dp)
                 )
                 Text(
                     text = item.slotLabel,
                     style = MaterialTheme.typography.labelSmall,
                     fontWeight = FontWeight.Bold,
-                    color = MaterialTheme.colorScheme.onSurface
+                    color = colors.textPrimary,
+                    maxLines = 1,
+                    softWrap = false
                 )
                 Text(
                     text = timeText,
                     style = MaterialTheme.typography.labelSmall,
-                    color = MaterialTheme.colorScheme.onSurfaceVariant
+                    color = colors.textSecondary,
+                    maxLines = 1,
+                    softWrap = false
                 )
             }
             Column(modifier = Modifier.weight(1f)) {
-                Text(
+                AdaptiveTitleText(
                     text = "Class ${item.className}-${item.section}  •  ${item.subjectName}",
                     style = MaterialTheme.typography.titleSmall,
                     fontWeight = FontWeight.SemiBold,
-                    color = MaterialTheme.colorScheme.onSurface,
-                    maxLines = 1,
-                    overflow = TextOverflow.Ellipsis
+                    color = colors.textPrimary
                 )
                 val subtitle = buildString {
                     if (showSchool) append(item.schoolName)
@@ -524,8 +594,8 @@ private fun MyDayPeriodRow(
                     Text(
                         text = subtitle,
                         style = MaterialTheme.typography.bodySmall,
-                        color = if (item.isSubstitution) AbsentAmber else MaterialTheme.colorScheme.onSurfaceVariant,
-                        maxLines = 1,
+                        color = if (item.isSubstitution) AbsentAmber else colors.textSecondary,
+                        maxLines = 2,
                         overflow = TextOverflow.Ellipsis
                     )
                 }
@@ -549,13 +619,17 @@ private fun MyDayMetricPill(
             Text(
                 text = label,
                 style = MaterialTheme.typography.labelSmall,
-                color = content.copy(alpha = 0.8f)
+                color = content.copy(alpha = 0.8f),
+                maxLines = 1,
+                softWrap = false
             )
             Text(
                 text = value,
                 style = MaterialTheme.typography.labelLarge,
                 fontWeight = FontWeight.Bold,
-                color = content
+                color = content,
+                maxLines = 1,
+                softWrap = false
             )
         }
     }
@@ -582,104 +656,111 @@ fun AdminPendingMarksSummaryCard(
         uiState.pendingMarksExamSummaries()
     }
     val totalPendingTasks = remember(examSummaries) { examSummaries.sumOf { it.pendingTaskCount } }
+    val fontScale = LocalDensity.current.fontScale
+    val colors = AppTheme.colors
+    val radii = AppTheme.radii
 
-    Card(
-        shape = RoundedCornerShape(16.dp),
-        colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surface),
-        border = BorderStroke(
-            1.dp,
-            if (totalPendingTasks > 0) AbsentAmber.copy(alpha = 0.55f) else MaterialTheme.colorScheme.outlineVariant
-        ),
+    GlassCard(
         modifier = modifier
             .fillMaxWidth()
             .testTag("admin_pending_marks_summary_card")
     ) {
-        Column(
-            modifier = Modifier.padding(14.dp),
-            verticalArrangement = Arrangement.spacedBy(10.dp)
-        ) {
+        Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
             Row(
-                modifier = Modifier.fillMaxWidth(),
                 verticalAlignment = Alignment.CenterVertically,
-                horizontalArrangement = Arrangement.SpaceBetween
+                horizontalArrangement = Arrangement.spacedBy(10.dp),
+                modifier = Modifier.fillMaxWidth()
             ) {
-                Row(
-                    verticalAlignment = Alignment.CenterVertically,
-                    horizontalArrangement = Arrangement.spacedBy(8.dp),
-                    modifier = Modifier.weight(1f)
-                ) {
-                    Icon(
-                        imageVector = Icons.Default.AssignmentLate,
-                        contentDescription = "Pending marks summary",
-                        tint = if (totalPendingTasks > 0) AbsentAmber else PassGreen,
-                        modifier = Modifier.size(22.dp)
+                Icon(
+                    imageVector = Icons.Filled.AssignmentLate,
+                    contentDescription = "Pending marks summary",
+                    tint = if (totalPendingTasks > 0) AbsentAmber else PassGreen,
+                    modifier = Modifier.size(22.dp)
+                )
+                Column(modifier = Modifier.weight(1f)) {
+                    AdaptiveTitleText(
+                        text = "Marks Pending by Exam",
+                        style = MaterialTheme.typography.titleMedium,
+                        fontWeight = FontWeight.Bold,
+                        color = colors.primaryAccent
                     )
-                    Column {
-                        Text(
-                            text = "Marks Pending by Exam",
-                            style = MaterialTheme.typography.titleMedium,
-                            fontWeight = FontWeight.Bold,
-                            color = MaterialTheme.colorScheme.primary
-                        )
-                        Text(
-                            text = if (totalPendingTasks > 0) {
-                                "$totalPendingTasks incomplete class-subject mark sheet(s) across ${uiState.filter.session}"
-                            } else {
-                                "All exam marks entered for ${uiState.filter.session}"
-                            },
-                            style = MaterialTheme.typography.bodySmall,
-                            color = MaterialTheme.colorScheme.onSurfaceVariant
-                        )
-                    }
+                    Text(
+                        text = if (totalPendingTasks > 0) {
+                            "$totalPendingTasks incomplete class-subject mark sheet(s) across ${uiState.filter.session}"
+                        } else {
+                            "All exam marks entered for ${uiState.filter.session}"
+                        },
+                        style = MaterialTheme.typography.bodySmall,
+                        color = colors.textSecondary
+                    )
                 }
             }
 
-            Row(
-                modifier = Modifier.fillMaxWidth(),
-                horizontalArrangement = Arrangement.spacedBy(8.dp)
-            ) {
-                examSummaries.forEach { sum ->
-                    val hasPending = sum.pendingTaskCount > 0
-                    Surface(
-                        shape = RoundedCornerShape(10.dp),
-                        color = if (hasPending) AbsentAmberContainer else PassGreenContainer,
-                        modifier = Modifier
-                            .weight(1f)
-                            .clickable(onClick = onOpenPendingMarks)
-                            .testTag("admin_pending_tile_${sum.exam.name}")
-                    ) {
-                        Column(
-                            modifier = Modifier.padding(horizontal = 6.dp, vertical = 8.dp),
-                            horizontalAlignment = Alignment.CenterHorizontally
+            // 2x2 grid on narrow or large-font displays; 4-up row on wider displays
+            BoxWithConstraints(modifier = Modifier.fillMaxWidth()) {
+                val isTight = AdaptiveLayoutRules.isTightLayout(maxWidth, fontScale)
+                val columns = if (isTight) 2 else examSummaries.size.coerceAtLeast(1)
+                Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                    examSummaries.chunked(columns).forEach { rowItems ->
+                        Row(
+                            modifier = Modifier.fillMaxWidth(),
+                            horizontalArrangement = Arrangement.spacedBy(8.dp)
                         ) {
-                            Text(
-                                text = sum.exam.label,
-                                style = MaterialTheme.typography.labelSmall,
-                                color = if (hasPending) Color(0xFF4E2D00) else PassGreen,
-                                maxLines = 1,
-                                overflow = TextOverflow.Ellipsis
-                            )
-                            Spacer(modifier = Modifier.height(2.dp))
-                            Text(
-                                text = sum.pendingTaskCount.toString(),
-                                style = MaterialTheme.typography.titleMedium,
-                                fontWeight = FontWeight.Bold,
-                                color = if (hasPending) AbsentAmber else PassGreen
-                            )
+                            rowItems.forEach { sum ->
+                                val hasPending = sum.pendingTaskCount > 0
+                                Surface(
+                                    shape = RoundedCornerShape(radii.sm),
+                                    color = if (hasPending) AbsentAmberContainer else PassGreenContainer,
+                                    modifier = Modifier
+                                        .weight(1f)
+                                        .heightIn(min = 52.dp)
+                                        .minimumInteractiveComponentSize()
+                                        .clickable(onClick = onOpenPendingMarks)
+                                        .testTag("admin_pending_tile_${sum.exam.name}")
+                                ) {
+                                    Column(
+                                        modifier = Modifier.padding(horizontal = 8.dp, vertical = 8.dp),
+                                        horizontalAlignment = Alignment.CenterHorizontally,
+                                        verticalArrangement = Arrangement.Center
+                                    ) {
+                                        Text(
+                                            text = sum.exam.label,
+                                            style = MaterialTheme.typography.labelSmall,
+                                            color = if (hasPending) Color(0xFF4E2D00) else PassGreen,
+                                            maxLines = 1,
+                                            softWrap = false,
+                                            overflow = TextOverflow.Ellipsis
+                                        )
+                                        Spacer(modifier = Modifier.height(2.dp))
+                                        Text(
+                                            text = sum.pendingTaskCount.toString(),
+                                            style = MaterialTheme.typography.titleMedium,
+                                            fontWeight = FontWeight.Bold,
+                                            color = if (hasPending) AbsentAmber else PassGreen,
+                                            maxLines = 1,
+                                            softWrap = false
+                                        )
+                                    }
+                                }
+                            }
+                            if (rowItems.size < columns) {
+                                repeat(columns - rowItems.size) {
+                                    Spacer(modifier = Modifier.weight(1f))
+                                }
+                            }
                         }
                     }
                 }
             }
 
-            Button(
+            GlassButton(
+                text = "Open Marks Pending List & Reminders",
                 onClick = onOpenPendingMarks,
+                variant = GlassButtonVariant.Primary,
                 modifier = Modifier
                     .fillMaxWidth()
-                    .heightIn(min = 48.dp)
                     .testTag("admin_open_pending_marks_button")
-            ) {
-                Text("Open Marks Pending List & Reminders")
-            }
+            )
         }
     }
 }
@@ -699,30 +780,27 @@ fun TeacherMyExamDutiesHomeCard(
     val upcoming = remember(duties, todayIso) {
         duties.filter { it.dateIso >= todayIso }.ifEmpty { duties }.take(8)
     }
-    Card(
-        shape = RoundedCornerShape(16.dp),
-        colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surface),
-        border = BorderStroke(1.2.dp, MaterialTheme.colorScheme.tertiary.copy(alpha = 0.45f)),
+    val colors = AppTheme.colors
+    val radii = AppTheme.radii
+
+    GlassCard(
         modifier = modifier
             .fillMaxWidth()
             .testTag("teacher_my_exam_duties_card")
     ) {
-        Column(
-            modifier = Modifier.padding(14.dp),
-            verticalArrangement = Arrangement.spacedBy(8.dp)
-        ) {
+        Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
             Row(
                 verticalAlignment = Alignment.CenterVertically,
                 horizontalArrangement = Arrangement.spacedBy(8.dp)
             ) {
                 Icon(
-                    imageVector = Icons.Default.AssignmentInd,
+                    imageVector = Icons.Filled.AssignmentInd,
                     contentDescription = "My exam duties",
                     tint = MaterialTheme.colorScheme.tertiary,
                     modifier = Modifier.size(22.dp)
                 )
                 Column(modifier = Modifier.weight(1f)) {
-                    Text(
+                    AdaptiveTitleText(
                         text = p10Label(isHindi, "मेरी परीक्षा ड्यूटी (My Exam Duties)", "My Exam Duties"),
                         style = MaterialTheme.typography.titleMedium,
                         fontWeight = FontWeight.Bold,
@@ -735,16 +813,16 @@ fun TeacherMyExamDutiesHomeCard(
                             "${duties.size} invigilator duty slot(s) assigned"
                         ),
                         style = MaterialTheme.typography.bodySmall,
-                        color = MaterialTheme.colorScheme.onSurfaceVariant
+                        color = colors.textSecondary
                     )
                 }
             }
-            HorizontalDivider()
+            HorizontalDivider(color = colors.solidBorder)
             upcoming.forEach { d ->
                 val isToday = d.dateIso == todayIso
                 Surface(
-                    shape = RoundedCornerShape(10.dp),
-                    color = if (isToday) AbsentAmberContainer.copy(alpha = 0.7f) else MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.45f)
+                    shape = RoundedCornerShape(radii.sm),
+                    color = if (isToday) AbsentAmberContainer.copy(alpha = 0.7f) else colors.glassTintSubtle
                 ) {
                     Row(
                         modifier = Modifier
@@ -758,12 +836,12 @@ fun TeacherMyExamDutiesHomeCard(
                                 text = "${d.dateIso} • ${d.startTime}-${d.endTime}" + if (isToday) " (TODAY)" else "",
                                 style = MaterialTheme.typography.labelLarge,
                                 fontWeight = FontWeight.Bold,
-                                color = if (isToday) Color(0xFF4E2D00) else MaterialTheme.colorScheme.primary
+                                color = if (isToday) Color(0xFF4E2D00) else colors.primaryAccent
                             )
                             Text(
                                 text = "${d.examTitle} — ${d.roomName}",
                                 style = MaterialTheme.typography.bodySmall,
-                                color = MaterialTheme.colorScheme.onSurface
+                                color = colors.textPrimary
                             )
                         }
                     }
@@ -772,4 +850,3 @@ fun TeacherMyExamDutiesHomeCard(
         }
     }
 }
-

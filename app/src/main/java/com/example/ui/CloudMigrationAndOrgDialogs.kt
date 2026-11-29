@@ -3,35 +3,45 @@ package com.example.ui
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.foundation.BorderStroke
+import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxWidth
-import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.CheckCircle
+import androidx.compose.material.icons.filled.Close
 import androidx.compose.material.icons.filled.CloudDone
 import androidx.compose.material.icons.filled.CloudOff
 import androidx.compose.material.icons.filled.CloudSync
 import androidx.compose.material.icons.filled.CloudUpload
 import androidx.compose.material.icons.filled.Download
+import androidx.compose.material.icons.filled.ErrorOutline
+import androidx.compose.material.icons.filled.History
+import androidx.compose.material.icons.filled.Info
+import androidx.compose.material.icons.filled.Visibility
+import androidx.compose.material.icons.filled.VisibilityOff
 import androidx.compose.material.icons.filled.WarningAmber
-import androidx.compose.material3.AlertDialog
-import androidx.compose.material3.Button
-import androidx.compose.material3.ButtonDefaults
+import androidx.compose.material.icons.filled.WifiOff
+import androidx.compose.material3.Checkbox
+import androidx.compose.material3.CheckboxDefaults
+import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
+import androidx.compose.material3.IconButton
 import androidx.compose.material3.LinearProgressIndicator
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.OutlinedButton
-import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
+import androidx.compose.material3.minimumInteractiveComponentSize
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
@@ -41,34 +51,11 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.text.font.FontWeight
-import androidx.compose.ui.unit.dp
-import androidx.compose.foundation.clickable
-import androidx.compose.foundation.layout.Box
-import androidx.compose.foundation.layout.heightIn
-import androidx.compose.foundation.lazy.LazyColumn
-import androidx.compose.foundation.lazy.items
-import androidx.compose.foundation.text.KeyboardOptions
-import androidx.compose.material.icons.filled.Close
-import androidx.compose.material.icons.filled.ErrorOutline
-import androidx.compose.material.icons.filled.History
-import androidx.compose.material.icons.filled.Info
-import androidx.compose.material.icons.filled.Refresh
-import androidx.compose.material.icons.filled.Visibility
-import androidx.compose.material.icons.filled.VisibilityOff
-import androidx.compose.material.icons.filled.WifiOff
-import androidx.compose.material3.CircularProgressIndicator
-import androidx.compose.material3.HorizontalDivider
-import androidx.compose.material3.IconButton
-import androidx.compose.material3.minimumInteractiveComponentSize
 import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.text.input.PasswordVisualTransformation
 import androidx.compose.ui.text.input.VisualTransformation
-import androidx.compose.ui.window.DialogProperties
 import androidx.compose.ui.text.style.TextOverflow
-import androidx.compose.foundation.rememberScrollState
-import androidx.compose.foundation.verticalScroll
-import androidx.compose.material3.Checkbox
-import androidx.compose.material3.CheckboxDefaults
+import androidx.compose.ui.unit.dp
 import com.example.data.cloud.CloudMarkEditLog
 import com.example.data.cloud.CloudMembershipEntry
 import com.example.data.cloud.LocalMigrationSummary
@@ -81,8 +68,13 @@ import com.example.domain.OfflineSyncEngine
 import com.example.domain.OrgAccessEvaluator
 import com.example.domain.SyncStatus
 import com.example.domain.SyncUiState
+import com.example.ui.designsystem.GlassButton
+import com.example.ui.designsystem.GlassButtonVariant
+import com.example.ui.designsystem.GlassDialog
+import com.example.ui.designsystem.GlassTextField
 import com.example.ui.theme.AbsentAmber
 import com.example.ui.theme.AbsentAmberContainer
+import com.example.ui.theme.AppTheme
 import com.example.ui.theme.FailRed
 import com.example.ui.theme.FailRedContainer
 import com.example.ui.theme.PassGreen
@@ -286,119 +278,88 @@ fun SyncStatusDetailDialog(
         }
     }
 
-    AlertDialog(
+    val needsRetry = syncUiState.status == SyncStatus.ERROR || syncUiState.pendingCount > 0
+    val statusIcon = when (syncUiState.status) {
+        SyncStatus.ONLINE -> Icons.Default.CloudDone
+        SyncStatus.OFFLINE -> Icons.Default.CloudOff
+        SyncStatus.SYNCING -> Icons.Default.CloudSync
+        SyncStatus.ERROR -> Icons.Default.ErrorOutline
+    }
+
+    GlassDialog(
         onDismissRequest = onDismiss,
-        title = {
-            Row(
-                verticalAlignment = Alignment.CenterVertically,
-                horizontalArrangement = Arrangement.spacedBy(8.dp)
+        title = "Offline & Cloud Sync",
+        icon = statusIcon,
+        confirmLabel = if (needsRetry) "Retry Sync" else "Close",
+        onConfirm = {
+            if (needsRetry) onRetrySync()
+            onDismiss()
+        },
+        dismissLabel = if (syncUiState.status == SyncStatus.ERROR) "Dismiss Error" else null,
+        onDismiss = if (syncUiState.status == SyncStatus.ERROR) {
+            {
+                onClearError()
+                onDismiss()
+            }
+        } else null,
+        confirmTestTag = if (needsRetry) "sync_dialog_retry_button" else "glass_dialog_confirm"
+    ) {
+        val colors = AppTheme.colors
+        Text(
+            text = when (syncUiState.status) {
+                SyncStatus.ONLINE -> "Connected and up to date with Google Cloud Firestore."
+                SyncStatus.OFFLINE -> "You are offline. All marks, student edits, attendance, and co-scholastic changes save immediately on this phone and upload automatically in order when internet returns."
+                SyncStatus.SYNCING -> "Uploading ${syncUiState.pendingCount} pending change(s) to the cloud in order…"
+                SyncStatus.ERROR -> "A sync error occurred while uploading changes to the cloud."
+            },
+            style = MaterialTheme.typography.bodyMedium,
+            color = colors.textPrimary
+        )
+
+        if (!syncUiState.errorMessage.isNullOrBlank()) {
+            Surface(
+                shape = RoundedCornerShape(10.dp),
+                color = FailRedContainer,
+                border = BorderStroke(1.dp, FailRed.copy(alpha = 0.4f)),
+                modifier = Modifier.fillMaxWidth()
             ) {
-                Icon(
-                    imageVector = when (syncUiState.status) {
-                        SyncStatus.ONLINE -> Icons.Default.CloudDone
-                        SyncStatus.OFFLINE -> Icons.Default.CloudOff
-                        SyncStatus.SYNCING -> Icons.Default.CloudSync
-                        SyncStatus.ERROR -> Icons.Default.ErrorOutline
-                    },
-                    contentDescription = null,
-                    tint = when (syncUiState.status) {
-                        SyncStatus.ONLINE -> PassGreen
-                        SyncStatus.OFFLINE, SyncStatus.SYNCING -> AbsentAmber
-                        SyncStatus.ERROR -> FailRed
-                    }
-                )
                 Text(
-                    text = "Offline & Cloud Sync",
-                    style = MaterialTheme.typography.titleLarge
+                    text = syncUiState.errorMessage,
+                    style = MaterialTheme.typography.bodySmall,
+                    color = FailRed,
+                    modifier = Modifier.padding(10.dp)
                 )
-            }
-        },
-        text = {
-            Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
-                Text(
-                    text = when (syncUiState.status) {
-                        SyncStatus.ONLINE -> "Connected and up to date with Google Cloud Firestore."
-                        SyncStatus.OFFLINE -> "You are offline. All marks, student edits, attendance, and co-scholastic changes save immediately on this phone and upload automatically in order when internet returns."
-                        SyncStatus.SYNCING -> "Uploading ${syncUiState.pendingCount} pending change(s) to the cloud in order…"
-                        SyncStatus.ERROR -> "A sync error occurred while uploading changes to the cloud."
-                    },
-                    style = MaterialTheme.typography.bodyMedium
-                )
-
-                if (!syncUiState.errorMessage.isNullOrBlank()) {
-                    Surface(
-                        shape = RoundedCornerShape(10.dp),
-                        color = FailRedContainer,
-                        border = BorderStroke(1.dp, FailRed.copy(alpha = 0.4f)),
-                        modifier = Modifier.fillMaxWidth()
-                    ) {
-                        Text(
-                            text = syncUiState.errorMessage,
-                            style = MaterialTheme.typography.bodySmall,
-                            color = FailRed,
-                            modifier = Modifier.padding(10.dp)
-                        )
-                    }
-                }
-
-                Surface(
-                    shape = RoundedCornerShape(10.dp),
-                    color = MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.55f),
-                    modifier = Modifier.fillMaxWidth()
-                ) {
-                    Column(
-                        modifier = Modifier.padding(10.dp),
-                        verticalArrangement = Arrangement.spacedBy(4.dp)
-                    ) {
-                        Text(
-                            text = "Pending uploads: ${syncUiState.pendingCount}",
-                            style = MaterialTheme.typography.labelMedium,
-                            fontWeight = FontWeight.Bold
-                        )
-                        Text(
-                            text = "Last cloud sync: $lastSyncedLabel",
-                            style = MaterialTheme.typography.labelSmall,
-                            color = MaterialTheme.colorScheme.onSurfaceVariant
-                        )
-                        Text(
-                            text = "Offline disk cache: ${OfflineSyncEngine.FIRESTORE_CACHE_SIZE_MB} MB (Firestore single source of truth)",
-                            style = MaterialTheme.typography.labelSmall,
-                            color = MaterialTheme.colorScheme.onSurfaceVariant
-                        )
-                    }
-                }
-            }
-        },
-        confirmButton = {
-            if (syncUiState.status == SyncStatus.ERROR || syncUiState.pendingCount > 0) {
-                Button(
-                    onClick = {
-                        onRetrySync()
-                        onDismiss()
-                    },
-                    modifier = Modifier.testTag("sync_dialog_retry_button")
-                ) {
-                    Icon(Icons.Default.Refresh, contentDescription = null, modifier = Modifier.size(16.dp))
-                    Spacer(modifier = Modifier.width(6.dp))
-                    Text("Retry Sync")
-                }
-            } else {
-                Button(onClick = onDismiss) { Text("Close") }
-            }
-        },
-        dismissButton = {
-            if (syncUiState.status == SyncStatus.ERROR) {
-                TextButton(
-                    onClick = {
-                        onClearError()
-                        onDismiss()
-                    }
-                ) {
-                    Text("Dismiss Error")
-                }
             }
         }
-    )
+
+        Surface(
+            shape = RoundedCornerShape(10.dp),
+            color = colors.solidSubtleSurface,
+            modifier = Modifier.fillMaxWidth()
+        ) {
+            Column(
+                modifier = Modifier.padding(10.dp),
+                verticalArrangement = Arrangement.spacedBy(4.dp)
+            ) {
+                Text(
+                    text = "Pending uploads: ${syncUiState.pendingCount}",
+                    style = MaterialTheme.typography.labelMedium,
+                    fontWeight = FontWeight.Bold,
+                    color = colors.textPrimary
+                )
+                Text(
+                    text = "Last cloud sync: $lastSyncedLabel",
+                    style = MaterialTheme.typography.labelSmall,
+                    color = colors.textSecondary
+                )
+                Text(
+                    text = "Offline disk cache: ${OfflineSyncEngine.FIRESTORE_CACHE_SIZE_MB} MB (Firestore single source of truth)",
+                    style = MaterialTheme.typography.labelSmall,
+                    color = colors.textSecondary
+                )
+            }
+        }
+    }
 }
 
 @Composable
@@ -412,187 +373,160 @@ fun StudentMarksHistoryDialog(
 ) {
     val dateFormat = remember { SimpleDateFormat("dd MMM yyyy, hh:mm a", Locale.US) }
 
-    AlertDialog(
+    GlassDialog(
         onDismissRequest = onDismiss,
-        title = {
-            Row(
-                verticalAlignment = Alignment.CenterVertically,
-                horizontalArrangement = Arrangement.spacedBy(8.dp)
+        title = title,
+        icon = Icons.Default.History,
+        confirmLabel = "Close",
+        onConfirm = onDismiss,
+        dismissLabel = null,
+        onDismiss = null,
+        confirmTestTag = "close_marks_history_button"
+    ) {
+        val colors = AppTheme.colors
+        if (conflicts.isNotEmpty()) {
+            Surface(
+                shape = RoundedCornerShape(10.dp),
+                color = AbsentAmberContainer,
+                border = BorderStroke(1.dp, AbsentAmber.copy(alpha = 0.4f)),
+                modifier = Modifier.fillMaxWidth()
             ) {
-                Icon(Icons.Default.History, contentDescription = null, tint = MaterialTheme.colorScheme.primary)
-                Text(
-                    text = title,
-                    style = MaterialTheme.typography.titleLarge,
-                    maxLines = 2,
-                    overflow = TextOverflow.Ellipsis
-                )
-            }
-        },
-        text = {
-            Column(
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .heightIn(max = 440.dp),
-                verticalArrangement = Arrangement.spacedBy(8.dp)
-            ) {
-                if (conflicts.isNotEmpty()) {
-                    Surface(
-                        shape = RoundedCornerShape(10.dp),
-                        color = AbsentAmberContainer,
-                        border = BorderStroke(1.dp, AbsentAmber.copy(alpha = 0.4f)),
-                        modifier = Modifier.fillMaxWidth()
-                    ) {
-                        Column(
-                            modifier = Modifier.padding(10.dp),
-                            verticalArrangement = Arrangement.spacedBy(4.dp)
-                        ) {
-                            Text(
-                                text = "Replaced Offline Edits (Latest Edit Won)",
-                                style = MaterialTheme.typography.labelMedium,
-                                fontWeight = FontWeight.Bold,
-                                color = AbsentAmber
-                            )
-                            conflicts.forEach { c ->
-                                val compLabel = MarkComponent.fromKey(c.componentKey)?.shortLabel ?: c.componentKey
-                                val resolvedConflictStu = if (c.studentDocId.isNotBlank()) {
-                                    entityLookup.resolveStudent(c.studentDocId, storedName = c.studentName).displayNameWithStatus
-                                } else {
-                                    c.studentName
-                                }
-                                Text(
-                                    text = "• $resolvedConflictStu — ${c.subjectName} ($compLabel): your '${c.yourValue}' → '${c.winningValue}' by ${c.winnerName}",
-                                    style = MaterialTheme.typography.bodySmall
-                                )
-                            }
+                Column(
+                    modifier = Modifier.padding(10.dp),
+                    verticalArrangement = Arrangement.spacedBy(4.dp)
+                ) {
+                    Text(
+                        text = "Replaced Offline Edits (Latest Edit Won)",
+                        style = MaterialTheme.typography.labelMedium,
+                        fontWeight = FontWeight.Bold,
+                        color = AbsentAmber
+                    )
+                    conflicts.forEach { c ->
+                        val compLabel = MarkComponent.fromKey(c.componentKey)?.shortLabel ?: c.componentKey
+                        val resolvedConflictStu = if (c.studentDocId.isNotBlank()) {
+                            entityLookup.resolveStudent(c.studentDocId, storedName = c.studentName).displayNameWithStatus
+                        } else {
+                            c.studentName
                         }
-                    }
-                }
-
-                if (logs.isEmpty()) {
-                    Box(
-                        modifier = Modifier
-                            .fillMaxWidth()
-                            .padding(vertical = 20.dp),
-                        contentAlignment = Alignment.Center
-                    ) {
                         Text(
-                            text = "No mark edits recorded yet.",
-                            style = MaterialTheme.typography.bodyMedium,
-                            color = MaterialTheme.colorScheme.onSurfaceVariant
+                            text = "• $resolvedConflictStu — ${c.subjectName} ($compLabel): your '${c.yourValue}' → '${c.winningValue}' by ${c.winnerName}",
+                            style = MaterialTheme.typography.bodySmall
                         )
                     }
-                } else {
-                    LazyColumn(
-                        modifier = Modifier.fillMaxWidth(),
-                        verticalArrangement = Arrangement.spacedBy(8.dp)
-                    ) {
-                        items(logs, key = { it.id }) { entry ->
-                            val compLabel = MarkComponent.fromKey(entry.componentKey)?.shortLabel ?: entry.componentKey
-                            val timestampMs = entry.createdAt?.toDate()?.time?.takeIf { it > 0L } ?: entry.clientEditedAtMs
-                            val timeText = if (timestampMs > 0L) dateFormat.format(Date(timestampMs)) else "Just now"
-                            val oldDisplay = entry.oldValue.ifBlank { "—" }
-                            val newDisplay = entry.newValue.ifBlank { "(cleared)" }
+                }
+            }
+        }
 
-                            Surface(
-                                shape = RoundedCornerShape(10.dp),
-                                color = MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.45f),
-                                border = BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant),
-                                modifier = Modifier
-                                    .fillMaxWidth()
-                                    .testTag("mark_edit_log_row_${entry.id}")
-                            ) {
-                                Column(
-                                    modifier = Modifier.padding(10.dp),
-                                    verticalArrangement = Arrangement.spacedBy(3.dp)
+        if (logs.isEmpty()) {
+            Box(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .padding(vertical = 20.dp),
+                contentAlignment = Alignment.Center
+            ) {
+                Text(
+                    text = "No mark edits recorded yet.",
+                    style = MaterialTheme.typography.bodyMedium,
+                    color = colors.textSecondary
+                )
+            }
+        } else {
+            logs.forEach { entry ->
+                val compLabel = MarkComponent.fromKey(entry.componentKey)?.shortLabel ?: entry.componentKey
+                val timestampMs = entry.createdAt?.toDate()?.time?.takeIf { it > 0L } ?: entry.clientEditedAtMs
+                val timeText = if (timestampMs > 0L) dateFormat.format(Date(timestampMs)) else "Just now"
+                val oldDisplay = entry.oldValue.ifBlank { "—" }
+                val newDisplay = entry.newValue.ifBlank { "(cleared)" }
+
+                Surface(
+                    shape = RoundedCornerShape(10.dp),
+                    color = colors.solidSubtleSurface,
+                    border = BorderStroke(1.dp, colors.solidBorder),
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .testTag("mark_edit_log_row_${entry.id}")
+                ) {
+                    Column(
+                        modifier = Modifier.padding(10.dp),
+                        verticalArrangement = Arrangement.spacedBy(3.dp)
+                    ) {
+                        Row(
+                            modifier = Modifier.fillMaxWidth(),
+                            horizontalArrangement = Arrangement.SpaceBetween,
+                            verticalAlignment = Alignment.CenterVertically
+                        ) {
+                            Text(
+                                text = "${entry.subjectName} • $compLabel",
+                                style = MaterialTheme.typography.labelLarge,
+                                fontWeight = FontWeight.Bold,
+                                color = colors.primaryAccent,
+                                modifier = Modifier.weight(1f),
+                                maxLines = 1,
+                                overflow = TextOverflow.Ellipsis
+                            )
+                            if (entry.hasPendingWrites) {
+                                Surface(
+                                    shape = RoundedCornerShape(6.dp),
+                                    color = AbsentAmberContainer
                                 ) {
-                                    Row(
-                                        modifier = Modifier.fillMaxWidth(),
-                                        horizontalArrangement = Arrangement.SpaceBetween,
-                                        verticalAlignment = Alignment.CenterVertically
-                                    ) {
-                                        Text(
-                                            text = "${entry.subjectName} • $compLabel",
-                                            style = MaterialTheme.typography.labelLarge,
-                                            fontWeight = FontWeight.Bold,
-                                            color = MaterialTheme.colorScheme.primary,
-                                            modifier = Modifier.weight(1f),
-                                            maxLines = 1,
-                                            overflow = TextOverflow.Ellipsis
-                                        )
-                                        if (entry.hasPendingWrites) {
-                                            Surface(
-                                                shape = RoundedCornerShape(6.dp),
-                                                color = AbsentAmberContainer
-                                            ) {
-                                                Text(
-                                                    text = "Pending",
-                                                    style = MaterialTheme.typography.labelSmall,
-                                                    fontWeight = FontWeight.Bold,
-                                                    color = AbsentAmber,
-                                                    modifier = Modifier.padding(horizontal = 6.dp, vertical = 1.dp)
-                                                )
-                                            }
-                                        }
-                                    }
-                                    if (entry.studentName.isNotBlank() || entry.studentId.isNotBlank()) {
-                                        val resolvedLogStu = if (entry.studentId.isNotBlank()) {
-                                            entityLookup.resolveStudent(
-                                                studentIdOrKey = entry.studentId,
-                                                storedName = entry.studentName,
-                                                storedClassName = entry.className
-                                            ).fullLabel
-                                        } else {
-                                            "${entry.studentName}${if (entry.className.isNotBlank()) " (${entry.className})" else ""}"
-                                        }
-                                        Text(
-                                            text = resolvedLogStu,
-                                            style = MaterialTheme.typography.labelSmall,
-                                            color = MaterialTheme.colorScheme.onSurface
-                                        )
-                                    }
                                     Text(
-                                        text = "$oldDisplay  →  $newDisplay",
-                                        style = MaterialTheme.typography.bodyMedium,
+                                        text = "Pending",
+                                        style = MaterialTheme.typography.labelSmall,
                                         fontWeight = FontWeight.Bold,
-                                        color = MaterialTheme.colorScheme.onSurface
+                                        color = AbsentAmber,
+                                        modifier = Modifier.padding(horizontal = 6.dp, vertical = 1.dp)
                                     )
-                                    HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.5f))
-                                    Row(
-                                        modifier = Modifier.fillMaxWidth(),
-                                        horizontalArrangement = Arrangement.SpaceBetween
-                                    ) {
-                                        val resolvedEditor = AuthorDisplayHelper.resolveAuthorName(
-                                            authorUid = entry.editorUid,
-                                            storedName = entry.editorName,
-                                            deletedUserUids = deletedUserUids
-                                        )
-                                        Text(
-                                            text = "By $resolvedEditor",
-                                            style = MaterialTheme.typography.labelSmall,
-                                            color = MaterialTheme.colorScheme.onSurfaceVariant
-                                        )
-                                        Text(
-                                            text = timeText,
-                                            style = MaterialTheme.typography.labelSmall,
-                                            color = MaterialTheme.colorScheme.onSurfaceVariant
-                                        )
-                                    }
                                 }
                             }
+                        }
+                        if (entry.studentName.isNotBlank() || entry.studentId.isNotBlank()) {
+                            val resolvedLogStu = if (entry.studentId.isNotBlank()) {
+                                entityLookup.resolveStudent(
+                                    studentIdOrKey = entry.studentId,
+                                    storedName = entry.studentName,
+                                    storedClassName = entry.className
+                                ).fullLabel
+                            } else {
+                                "${entry.studentName}${if (entry.className.isNotBlank()) " (${entry.className})" else ""}"
+                            }
+                            Text(
+                                text = resolvedLogStu,
+                                style = MaterialTheme.typography.labelSmall,
+                                color = colors.textPrimary
+                            )
+                        }
+                        Text(
+                            text = "$oldDisplay  →  $newDisplay",
+                            style = MaterialTheme.typography.bodyMedium,
+                            fontWeight = FontWeight.Bold,
+                            color = colors.textPrimary
+                        )
+                        HorizontalDivider(color = colors.solidBorder)
+                        Row(
+                            modifier = Modifier.fillMaxWidth(),
+                            horizontalArrangement = Arrangement.SpaceBetween
+                        ) {
+                            val resolvedEditor = AuthorDisplayHelper.resolveAuthorName(
+                                authorUid = entry.editorUid,
+                                storedName = entry.editorName,
+                                deletedUserUids = deletedUserUids
+                            )
+                            Text(
+                                text = "By $resolvedEditor",
+                                style = MaterialTheme.typography.labelSmall,
+                                color = colors.textSecondary
+                            )
+                            Text(
+                                text = timeText,
+                                style = MaterialTheme.typography.labelSmall,
+                                color = colors.textSecondary
+                            )
                         }
                     }
                 }
             }
-        },
-        confirmButton = {
-            Button(
-                onClick = onDismiss,
-                modifier = Modifier.testTag("close_marks_history_button")
-            ) {
-                Text("Close")
-            }
         }
-    )
+    }
 }
 
 @Composable
@@ -603,66 +537,51 @@ fun LocalDataMigrationDialog(
     onStartUpload: () -> Unit,
     onDismiss: () -> Unit
 ) {
-    AlertDialog(
+    val colors = AppTheme.colors
+    GlassDialog(
         onDismissRequest = { if (!progress.isRunning) onDismiss() },
-        title = {
-            Row(
-                verticalAlignment = Alignment.CenterVertically,
-                horizontalArrangement = Arrangement.spacedBy(8.dp)
-            ) {
-                Icon(Icons.Default.CloudUpload, contentDescription = null, tint = MaterialTheme.colorScheme.primary)
-                Text("Upload This Phone's Data", style = MaterialTheme.typography.titleLarge)
-            }
+        title = "Upload This Phone's Data",
+        icon = Icons.Default.CloudUpload,
+        confirmLabel = when {
+            progress.finished -> "Done"
+            progress.isRunning -> "Uploading…"
+            progress.error != null -> "Retry Upload"
+            else -> "Upload to Cloud"
         },
-        text = {
-            Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
-                Text(
-                    text = "Existing offline data found on this phone: ${summary.schoolCount} school(s), ${summary.studentCount} student(s), and ${summary.markCount} mark(s).",
-                    style = MaterialTheme.typography.bodyMedium
-                )
-                Text(
-                    text = "Upload everything into '$orgName' in batches. Your local phone data stays untouched as a safety copy, and running this upload again never creates duplicates.",
-                    style = MaterialTheme.typography.bodySmall,
-                    color = MaterialTheme.colorScheme.onSurfaceVariant
-                )
+        onConfirm = {
+            if (progress.finished) onDismiss() else onStartUpload()
+        },
+        confirmEnabled = progress.finished || !progress.isRunning,
+        confirmTestTag = if (progress.finished) "finish_local_migration_button" else "start_local_migration_button",
+        dismissLabel = if (!progress.isRunning && !progress.finished) "Later" else null,
+        onDismiss = if (!progress.isRunning && !progress.finished) onDismiss else null
+    ) {
+        Text(
+            text = "Existing offline data found on this phone: ${summary.schoolCount} school(s), ${summary.studentCount} student(s), and ${summary.markCount} mark(s).",
+            style = MaterialTheme.typography.bodyMedium,
+            color = colors.textPrimary
+        )
+        Text(
+            text = "Upload everything into '$orgName' in batches. Your local phone data stays untouched as a safety copy, and running this upload again never creates duplicates.",
+            style = MaterialTheme.typography.bodySmall,
+            color = colors.textSecondary
+        )
 
-                if (progress.isRunning || progress.finished || progress.error != null) {
-                    val fraction = if (progress.totalSteps > 0) {
-                        (progress.completedSteps.toFloat() / progress.totalSteps.toFloat()).coerceIn(0f, 1f)
-                    } else 0f
-                    LinearProgressIndicator(
-                        progress = { fraction },
-                        modifier = Modifier.fillMaxWidth()
-                    )
-                    Text(
-                        text = progress.error ?: progress.statusText,
-                        style = MaterialTheme.typography.labelMedium,
-                        color = if (progress.error != null) FailRed else MaterialTheme.colorScheme.primary
-                    )
-                }
-            }
-        },
-        confirmButton = {
-            if (!progress.finished) {
-                Button(
-                    onClick = onStartUpload,
-                    enabled = !progress.isRunning,
-                    modifier = Modifier.testTag("start_local_migration_button")
-                ) {
-                    Text(if (progress.isRunning) "Uploading…" else if (progress.error != null) "Retry Upload" else "Upload to Cloud")
-                }
-            } else {
-                Button(onClick = onDismiss) {
-                    Text("Done")
-                }
-            }
-        },
-        dismissButton = {
-            if (!progress.isRunning && !progress.finished) {
-                TextButton(onClick = onDismiss) { Text("Later") }
-            }
+        if (progress.isRunning || progress.finished || progress.error != null) {
+            val fraction = if (progress.totalSteps > 0) {
+                (progress.completedSteps.toFloat() / progress.totalSteps.toFloat()).coerceIn(0f, 1f)
+            } else 0f
+            LinearProgressIndicator(
+                progress = { fraction },
+                modifier = Modifier.fillMaxWidth()
+            )
+            Text(
+                text = progress.error ?: progress.statusText,
+                style = MaterialTheme.typography.labelMedium,
+                color = if (progress.error != null) FailRed else colors.primaryAccent
+            )
         }
-    )
+    }
 }
 
 @Composable
@@ -675,6 +594,7 @@ fun DeleteOrganisationDialog(
     onConfirmDelete: (typedCode: String) -> Unit,
     onDismiss: () -> Unit
 ) {
+    val colors = AppTheme.colors
     var typedCode by remember { mutableStateOf("") }
     val exportLauncher = rememberLauncherForActivityResult(
         contract = ActivityResultContracts.CreateDocument("application/json")
@@ -684,76 +604,64 @@ fun DeleteOrganisationDialog(
 
     val codeMatches = OrgAccessEvaluator.normalizeOrgCode(typedCode) == OrgAccessEvaluator.normalizeOrgCode(orgCode)
 
-    AlertDialog(
+    GlassDialog(
         onDismissRequest = onDismiss,
-        title = {
-            Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                Icon(Icons.Default.WarningAmber, contentDescription = null, tint = FailRed)
-                Text("Delete Organisation?", style = MaterialTheme.typography.titleLarge, color = FailRed)
-            }
-        },
-        text = {
-            Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
-                Text(
-                    text = "Deleting '$orgName' permanently removes all its schools, students, marks, members, and releases '@$orgCode'.",
-                    style = MaterialTheme.typography.bodyMedium
-                )
-                Surface(
-                    shape = RoundedCornerShape(10.dp),
-                    color = if (backupExported) PassGreenContainer else AbsentAmberContainer
-                ) {
-                    Column(modifier = Modifier.padding(10.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
-                        Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(6.dp)) {
-                            Icon(
-                                imageVector = if (backupExported) Icons.Default.CheckCircle else Icons.Default.Download,
-                                contentDescription = null,
-                                tint = if (backupExported) PassGreen else AbsentAmber,
-                                modifier = Modifier.size(18.dp)
-                            )
-                            Text(
-                                text = if (backupExported) "Step 1 complete: JSON backup exported" else "Step 1 (Required): Export JSON backup first",
-                                style = MaterialTheme.typography.labelLarge,
-                                fontWeight = FontWeight.Bold,
-                                color = if (backupExported) PassGreen else AbsentAmber
-                            )
-                        }
-                        OutlinedButton(
-                            onClick = { exportLauncher.launch(suggestedBackupFileName) },
-                            modifier = Modifier
-                                .fillMaxWidth()
-                                .testTag("delete_org_export_backup_button")
-                        ) {
-                            Icon(Icons.Default.Download, contentDescription = null, modifier = Modifier.size(16.dp))
-                            Spacer(modifier = Modifier.width(6.dp))
-                            Text(if (backupExported) "Export Backup Again" else "Export Backup JSON")
-                        }
-                    }
+        title = "Delete Organisation?",
+        icon = Icons.Default.WarningAmber,
+        confirmLabel = "Delete Forever",
+        onConfirm = { onConfirmDelete(typedCode) },
+        confirmEnabled = backupExported && codeMatches,
+        isDestructiveConfirm = true,
+        confirmTestTag = "confirm_delete_org_button",
+        dismissLabel = "Cancel",
+        onDismiss = onDismiss
+    ) {
+        Text(
+            text = "Deleting '$orgName' permanently removes all its schools, students, marks, members, and releases '@$orgCode'.",
+            style = MaterialTheme.typography.bodyMedium,
+            color = colors.textPrimary
+        )
+        Surface(
+            shape = RoundedCornerShape(12.dp),
+            color = if (backupExported) PassGreenContainer else AbsentAmberContainer,
+            modifier = Modifier.fillMaxWidth()
+        ) {
+            Column(modifier = Modifier.padding(10.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+                    Icon(
+                        imageVector = if (backupExported) Icons.Default.CheckCircle else Icons.Default.Download,
+                        contentDescription = null,
+                        tint = if (backupExported) PassGreen else AbsentAmber,
+                        modifier = Modifier.size(18.dp)
+                    )
+                    Text(
+                        text = if (backupExported) "Step 1 complete: JSON backup exported" else "Step 1 (Required): Export JSON backup first",
+                        style = MaterialTheme.typography.labelLarge,
+                        fontWeight = FontWeight.Bold,
+                        color = if (backupExported) PassGreen else AbsentAmber
+                    )
                 }
-                OutlinedTextField(
-                    value = typedCode,
-                    onValueChange = { typedCode = it },
-                    label = { Text("Step 2: Type '$orgCode' to confirm") },
-                    singleLine = true,
+                GlassButton(
+                    text = if (backupExported) "Export Backup Again" else "Export Backup JSON",
+                    onClick = { exportLauncher.launch(suggestedBackupFileName) },
+                    variant = GlassButtonVariant.Secondary,
+                    leadingIcon = Icons.Default.Download,
                     modifier = Modifier
                         .fillMaxWidth()
-                        .testTag("delete_org_code_input")
+                        .testTag("delete_org_export_backup_button")
                 )
             }
-        },
-        confirmButton = {
-            Button(
-                onClick = { onConfirmDelete(typedCode) },
-                enabled = backupExported && codeMatches,
-                colors = ButtonDefaults.buttonColors(containerColor = FailRed),
-                modifier = Modifier.testTag("confirm_delete_org_button")
-            ) {
-                Text("Delete Forever")
-            }
-        },
-        dismissButton = {
-            TextButton(onClick = onDismiss) { Text("Cancel") }
         }
-    )
+        GlassTextField(
+            value = typedCode,
+            onValueChange = { typedCode = it },
+            label = "Step 2: Type '$orgCode' to confirm",
+            singleLine = true,
+            modifier = Modifier
+                .fillMaxWidth()
+                .testTag("delete_org_code_input")
+        )
+    }
 }
 
 @Composable
@@ -768,6 +676,7 @@ fun DeleteAccountDialog(
     onTransferOwnershipClick: (() -> Unit)? = null,
     onDismiss: () -> Unit
 ) {
+    val colors = AppTheme.colors
     val domainMemberships = remember(memberships) { memberships.map { it.toDomain() } }
     val ownedOrgs = remember(domainMemberships) { OrgAccessEvaluator.ownedActiveOrganisations(domainMemberships) }
     val isSoleOwner = ownedOrgs.isNotEmpty()
@@ -791,286 +700,251 @@ fun DeleteAccountDialog(
             (reauthMethod == AuthMethod.GOOGLE || password.isNotBlank())
     }
 
-    AlertDialog(
+    val showDeleteAction = !isSoleOwner || deleteWholeOrgConfirmed
+    val confirmLabelText = if (!showDeleteAction) {
+        "Close"
+    } else if (isDeleting) {
+        "Deleting…"
+    } else {
+        when {
+            isSoleOwner && reauthMethod == AuthMethod.GOOGLE -> "Verify Google & Delete Org + Account"
+            isSoleOwner -> "Verify & Delete Org + Account"
+            reauthMethod == AuthMethod.GOOGLE -> "Verify with Google & Delete"
+            else -> "Verify & Delete Account"
+        }
+    }
+
+    GlassDialog(
         onDismissRequest = { if (!isDeleting) onDismiss() },
-        properties = DialogProperties(usePlatformDefaultWidth = false),
-        modifier = Modifier.padding(horizontal = 20.dp),
-        title = {
-            Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                Icon(Icons.Default.WarningAmber, contentDescription = null, tint = FailRed)
+        title = "Delete My Account",
+        icon = Icons.Default.WarningAmber,
+        confirmLabel = confirmLabelText,
+        onConfirm = {
+            if (!showDeleteAction) {
+                onDismiss()
+            } else if (reauthMethod == AuthMethod.EMAIL_PASSWORD) {
+                onConfirmDeleteWithPassword(password, isSoleOwner && deleteWholeOrgConfirmed)
+            } else {
+                onConfirmDeleteWithGoogle(isSoleOwner && deleteWholeOrgConfirmed)
+            }
+        },
+        confirmEnabled = if (showDeleteAction) canSubmitDeletion else !isDeleting,
+        isDestructiveConfirm = showDeleteAction,
+        confirmTestTag = if (showDeleteAction) "confirm_delete_account_button" else "close_delete_account_button",
+        dismissLabel = if (showDeleteAction && !isDeleting) "Cancel" else null,
+        onDismiss = if (showDeleteAction && !isDeleting) onDismiss else null
+    ) {
+        Surface(
+            shape = RoundedCornerShape(12.dp),
+            color = FailRedContainer,
+            border = BorderStroke(1.dp, FailRed.copy(alpha = 0.35f)),
+            modifier = Modifier.fillMaxWidth()
+        ) {
+            Column(modifier = Modifier.padding(10.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {
                 Text(
-                    text = "Delete My Account",
-                    style = MaterialTheme.typography.titleLarge,
+                    text = "What WILL be deleted immediately:",
+                    style = MaterialTheme.typography.labelLarge,
+                    fontWeight = FontWeight.Bold,
                     color = FailRed
                 )
+                Text(
+                    text = "• Your Firebase sign-in login (${userEmail.ifBlank { "current user" }}) and user profile\n• All organisation memberships, role permissions, teacher scopes & pending join requests\n• Local offline cache and preferences stored on this phone",
+                    style = MaterialTheme.typography.bodySmall,
+                    color = colors.textPrimary
+                )
             }
-        },
-        text = {
-            Column(
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .heightIn(max = 460.dp)
-                    .verticalScroll(rememberScrollState()),
-                verticalArrangement = Arrangement.spacedBy(10.dp)
+        }
+
+        if (!isSoleOwner) {
+            Surface(
+                shape = RoundedCornerShape(12.dp),
+                color = MaterialTheme.colorScheme.primaryContainer.copy(alpha = 0.45f),
+                border = BorderStroke(1.dp, colors.primaryAccent.copy(alpha = 0.25f)),
+                modifier = Modifier.fillMaxWidth()
             ) {
-                Surface(
-                    shape = RoundedCornerShape(10.dp),
-                    color = FailRedContainer,
-                    border = BorderStroke(1.dp, FailRed.copy(alpha = 0.35f)),
-                    modifier = Modifier.fillMaxWidth()
-                ) {
-                    Column(modifier = Modifier.padding(10.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {
-                        Text(
-                            text = "What WILL be deleted immediately:",
-                            style = MaterialTheme.typography.labelLarge,
-                            fontWeight = FontWeight.Bold,
-                            color = FailRed
-                        )
-                        Text(
-                            text = "• Your Firebase sign-in login (${userEmail.ifBlank { "current user" }}) and user profile\n• All organisation memberships, role permissions, teacher scopes & pending join requests\n• Local offline cache and preferences stored on this phone",
-                            style = MaterialTheme.typography.bodySmall,
-                            color = MaterialTheme.colorScheme.onSurface
-                        )
-                    }
+                Column(modifier = Modifier.padding(10.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {
+                    Text(
+                        text = "What will NOT be deleted (unless an Owner deletes the organisation):",
+                        style = MaterialTheme.typography.labelLarge,
+                        fontWeight = FontWeight.Bold,
+                        color = colors.primaryAccent
+                    )
+                    Text(
+                        text = "• School records you created (student marks, attendance sheets, fee receipts, certificates, cash book entries & audit logs) remain in the organisation so school work is not broken.\n• Your author name on those historical entries will display as \"${AuthorDisplayHelper.DELETED_USER_LABEL}\".",
+                        style = MaterialTheme.typography.bodySmall,
+                        color = colors.textPrimary
+                    )
                 }
-
-                if (!isSoleOwner) {
-                    Surface(
-                        shape = RoundedCornerShape(10.dp),
-                        color = MaterialTheme.colorScheme.primaryContainer.copy(alpha = 0.45f),
-                        border = BorderStroke(1.dp, MaterialTheme.colorScheme.primary.copy(alpha = 0.25f)),
-                        modifier = Modifier.fillMaxWidth()
-                    ) {
-                        Column(modifier = Modifier.padding(10.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {
-                            Text(
-                                text = "What will NOT be deleted (unless an Owner deletes the organisation):",
-                                style = MaterialTheme.typography.labelLarge,
-                                fontWeight = FontWeight.Bold,
-                                color = MaterialTheme.colorScheme.primary
-                            )
-                            Text(
-                                text = "• School records you created (student marks, attendance sheets, fee receipts, certificates, cash book entries & audit logs) remain in the organisation so school work is not broken.\n• Your author name on those historical entries will display as \"${AuthorDisplayHelper.DELETED_USER_LABEL}\".",
-                                style = MaterialTheme.typography.bodySmall,
-                                color = MaterialTheme.colorScheme.onSurface
-                            )
-                        }
-                    }
-                } else {
-                    Surface(
-                        shape = RoundedCornerShape(10.dp),
-                        color = AbsentAmberContainer,
-                        border = BorderStroke(1.dp, AbsentAmber.copy(alpha = 0.45f)),
-                        modifier = Modifier.fillMaxWidth()
-                    ) {
-                        Column(modifier = Modifier.padding(10.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
-                            Text(
-                                text = "You are the Owner of: ${ownedOrgs.joinToString(", ") { "${it.orgName} (@${it.orgCode})" }}",
-                                style = MaterialTheme.typography.labelLarge,
-                                fontWeight = FontWeight.Bold,
-                                color = MaterialTheme.colorScheme.onSurface
-                            )
-                            Text(
-                                text = "Choose one option before deleting your account:",
-                                style = MaterialTheme.typography.bodySmall,
-                                color = MaterialTheme.colorScheme.onSurface
-                            )
-                            if (onTransferOwnershipClick != null) {
-                                OutlinedButton(
-                                    onClick = {
-                                        onDismiss()
-                                        onTransferOwnershipClick()
-                                    },
-                                    enabled = !isDeleting,
-                                    modifier = Modifier
-                                        .fillMaxWidth()
-                                        .heightIn(min = 48.dp)
-                                        .testTag("delete_account_transfer_ownership_button")
-                                ) {
-                                    Text("1. Transfer Ownership First (Recommended)")
-                                }
-                            } else {
-                                Text(
-                                    text = "1. Transfer Ownership (Recommended): Open your organisation → Members → select an Admin → Make Owner.",
-                                    style = MaterialTheme.typography.bodySmall,
-                                    fontWeight = FontWeight.SemiBold,
-                                    color = MaterialTheme.colorScheme.onSurface
-                                )
-                            }
-                        }
-                    }
-
-                    Surface(
-                        shape = RoundedCornerShape(10.dp),
-                        color = if (deleteWholeOrgConfirmed) FailRedContainer else MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.45f),
-                        border = BorderStroke(1.dp, if (deleteWholeOrgConfirmed) FailRed else MaterialTheme.colorScheme.outlineVariant),
-                        modifier = Modifier.fillMaxWidth()
-                    ) {
-                        Column(modifier = Modifier.padding(10.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
-                            Row(
-                                verticalAlignment = Alignment.CenterVertically,
-                                modifier = Modifier
-                                    .fillMaxWidth()
-                                    .clickable(enabled = !isDeleting) {
-                                        deleteWholeOrgConfirmed = !deleteWholeOrgConfirmed
-                                    }
-                                    .testTag("delete_account_whole_org_checkbox_row")
-                            ) {
-                                Checkbox(
-                                    checked = deleteWholeOrgConfirmed,
-                                    onCheckedChange = { deleteWholeOrgConfirmed = it },
-                                    enabled = !isDeleting,
-                                    colors = CheckboxDefaults.colors(checkedColor = FailRed),
-                                    modifier = Modifier.testTag("delete_account_whole_org_checkbox")
-                                )
-                                Spacer(modifier = Modifier.width(4.dp))
-                                Text(
-                                    text = "2. Delete the whole organisation(s) & all data instead",
-                                    style = MaterialTheme.typography.labelLarge,
-                                    fontWeight = FontWeight.Bold,
-                                    color = if (deleteWholeOrgConfirmed) FailRed else MaterialTheme.colorScheme.onSurface
-                                )
-                            }
-
-                            if (deleteWholeOrgConfirmed) {
-                                Text(
-                                    text = "PERMANENT WARNING — EVERYTHING BELOW WILL BE DESTROYED FOREVER:\n• All schools, classes, teachers, timetables & students\n• All marks, co-scholastic grades & attendance sheets\n• All fee structures, receipts, certificates, cash book & salary records\n• All staff memberships & invite codes (Tip: Export a JSON backup in Settings first if needed)",
-                                    style = MaterialTheme.typography.bodySmall,
-                                    color = FailRed
-                                )
-                                val expectedPrompt = if (ownedOrgs.size == 1) {
-                                    "Type '${ownedOrgs.first().orgCode}' to confirm"
-                                } else {
-                                    "Type DELETE ALL ORGANISATIONS to confirm"
-                                }
-                                OutlinedTextField(
-                                    value = typedOrgConfirmation,
-                                    onValueChange = { typedOrgConfirmation = it },
-                                    label = { Text(expectedPrompt) },
-                                    singleLine = true,
-                                    enabled = !isDeleting,
-                                    modifier = Modifier
-                                        .fillMaxWidth()
-                                        .testTag("delete_account_org_confirm_input")
-                                )
-                            }
-                        }
-                    }
-                }
-
-                if (!isSoleOwner || deleteWholeOrgConfirmed) {
-                    if (reauthMethod == AuthMethod.EMAIL_PASSWORD) {
-                        Text(
-                            text = "Re-authentication required — enter your password:",
-                            style = MaterialTheme.typography.labelMedium,
-                            fontWeight = FontWeight.Bold
-                        )
-                        OutlinedTextField(
-                            value = password,
-                            onValueChange = { password = it },
-                            label = { Text("Current Password") },
-                            singleLine = true,
-                            enabled = !isDeleting,
-                            trailingIcon = {
-                                IconButton(onClick = { showPassword = !showPassword }) {
-                                    Icon(
-                                        imageVector = if (showPassword) Icons.Default.VisibilityOff else Icons.Default.Visibility,
-                                        contentDescription = if (showPassword) "Hide password" else "Show password"
-                                    )
-                                }
+            }
+        } else {
+            Surface(
+                shape = RoundedCornerShape(12.dp),
+                color = AbsentAmberContainer,
+                border = BorderStroke(1.dp, AbsentAmber.copy(alpha = 0.45f)),
+                modifier = Modifier.fillMaxWidth()
+            ) {
+                Column(modifier = Modifier.padding(10.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
+                    Text(
+                        text = "You are the Owner of: ${ownedOrgs.joinToString(", ") { "${it.orgName} (@${it.orgCode})" }}",
+                        style = MaterialTheme.typography.labelLarge,
+                        fontWeight = FontWeight.Bold,
+                        color = colors.textPrimary
+                    )
+                    Text(
+                        text = "Choose one option before deleting your account:",
+                        style = MaterialTheme.typography.bodySmall,
+                        color = colors.textPrimary
+                    )
+                    if (onTransferOwnershipClick != null) {
+                        GlassButton(
+                            text = "1. Transfer Ownership First (Recommended)",
+                            onClick = {
+                                onDismiss()
+                                onTransferOwnershipClick()
                             },
-                            visualTransformation = if (showPassword) VisualTransformation.None else PasswordVisualTransformation(),
-                            keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Password),
+                            enabled = !isDeleting,
+                            variant = GlassButtonVariant.Secondary,
                             modifier = Modifier
                                 .fillMaxWidth()
-                                .testTag("delete_account_password_input")
+                                .testTag("delete_account_transfer_ownership_button")
                         )
                     } else {
-                        Surface(
-                            shape = RoundedCornerShape(10.dp),
-                            color = MaterialTheme.colorScheme.primaryContainer.copy(alpha = 0.5f),
-                            modifier = Modifier.fillMaxWidth()
-                        ) {
-                            Text(
-                                text = "Re-authentication required: Tapping the button below asks you to confirm with your Google account before deletion.",
-                                style = MaterialTheme.typography.bodySmall,
-                                color = MaterialTheme.colorScheme.onSurface,
-                                modifier = Modifier.padding(10.dp)
-                            )
-                        }
+                        Text(
+                            text = "1. Transfer Ownership (Recommended): Open your organisation → Members → select an Admin → Make Owner.",
+                            style = MaterialTheme.typography.bodySmall,
+                            fontWeight = FontWeight.SemiBold,
+                            color = colors.textPrimary
+                        )
                     }
                 }
+            }
 
-                if (!errorMessage.isNullOrBlank()) {
-                    Surface(
-                        shape = RoundedCornerShape(10.dp),
-                        color = FailRedContainer,
+            Surface(
+                shape = RoundedCornerShape(12.dp),
+                color = if (deleteWholeOrgConfirmed) FailRedContainer else colors.solidSubtleSurface,
+                border = BorderStroke(1.dp, if (deleteWholeOrgConfirmed) FailRed else colors.solidBorder),
+                modifier = Modifier.fillMaxWidth()
+            ) {
+                Column(modifier = Modifier.padding(10.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
+                    Row(
+                        verticalAlignment = Alignment.CenterVertically,
                         modifier = Modifier
                             .fillMaxWidth()
-                            .testTag("delete_account_error")
-                    ) {
-                        Text(
-                            text = errorMessage,
-                            style = MaterialTheme.typography.bodySmall,
-                            color = FailRed,
-                            modifier = Modifier.padding(10.dp)
-                        )
-                    }
-                }
-            }
-        },
-        confirmButton = {
-            if (!isSoleOwner || deleteWholeOrgConfirmed) {
-                Button(
-                    onClick = {
-                        if (reauthMethod == AuthMethod.EMAIL_PASSWORD) {
-                            onConfirmDeleteWithPassword(password, isSoleOwner && deleteWholeOrgConfirmed)
-                        } else {
-                            onConfirmDeleteWithGoogle(isSoleOwner && deleteWholeOrgConfirmed)
-                        }
-                    },
-                    enabled = canSubmitDeletion,
-                    colors = ButtonDefaults.buttonColors(containerColor = FailRed),
-                    modifier = Modifier
-                        .heightIn(min = 48.dp)
-                        .testTag("confirm_delete_account_button")
-                ) {
-                    if (isDeleting) {
-                        CircularProgressIndicator(
-                            color = MaterialTheme.colorScheme.onError,
-                            strokeWidth = 2.dp,
-                            modifier = Modifier.size(16.dp)
-                        )
-                        Spacer(modifier = Modifier.width(8.dp))
-                        Text("Deleting…")
-                    } else {
-                        Text(
-                            when {
-                                isSoleOwner && reauthMethod == AuthMethod.GOOGLE -> "Verify Google & Delete Org + Account"
-                                isSoleOwner -> "Verify & Delete Org + Account"
-                                reauthMethod == AuthMethod.GOOGLE -> "Verify with Google & Delete"
-                                else -> "Verify & Delete Account"
+                            .heightIn(min = 48.dp)
+                            .clickable(enabled = !isDeleting) {
+                                deleteWholeOrgConfirmed = !deleteWholeOrgConfirmed
                             }
+                            .testTag("delete_account_whole_org_checkbox_row")
+                    ) {
+                        Checkbox(
+                            checked = deleteWholeOrgConfirmed,
+                            onCheckedChange = { deleteWholeOrgConfirmed = it },
+                            enabled = !isDeleting,
+                            colors = CheckboxDefaults.colors(checkedColor = FailRed),
+                            modifier = Modifier.testTag("delete_account_whole_org_checkbox")
+                        )
+                        Spacer(modifier = Modifier.width(4.dp))
+                        Text(
+                            text = "2. Delete the whole organisation(s) & all data instead",
+                            style = MaterialTheme.typography.labelLarge,
+                            fontWeight = FontWeight.Bold,
+                            color = if (deleteWholeOrgConfirmed) FailRed else colors.textPrimary
                         )
                     }
-                }
-            } else {
-                Button(
-                    onClick = onDismiss,
-                    modifier = Modifier.heightIn(min = 48.dp)
-                ) {
-                    Text("Close")
-                }
-            }
-        },
-        dismissButton = {
-            if ((!isSoleOwner || deleteWholeOrgConfirmed) && !isDeleting) {
-                TextButton(
-                    onClick = onDismiss,
-                    modifier = Modifier.heightIn(min = 48.dp)
-                ) {
-                    Text("Cancel")
+
+                    if (deleteWholeOrgConfirmed) {
+                        Text(
+                            text = "PERMANENT WARNING — EVERYTHING BELOW WILL BE DESTROYED FOREVER:\n• All schools, classes, teachers, timetables & students\n• All marks, co-scholastic grades & attendance sheets\n• All fee structures, receipts, certificates, cash book & salary records\n• All staff memberships & invite codes (Tip: Export a JSON backup in Settings first if needed)",
+                            style = MaterialTheme.typography.bodySmall,
+                            color = FailRed
+                        )
+                        val expectedPrompt = if (ownedOrgs.size == 1) {
+                            "Type '${ownedOrgs.first().orgCode}' to confirm"
+                        } else {
+                            "Type DELETE ALL ORGANISATIONS to confirm"
+                        }
+                        GlassTextField(
+                            value = typedOrgConfirmation,
+                            onValueChange = { typedOrgConfirmation = it },
+                            label = expectedPrompt,
+                            singleLine = true,
+                            enabled = !isDeleting,
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .testTag("delete_account_org_confirm_input")
+                        )
+                    }
                 }
             }
         }
-    )
+
+        if (showDeleteAction) {
+            if (reauthMethod == AuthMethod.EMAIL_PASSWORD) {
+                Text(
+                    text = "Re-authentication required — enter your password:",
+                    style = MaterialTheme.typography.labelMedium,
+                    fontWeight = FontWeight.Bold,
+                    color = colors.textPrimary
+                )
+                GlassTextField(
+                    value = password,
+                    onValueChange = { password = it },
+                    label = "Current Password",
+                    singleLine = true,
+                    enabled = !isDeleting,
+                    trailingIcon = {
+                        IconButton(
+                            onClick = { showPassword = !showPassword },
+                            modifier = Modifier.minimumInteractiveComponentSize()
+                        ) {
+                            Icon(
+                                imageVector = if (showPassword) Icons.Default.VisibilityOff else Icons.Default.Visibility,
+                                contentDescription = if (showPassword) "Hide password" else "Show password"
+                            )
+                        }
+                    },
+                    visualTransformation = if (showPassword) VisualTransformation.None else PasswordVisualTransformation(),
+                    keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Password),
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .testTag("delete_account_password_input")
+                )
+            } else {
+                Surface(
+                    shape = RoundedCornerShape(12.dp),
+                    color = MaterialTheme.colorScheme.primaryContainer.copy(alpha = 0.5f),
+                    modifier = Modifier.fillMaxWidth()
+                ) {
+                    Text(
+                        text = "Re-authentication required: Tapping the button below asks you to confirm with your Google account before deletion.",
+                        style = MaterialTheme.typography.bodySmall,
+                        color = colors.textPrimary,
+                        modifier = Modifier.padding(10.dp)
+                    )
+                }
+            }
+        }
+
+        if (isDeleting) {
+            LinearProgressIndicator(modifier = Modifier.fillMaxWidth())
+        }
+
+        if (!errorMessage.isNullOrBlank()) {
+            Surface(
+                shape = RoundedCornerShape(12.dp),
+                color = FailRedContainer,
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .testTag("delete_account_error")
+            ) {
+                Text(
+                    text = errorMessage,
+                    style = MaterialTheme.typography.bodySmall,
+                    color = FailRed,
+                    modifier = Modifier.padding(10.dp)
+                )
+            }
+        }
+    }
 }
+

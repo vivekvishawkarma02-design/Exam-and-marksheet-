@@ -1,6 +1,5 @@
 package com.example.ui
 
-import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
@@ -11,8 +10,6 @@ import androidx.compose.foundation.selection.toggleable
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Palette
-import androidx.compose.material3.Card
-import androidx.compose.material3.CardDefaults
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
@@ -24,7 +21,12 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
+import com.example.ui.designsystem.AdaptiveTitleText
+import com.example.ui.designsystem.GlassCard
+import com.example.ui.theme.AppTheme
 import com.example.ui.theme.AppearanceSettings
 
 /**
@@ -40,68 +42,64 @@ fun AppearanceSettingsCard(
     isHindi: Boolean = false,
     modifier: Modifier = Modifier
 ) {
-    Card(
-        shape = RoundedCornerShape(16.dp),
-        colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surface),
-        border = BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant),
+    val colors = AppTheme.colors
+    val spacing = AppTheme.spacing
+
+    GlassCard(
         modifier = modifier
             .fillMaxWidth()
             .testTag("settings_appearance_card")
     ) {
-        Column(
-            modifier = Modifier.padding(14.dp),
-            verticalArrangement = Arrangement.spacedBy(12.dp)
+        Row(
+            verticalAlignment = Alignment.CenterVertically,
+            horizontalArrangement = Arrangement.spacedBy(spacing.sm)
         ) {
-            Row(
-                verticalAlignment = Alignment.CenterVertically,
-                horizontalArrangement = Arrangement.spacedBy(8.dp)
-            ) {
-                Icon(
-                    imageVector = Icons.Default.Palette,
-                    contentDescription = null,
-                    tint = MaterialTheme.colorScheme.primary
-                )
-                Text(
-                    text = if (isHindi) "दिखावट" else "Appearance",
-                    style = MaterialTheme.typography.titleMedium,
-                    color = MaterialTheme.colorScheme.primary,
-                    modifier = Modifier.weight(1f)
-                )
-            }
-
-            AppearanceToggleRow(
-                title = if (isHindi) "डार्क मोड" else "Dark mode",
-                helperText = if (isHindi) {
-                    "कम रोशनी में आराम से पढ़ने के लिए डार्क रंग"
-                } else {
-                    "Dark colours for comfortable low-light reading"
-                },
-                checked = settings.darkMode,
-                onCheckedChange = onDarkModeChange,
-                switchTag = "appearance_dark_mode_switch"
+            Icon(
+                imageVector = Icons.Default.Palette,
+                contentDescription = null,
+                tint = colors.primaryAccent
             )
-
-            HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant)
-
-            val liquidGlassHelper = when {
-                !settings.isBlurSupportedByDevice && isHindi ->
-                    "बिना ब्लर के पारदर्शी सतह; बंद पर ठोस सतह"
-                !settings.isBlurSupportedByDevice ->
-                    "Translucent surfaces without blur; off uses solid surfaces"
-                isHindi ->
-                    "पारदर्शी ग्लास सतह; बंद करने पर ठोस सतह"
-                else ->
-                    "Frosted translucent surfaces; off uses solid surfaces"
-            }
-
-            AppearanceToggleRow(
-                title = if (isHindi) "लिक्विड ग्लास" else "Liquid glass",
-                helperText = liquidGlassHelper,
-                checked = settings.liquidGlass,
-                onCheckedChange = onLiquidGlassChange,
-                switchTag = "appearance_liquid_glass_switch"
+            AdaptiveTitleText(
+                text = if (isHindi) "दिखावट" else "Appearance",
+                style = MaterialTheme.typography.titleMedium,
+                color = colors.primaryAccent,
+                fontWeight = FontWeight.Bold,
+                modifier = Modifier.weight(1f)
             )
         }
+
+        AppearanceToggleRow(
+            title = if (isHindi) "डार्क मोड" else "Dark mode",
+            helperText = if (isHindi) {
+                "कम रोशनी में आराम से पढ़ने के लिए डार्क रंग"
+            } else {
+                "Dark colours for comfortable low-light reading"
+            },
+            checked = settings.darkMode,
+            onCheckedChange = onDarkModeChange,
+            switchTag = "appearance_dark_mode_switch"
+        )
+
+        HorizontalDivider(color = colors.solidBorder.copy(alpha = 0.65f))
+
+        val liquidGlassHelper = when {
+            !settings.isBlurSupportedByDevice && isHindi ->
+                "बिना ब्लर के पारदर्शी सतह; बंद पर ठोस सतह"
+            !settings.isBlurSupportedByDevice ->
+                "Translucent surfaces without blur; off uses solid surfaces"
+            isHindi ->
+                "पारदर्शी ग्लास सतह; बंद करने पर ठोस सतह"
+            else ->
+                "Frosted translucent surfaces; off uses solid surfaces"
+        }
+
+        AppearanceToggleRow(
+            title = if (isHindi) "लिक्विड ग्लास" else "Liquid glass",
+            helperText = liquidGlassHelper,
+            checked = settings.liquidGlass,
+            onCheckedChange = onLiquidGlassChange,
+            switchTag = "appearance_liquid_glass_switch"
+        )
     }
 }
 
@@ -113,6 +111,7 @@ private fun AppearanceToggleRow(
     onCheckedChange: (Boolean) -> Unit,
     switchTag: String
 ) {
+    val colors = AppTheme.colors
     Row(
         modifier = Modifier
             .fillMaxWidth()
@@ -135,12 +134,16 @@ private fun AppearanceToggleRow(
             Text(
                 text = title,
                 style = MaterialTheme.typography.titleSmall,
-                color = MaterialTheme.colorScheme.onSurface
+                color = colors.textPrimary,
+                maxLines = 2,
+                overflow = TextOverflow.Ellipsis
             )
             Text(
                 text = helperText,
                 style = MaterialTheme.typography.bodySmall,
-                color = MaterialTheme.colorScheme.onSurfaceVariant
+                color = colors.textSecondary,
+                maxLines = 2,
+                overflow = TextOverflow.Ellipsis
             )
         }
         Switch(

@@ -97,6 +97,7 @@ import com.example.domain.StudentRangeAttendanceSummaryRow
 import com.example.domain.StudentRegisterEngine
 import com.example.domain.TransportEngine
 import com.example.domain.TransportResolvedDisplay
+import com.example.ui.designsystem.AdaptiveTitleText
 import com.example.ui.designsystem.EmptyState
 import com.example.ui.designsystem.GlassBackdropCanvas
 import com.example.ui.designsystem.GlassButton
@@ -107,6 +108,7 @@ import com.example.ui.designsystem.GlassTopBar
 import com.example.ui.designsystem.LoadingState
 import com.example.ui.designsystem.SectionHeader
 import com.example.ui.theme.AppTheme
+import com.example.ui.theme.calmEnterOnce
 import kotlinx.coroutines.launch
 import java.util.Locale
 
@@ -493,6 +495,7 @@ fun UnifiedStudentProfileScreen(
                                         style = MaterialTheme.typography.labelLarge,
                                         fontWeight = if (selected) FontWeight.Bold else FontWeight.Medium,
                                         maxLines = 1,
+                                        softWrap = false,
                                         overflow = TextOverflow.Ellipsis
                                     )
                                 }
@@ -671,20 +674,17 @@ private fun StudentProfileAlwaysVisibleHeader(
             }
 
             Column(modifier = Modifier.weight(1f)) {
-                Row(
-                    verticalAlignment = Alignment.CenterVertically,
+                FlowRow(
+                    verticalArrangement = Arrangement.spacedBy(4.dp),
                     horizontalArrangement = Arrangement.spacedBy(6.dp),
                     modifier = Modifier.fillMaxWidth()
                 ) {
-                    Text(
+                    AdaptiveTitleText(
                         text = student.name,
                         style = MaterialTheme.typography.titleMedium,
                         fontWeight = FontWeight.Bold,
-                        maxLines = 1,
-                        overflow = TextOverflow.Ellipsis,
-                        modifier = Modifier
-                            .weight(1f, fill = false)
-                            .testTag("profile_header_student_name")
+                        color = appColors.textPrimary,
+                        modifier = Modifier.testTag("profile_header_student_name")
                     )
                     val isActive = student.isActiveStatus
                     val isArchived = student.isArchived
@@ -714,6 +714,8 @@ private fun StudentProfileAlwaysVisibleHeader(
                             style = MaterialTheme.typography.labelSmall,
                             fontWeight = FontWeight.SemiBold,
                             color = badgeFg,
+                            maxLines = 1,
+                            softWrap = false,
                             modifier = Modifier.testTag("profile_header_status_badge")
                         )
                     }

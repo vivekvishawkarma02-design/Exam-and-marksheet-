@@ -38,7 +38,14 @@ import androidx.compose.runtime.setValue
 import com.example.BuildConfig
 import com.example.ads.Phase16AdMobController
 import com.example.ads.findActivityOrNull
+import com.example.ui.designsystem.GlassBackdropCanvas
 import com.example.ui.designsystem.GlassBottomBar
+import com.example.ui.designsystem.LoadingState
+import com.example.ui.theme.LocalMotionConfig
+import com.example.ui.theme.calmScreenEnterTransition
+import com.example.ui.theme.calmScreenExitTransition
+import com.example.ui.theme.calmScreenPopEnterTransition
+import com.example.ui.theme.calmScreenPopExitTransition
 import kotlinx.coroutines.launch
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -576,20 +583,16 @@ private fun OrganisationWorkspace(
     // Loading state while org + own member profile initialize
     if (!uiState.isInitialized && uiState.currentMember == null) {
         Scaffold(contentWindowInsets = WindowInsets.safeDrawing) { pad ->
-            Box(
+            GlassBackdropCanvas(
                 modifier = Modifier
                     .fillMaxSize()
-                    .padding(pad),
-                contentAlignment = Alignment.Center
+                    .padding(pad)
             ) {
-                Column(horizontalAlignment = Alignment.CenterHorizontally) {
-                    CircularProgressIndicator()
-                    Text(
-                        text = "Opening organisation…",
-                        style = MaterialTheme.typography.bodyMedium,
-                        modifier = Modifier.padding(top = 12.dp)
-                    )
-                }
+                LoadingState(
+                    itemCount = 4,
+                    message = "Opening organisation…",
+                    modifier = Modifier.fillMaxSize()
+                )
             }
         }
         return
@@ -901,9 +904,14 @@ private fun OrganisationWorkspace(
                     }
 
                     Box(modifier = Modifier.weight(1f)) {
+                        val motion = LocalMotionConfig.current
                         NavHost(
                             navController = navController,
-                            startDestination = AppRoutes.ROUTE_DASHBOARD
+                            startDestination = AppRoutes.ROUTE_DASHBOARD,
+                            enterTransition = { calmScreenEnterTransition(motion) },
+                            exitTransition = { calmScreenExitTransition(motion) },
+                            popEnterTransition = { calmScreenPopEnterTransition(motion) },
+                            popExitTransition = { calmScreenPopExitTransition(motion) }
                         ) {
                             composable(AppRoutes.ROUTE_DASHBOARD) {
                                 DashboardScreen(

@@ -174,6 +174,8 @@ fun GlassDialog(
     onDismiss: (() -> Unit)? = onDismissRequest,
     confirmEnabled: Boolean = true,
     isDestructiveConfirm: Boolean = false,
+    confirmTestTag: String = "glass_dialog_confirm",
+    dismissTestTag: String = "glass_dialog_dismiss",
     content: @Composable ColumnScope.() -> Unit = {}
 ) {
     val spacing = AppTheme.spacing
@@ -280,7 +282,7 @@ fun GlassDialog(
                                 variant = GlassButtonVariant.Text,
                                 modifier = Modifier
                                     .heightIn(min = 48.dp)
-                                    .testTag("glass_dialog_dismiss")
+                                    .testTag(dismissTestTag)
                             )
                         }
                         GlassButton(
@@ -291,7 +293,7 @@ fun GlassDialog(
                             variant = GlassButtonVariant.Primary,
                             modifier = Modifier
                                 .heightIn(min = 48.dp)
-                                .testTag("glass_dialog_confirm")
+                                .testTag(confirmTestTag)
                         )
                     }
                 }

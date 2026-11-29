@@ -54,10 +54,21 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
+import androidx.compose.foundation.layout.BoxWithConstraints
+import androidx.compose.foundation.layout.widthIn
+import androidx.compose.ui.graphics.RectangleShape
+import androidx.compose.ui.platform.LocalDensity
 import com.example.data.SchoolEntity
 import com.example.domain.ResultStatus
+import com.example.ui.designsystem.AdaptiveLabel
+import com.example.ui.designsystem.AdaptiveLayoutRules
+import com.example.ui.designsystem.EmptyState
+import com.example.ui.designsystem.GlassDialog
+import com.example.ui.designsystem.GlassIntensity
+import com.example.ui.designsystem.GlassSurface
 import com.example.ui.theme.AbsentAmber
 import com.example.ui.theme.AbsentAmberContainer
+import com.example.ui.theme.AppTheme
 import com.example.ui.theme.FailRed
 import com.example.ui.theme.FailRedContainer
 import com.example.ui.theme.PassGreen
@@ -83,235 +94,232 @@ fun SchoolSwitcherBar(
         active.ifEmpty { uiState.schools }
     }
 
-    Surface(
-        color = MaterialTheme.colorScheme.surface,
-        tonalElevation = 2.dp,
-        shadowElevation = 2.dp,
+    val colors = AppTheme.colors
+    val radii = AppTheme.radii
+    val spacing = AppTheme.spacing
+    val fontScale = LocalDensity.current.fontScale
+
+    GlassSurface(
+        shape = RectangleShape,
+        intensity = GlassIntensity.Prominent,
         modifier = modifier.fillMaxWidth()
     ) {
-        Column {
-            // Compact Multi-Tenant Organisation & Live Offline/Sync Status Header Strip
-            uiState.activeOrg?.let { org ->
+        BoxWithConstraints(modifier = Modifier.fillMaxWidth()) {
+            val isTight = AdaptiveLayoutRules.isTightLayout(maxWidth, fontScale)
+
+            Column(modifier = Modifier.fillMaxWidth()) {
+                // Compact Multi-Tenant Organisation & Live Offline/Sync Status Header Strip
+                uiState.activeOrg?.let { org ->
+                    Row(
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .background(MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.35f))
+                            .padding(horizontal = spacing.md, vertical = 2.dp),
+                        verticalAlignment = Alignment.CenterVertically,
+                        horizontalArrangement = Arrangement.spacedBy(spacing.sm)
+                    ) {
+                        Row(
+                            modifier = Modifier
+                                .weight(1f)
+                                .heightIn(min = 48.dp)
+                                .minimumInteractiveComponentSize()
+                                .clickable(onClick = onSwitchOrganisation)
+                                .testTag("switch_org_header_button"),
+                            verticalAlignment = Alignment.CenterVertically,
+                            horizontalArrangement = Arrangement.spacedBy(6.dp)
+                        ) {
+                            Icon(
+                                imageVector = Icons.Default.Apartment,
+                                contentDescription = "Switch organisation",
+                                tint = colors.primaryAccent,
+                                modifier = Modifier.size(16.dp)
+                            )
+                            Text(
+                                text = org.name,
+                                style = MaterialTheme.typography.labelMedium,
+                                fontWeight = FontWeight.Bold,
+                                color = colors.textPrimary,
+                                maxLines = 1,
+                                softWrap = false,
+                                overflow = TextOverflow.Ellipsis,
+                                modifier = Modifier.weight(1f, fill = false)
+                            )
+                            uiState.currentMember?.orgRole?.let { role ->
+                                Surface(
+                                    shape = RoundedCornerShape(radii.xs),
+                                    color = MaterialTheme.colorScheme.primaryContainer
+                                ) {
+                                    Text(
+                                        text = role.shortLabel,
+                                        style = MaterialTheme.typography.labelSmall,
+                                        color = colors.primaryAccent,
+                                        fontWeight = FontWeight.Bold,
+                                        maxLines = 1,
+                                        softWrap = false,
+                                        overflow = TextOverflow.Ellipsis,
+                                        modifier = Modifier.padding(horizontal = 6.dp, vertical = 2.dp)
+                                    )
+                                }
+                            }
+                        }
+                        SyncStatusChip(
+                            syncUiState = uiState.syncUiState,
+                            onClick = onSyncStatusClick,
+                            isHindi = uiState.phase10HindiLabels
+                        )
+                    }
+                    if (uiState.markConflicts.isNotEmpty()) {
+                        ConflictNoticeBanner(
+                            conflicts = uiState.markConflicts,
+                            onViewLog = onOpenConflictLog,
+                            onDismiss = onDismissConflicts
+                        )
+                    }
+                    HorizontalDivider(color = colors.solidBorder.copy(alpha = 0.55f))
+                }
+
                 Row(
                     modifier = Modifier
                         .fillMaxWidth()
-                        .background(MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.45f))
-                        .padding(horizontal = 12.dp, vertical = 4.dp),
+                        .padding(horizontal = spacing.md, vertical = spacing.sm),
                     verticalAlignment = Alignment.CenterVertically,
-                    horizontalArrangement = Arrangement.spacedBy(8.dp)
+                    horizontalArrangement = Arrangement.spacedBy(spacing.sm)
                 ) {
-                    Row(
-                        modifier = Modifier
-                            .weight(1f)
-                            .minimumInteractiveComponentSize()
-                            .clickable(onClick = onSwitchOrganisation)
-                            .testTag("switch_org_header_button"),
-                        verticalAlignment = Alignment.CenterVertically,
-                        horizontalArrangement = Arrangement.spacedBy(6.dp)
-                    ) {
-                        Icon(
-                            imageVector = Icons.Default.Apartment,
-                            contentDescription = "Switch organisation",
-                            tint = MaterialTheme.colorScheme.primary,
-                            modifier = Modifier.size(16.dp)
-                        )
-                        Text(
-                            text = org.name,
-                            style = MaterialTheme.typography.labelMedium,
-                            fontWeight = FontWeight.Bold,
-                            color = MaterialTheme.colorScheme.onSurface,
-                            maxLines = 1,
-                            overflow = TextOverflow.Ellipsis,
-                            modifier = Modifier.weight(1f, fill = false)
-                        )
-                        uiState.currentMember?.orgRole?.let { role ->
-                            Surface(
-                                shape = RoundedCornerShape(6.dp),
-                                color = MaterialTheme.colorScheme.primaryContainer
+                    Box(modifier = Modifier.weight(1f)) {
+                        GlassSurface(
+                            shape = RoundedCornerShape(radii.md),
+                            intensity = GlassIntensity.Subtle,
+                            tintOverride = MaterialTheme.colorScheme.primaryContainer.copy(alpha = 0.55f),
+                            borderOverride = BorderStroke(1.dp, colors.primaryAccent.copy(alpha = 0.25f)),
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .heightIn(min = 48.dp)
+                                .minimumInteractiveComponentSize()
+                                .clickable(enabled = switchableSchools.size > 1 || canManageSchools) { expanded = true }
+                                .testTag("top_school_switcher")
+                        ) {
+                            Row(
+                                modifier = Modifier.padding(horizontal = 10.dp, vertical = 6.dp),
+                                verticalAlignment = Alignment.CenterVertically,
+                                horizontalArrangement = Arrangement.spacedBy(10.dp)
                             ) {
-                                Text(
-                                    text = role.shortLabel,
-                                    style = MaterialTheme.typography.labelSmall,
-                                    color = MaterialTheme.colorScheme.primary,
-                                    fontWeight = FontWeight.Bold,
-                                    modifier = Modifier.padding(horizontal = 6.dp, vertical = 1.dp)
+                                SchoolLogoAvatar(
+                                    school = activeSchool,
+                                    size = 34.dp
                                 )
-                            }
-                        }
-                    }
-                    SyncStatusChip(
-                        syncUiState = uiState.syncUiState,
-                        onClick = onSyncStatusClick,
-                        isHindi = uiState.phase10HindiLabels
-                    )
-                }
-                if (uiState.markConflicts.isNotEmpty()) {
-                    ConflictNoticeBanner(
-                        conflicts = uiState.markConflicts,
-                        onViewLog = onOpenConflictLog,
-                        onDismiss = onDismissConflicts
-                    )
-                }
-                HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.6f))
-            }
-
-            Row(
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .padding(horizontal = 12.dp, vertical = 8.dp),
-                verticalAlignment = Alignment.CenterVertically,
-                horizontalArrangement = Arrangement.spacedBy(10.dp)
-            ) {
-                Box(modifier = Modifier.weight(1f)) {
-                    Surface(
-                        shape = RoundedCornerShape(12.dp),
-                        color = MaterialTheme.colorScheme.primaryContainer.copy(alpha = 0.55f),
-                        border = BorderStroke(1.dp, MaterialTheme.colorScheme.primary.copy(alpha = 0.25f)),
-                        modifier = Modifier
-                            .fillMaxWidth()
-                            .heightIn(min = 48.dp)
-                            .minimumInteractiveComponentSize()
-                            .clickable(enabled = switchableSchools.size > 1 || canManageSchools) { expanded = true }
-                            .testTag("top_school_switcher")
-                    ) {
-                        Row(
-                            modifier = Modifier.padding(horizontal = 10.dp, vertical = 6.dp),
-                            verticalAlignment = Alignment.CenterVertically,
-                            horizontalArrangement = Arrangement.spacedBy(10.dp)
-                        ) {
-                            SchoolLogoAvatar(
-                                school = activeSchool,
-                                size = 34.dp
-                            )
-                            Column(modifier = Modifier.weight(1f)) {
-                                Text(
-                                    text = "ACTIVE SCHOOL (${switchableSchools.size})",
-                                    style = MaterialTheme.typography.labelSmall,
-                                    color = MaterialTheme.colorScheme.primary,
-                                    fontWeight = FontWeight.Bold,
-                                    maxLines = 1,
-                                    overflow = TextOverflow.Ellipsis
-                                )
-                                Text(
-                                    text = activeSchool.name,
-                                    style = MaterialTheme.typography.titleSmall,
-                                    fontWeight = FontWeight.Bold,
-                                    color = MaterialTheme.colorScheme.onSurface,
-                                    maxLines = 1,
-                                    overflow = TextOverflow.Ellipsis
-                                )
-                            }
-                            if (switchableSchools.size > 1 || canManageSchools) {
-                                Icon(
-                                    imageVector = Icons.Default.ArrowDropDown,
-                                    contentDescription = "Switch school",
-                                    tint = MaterialTheme.colorScheme.primary
-                                )
-                            }
-                        }
-                    }
-
-                    DropdownMenu(
-                        expanded = expanded,
-                        onDismissRequest = { expanded = false }
-                    ) {
-                        switchableSchools.forEach { school ->
-                            val isSelected = school.id == activeSchool.id
-                            DropdownMenuItem(
-                                leadingIcon = {
-                                    SchoolLogoAvatar(school = school, size = 28.dp)
-                                },
-                                text = {
-                                    Column {
-                                        Text(
-                                            text = school.name,
-                                            fontWeight = if (isSelected) FontWeight.Bold else FontWeight.Medium,
-                                            color = if (isSelected) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.onSurface
-                                        )
-                                        Text(
-                                            text = "${uiState.classCountForSchool(school.id)} classes",
-                                            style = MaterialTheme.typography.labelSmall,
-                                            color = MaterialTheme.colorScheme.onSurfaceVariant
-                                        )
-                                    }
-                                },
-                                trailingIcon = if (isSelected) {
-                                    {
-                                        Icon(
-                                            imageVector = Icons.Default.Check,
-                                            contentDescription = "Selected",
-                                            tint = MaterialTheme.colorScheme.primary
-                                        )
-                                    }
-                                } else null,
-                                onClick = {
-                                    expanded = false
-                                    onSelectSchool(school.id)
-                                },
-                                modifier = Modifier.testTag("switch_school_${school.id}")
-                            )
-                        }
-                        if (canManageSchools) {
-                            HorizontalDivider()
-                            DropdownMenuItem(
-                                leadingIcon = {
-                                    Icon(
-                                        imageVector = Icons.Default.Apartment,
-                                        contentDescription = null,
-                                        tint = MaterialTheme.colorScheme.primary
-                                    )
-                                },
-                                text = {
+                                Column(modifier = Modifier.weight(1f)) {
                                     Text(
-                                        text = "Manage Schools & Classes",
+                                        text = "ACTIVE SCHOOL (${switchableSchools.size})",
+                                        style = MaterialTheme.typography.labelSmall,
+                                        color = colors.primaryAccent,
                                         fontWeight = FontWeight.Bold,
-                                        color = MaterialTheme.colorScheme.primary
+                                        maxLines = 1,
+                                        softWrap = false,
+                                        overflow = TextOverflow.Ellipsis
                                     )
-                                },
-                                onClick = {
-                                    expanded = false
-                                    onManageSchools()
-                                },
-                                modifier = Modifier.testTag("switcher_manage_schools")
-                            )
+                                    Text(
+                                        text = activeSchool.name,
+                                        style = MaterialTheme.typography.titleSmall,
+                                        fontWeight = FontWeight.Bold,
+                                        color = colors.textPrimary,
+                                        maxLines = 1,
+                                        softWrap = false,
+                                        overflow = TextOverflow.Ellipsis
+                                    )
+                                }
+                                if (switchableSchools.size > 1 || canManageSchools) {
+                                    Icon(
+                                        imageVector = Icons.Default.ArrowDropDown,
+                                        contentDescription = "Switch school",
+                                        tint = colors.primaryAccent
+                                    )
+                                }
+                            }
                         }
-                    }
-                }
 
-                if (canManageSchools) {
-                    Surface(
-                        shape = RoundedCornerShape(12.dp),
-                        color = MaterialTheme.colorScheme.surfaceVariant,
-                        modifier = Modifier
-                            .heightIn(min = 48.dp)
-                            .minimumInteractiveComponentSize()
-                            .clickable(onClick = onManageSchools)
-                            .testTag("top_manage_schools_button")
-                    ) {
-                        Row(
-                            modifier = Modifier.padding(horizontal = 10.dp, vertical = 10.dp),
-                            verticalAlignment = Alignment.CenterVertically,
-                            horizontalArrangement = Arrangement.spacedBy(4.dp)
+                        DropdownMenu(
+                            expanded = expanded,
+                            onDismissRequest = { expanded = false }
                         ) {
-                            Icon(
-                                imageVector = Icons.Default.Tune,
-                                contentDescription = "Manage schools",
-                                tint = MaterialTheme.colorScheme.primary,
-                                modifier = Modifier.size(18.dp)
-                            )
-                            Text(
-                                text = "Schools",
-                                style = MaterialTheme.typography.labelMedium,
-                                fontWeight = FontWeight.Bold,
-                                color = MaterialTheme.colorScheme.primary,
-                                maxLines = 1,
-                                softWrap = false
-                            )
+                            switchableSchools.forEach { school ->
+                                val isSelected = school.id == activeSchool.id
+                                DropdownMenuItem(
+                                    leadingIcon = {
+                                        SchoolLogoAvatar(school = school, size = 28.dp)
+                                    },
+                                    text = {
+                                        Column {
+                                            Text(
+                                                text = school.name,
+                                                fontWeight = if (isSelected) FontWeight.Bold else FontWeight.Medium,
+                                                color = if (isSelected) colors.primaryAccent else colors.textPrimary,
+                                                maxLines = 1,
+                                                overflow = TextOverflow.Ellipsis
+                                            )
+                                            Text(
+                                                text = "${uiState.classCountForSchool(school.id)} classes",
+                                                style = MaterialTheme.typography.labelSmall,
+                                                color = colors.textSecondary
+                                            )
+                                        }
+                                    },
+                                    trailingIcon = if (isSelected) {
+                                        {
+                                            Icon(
+                                                imageVector = Icons.Default.Check,
+                                                contentDescription = "Selected",
+                                                tint = colors.primaryAccent
+                                            )
+                                        }
+                                    } else null,
+                                    onClick = {
+                                        expanded = false
+                                        onSelectSchool(school.id)
+                                    },
+                                    modifier = Modifier.testTag("switch_school_${school.id}")
+                                )
+                            }
+                            if (canManageSchools) {
+                                HorizontalDivider()
+                                DropdownMenuItem(
+                                    leadingIcon = {
+                                        Icon(
+                                            imageVector = Icons.Default.Apartment,
+                                            contentDescription = null,
+                                            tint = colors.primaryAccent
+                                        )
+                                    },
+                                    text = {
+                                        Text(
+                                            text = "Manage Schools & Classes",
+                                            fontWeight = FontWeight.Bold,
+                                            color = colors.primaryAccent
+                                        )
+                                    },
+                                    onClick = {
+                                        expanded = false
+                                        onManageSchools()
+                                    },
+                                    modifier = Modifier.testTag("switcher_manage_schools")
+                                )
+                            }
                         }
                     }
+
+                    if (canManageSchools) {
+                        AdaptiveLabel(
+                            fullText = "Schools",
+                            icon = Icons.Default.Tune,
+                            onClick = onManageSchools,
+                            contentColor = colors.primaryAccent,
+                            modifier = Modifier
+                                .widthIn(max = if (isTight) 52.dp else 116.dp)
+                                .testTag("top_manage_schools_button")
+                        )
+                    }
                 }
+                HorizontalDivider(color = colors.solidBorder.copy(alpha = 0.65f))
             }
-            HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant)
         }
     }
 }
@@ -327,13 +335,16 @@ fun CompactDropdownSelector(
 ) {
     var expanded by remember { mutableStateOf(false) }
 
+    val colors = AppTheme.colors
+    val radii = AppTheme.radii
+
     Box(modifier = modifier) {
-        Surface(
-            shape = RoundedCornerShape(10.dp),
-            color = MaterialTheme.colorScheme.surface,
-            border = BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant),
+        GlassSurface(
+            shape = RoundedCornerShape(radii.md),
+            intensity = GlassIntensity.Subtle,
             modifier = Modifier
                 .fillMaxWidth()
+                .heightIn(min = 48.dp)
                 .minimumInteractiveComponentSize()
                 .then(if (testTag.isNotEmpty()) Modifier.testTag(testTag) else Modifier)
                 .clickable { expanded = true }
@@ -347,22 +358,24 @@ fun CompactDropdownSelector(
                     Text(
                         text = label,
                         style = MaterialTheme.typography.labelSmall,
-                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                        color = colors.textSecondary,
                         maxLines = 1,
+                        softWrap = false,
                         overflow = TextOverflow.Ellipsis
                     )
                     Text(
                         text = selectedValue.ifBlank { "—" },
                         style = MaterialTheme.typography.titleSmall,
-                        color = MaterialTheme.colorScheme.onSurface,
+                        color = colors.textPrimary,
                         maxLines = 1,
+                        softWrap = false,
                         overflow = TextOverflow.Ellipsis
                     )
                 }
                 Icon(
                     imageVector = Icons.Default.ArrowDropDown,
                     contentDescription = "Select $label",
-                    tint = MaterialTheme.colorScheme.primary,
+                    tint = colors.primaryAccent,
                     modifier = Modifier.size(20.dp)
                 )
             }
@@ -567,55 +580,14 @@ fun EmptyStatePanel(
     onAction: (() -> Unit)? = null,
     modifier: Modifier = Modifier
 ) {
-    Surface(
-        shape = RoundedCornerShape(16.dp),
-        color = MaterialTheme.colorScheme.surface,
-        border = BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant),
-        modifier = modifier.fillMaxWidth()
-    ) {
-        Column(
-            modifier = Modifier
-                .fillMaxWidth()
-                .padding(24.dp),
-            horizontalAlignment = Alignment.CenterHorizontally
-        ) {
-            Surface(
-                shape = CircleShape,
-                color = MaterialTheme.colorScheme.primaryContainer,
-                modifier = Modifier.size(56.dp)
-            ) {
-                Box(contentAlignment = Alignment.Center) {
-                    Icon(
-                        imageVector = icon,
-                        contentDescription = null,
-                        tint = MaterialTheme.colorScheme.primary,
-                        modifier = Modifier.size(28.dp)
-                    )
-                }
-            }
-            Spacer(modifier = Modifier.height(12.dp))
-            Text(
-                text = title,
-                style = MaterialTheme.typography.titleMedium,
-                color = MaterialTheme.colorScheme.onSurface
-            )
-            Spacer(modifier = Modifier.height(4.dp))
-            Text(
-                text = message,
-                style = MaterialTheme.typography.bodyMedium,
-                color = MaterialTheme.colorScheme.onSurfaceVariant
-            )
-            if (actionLabel != null && onAction != null) {
-                Spacer(modifier = Modifier.height(12.dp))
-                TextButton(
-                    onClick = onAction,
-                    contentPadding = PaddingValues(horizontal = 16.dp, vertical = 10.dp)
-                ) {
-                    Text(text = actionLabel, fontWeight = FontWeight.Bold)
-                }
-            }
-        }
-    }
+    EmptyState(
+        icon = icon,
+        title = title,
+        message = message,
+        actionLabel = actionLabel,
+        onAction = onAction,
+        modifier = modifier
+    )
 }
 
 @Composable
@@ -626,23 +598,20 @@ fun ConfirmDangerDialog(
     onConfirm: () -> Unit,
     onDismiss: () -> Unit
 ) {
-    AlertDialog(
+    GlassDialog(
         onDismissRequest = onDismiss,
-        title = { Text(text = title, style = MaterialTheme.typography.titleLarge) },
-        text = { Text(text = message, style = MaterialTheme.typography.bodyMedium) },
-        confirmButton = {
-            TextButton(
-                onClick = onConfirm,
-                colors = ButtonDefaults.textButtonColors(contentColor = MaterialTheme.colorScheme.error),
-                modifier = Modifier.testTag("confirm_danger_button")
-            ) {
-                Text(text = confirmLabel, fontWeight = FontWeight.Bold)
-            }
-        },
-        dismissButton = {
-            TextButton(onClick = onDismiss) {
-                Text(text = "Cancel")
-            }
-        }
-    )
+        title = title,
+        confirmLabel = confirmLabel,
+        onConfirm = onConfirm,
+        dismissLabel = "Cancel",
+        onDismiss = onDismiss,
+        isDestructiveConfirm = true,
+        confirmTestTag = "confirm_danger_button"
+    ) {
+        Text(
+            text = message,
+            style = MaterialTheme.typography.bodyMedium,
+            color = AppTheme.colors.textSecondary
+        )
+    }
 }

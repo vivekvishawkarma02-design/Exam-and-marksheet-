@@ -105,6 +105,19 @@ import com.example.domain.StudentTransportFilter
 import com.example.domain.TransportEngine
 import com.example.domain.TransportRouteRecord
 import com.example.domain.TransportTripType
+import androidx.compose.foundation.lazy.itemsIndexed
+import com.example.ui.designsystem.AdaptiveTitleText
+import com.example.ui.designsystem.GlassBackdropCanvas
+import com.example.ui.designsystem.GlassButton
+import com.example.ui.designsystem.GlassButtonVariant
+import com.example.ui.designsystem.GlassCard
+import com.example.ui.designsystem.GlassChip
+import com.example.ui.designsystem.GlassDialog
+import com.example.ui.designsystem.GlassSurface
+import com.example.ui.designsystem.GlassIntensity
+import com.example.ui.designsystem.GlassTextField
+import com.example.ui.theme.AppTheme
+import com.example.ui.theme.calmEnterOnce
 import com.example.util.ImageUtils
 import kotlinx.coroutines.launch
 
@@ -120,89 +133,91 @@ fun StudentRegisterHeader(
     onAddStudent: () -> Unit,
     modifier: Modifier = Modifier
 ) {
-    Column(
+    val colors = AppTheme.colors
+    val radii = AppTheme.radii
+    GlassSurface(
+        shape = RoundedCornerShape(radii.lg),
+        intensity = GlassIntensity.Prominent,
         modifier = modifier
             .fillMaxWidth()
-            .testTag("register_header"),
-        verticalArrangement = Arrangement.spacedBy(8.dp)
+            .testTag("register_header")
     ) {
-        // Row 1: Back arrow + full-width title and ellipsized single-line subtitle
-        Row(
-            modifier = Modifier.fillMaxWidth(),
-            verticalAlignment = Alignment.CenterVertically
-        ) {
-            IconButton(
-                onClick = onBack,
-                modifier = Modifier.testTag("register_back_button")
-            ) {
-                Icon(Icons.AutoMirrored.Filled.ArrowBack, contentDescription = "Back")
-            }
-            Column(modifier = Modifier.weight(1f)) {
-                Text(
-                    text = "Student Register",
-                    style = MaterialTheme.typography.titleLarge,
-                    fontWeight = FontWeight.Bold,
-                    maxLines = 1,
-                    overflow = TextOverflow.Ellipsis,
-                    modifier = Modifier
-                        .fillMaxWidth()
-                        .testTag("register_header_title")
-                )
-                Text(
-                    text = "$schoolName • Session $session",
-                    style = MaterialTheme.typography.bodySmall,
-                    color = MaterialTheme.colorScheme.onSurfaceVariant,
-                    maxLines = 1,
-                    overflow = TextOverflow.Ellipsis,
-                    modifier = Modifier
-                        .fillMaxWidth()
-                        .testTag("register_header_subtitle")
-                )
-            }
-        }
-
-        // Row 2: Equal-width action buttons (>= 48dp tall, single-line labels)
-        Row(
+        Column(
             modifier = Modifier
                 .fillMaxWidth()
-                .testTag("register_header_actions_row"),
-            horizontalArrangement = Arrangement.spacedBy(8.dp)
+                .padding(horizontal = 10.dp, vertical = 10.dp),
+            verticalArrangement = Arrangement.spacedBy(8.dp)
         ) {
-            OutlinedButton(
-                onClick = onPrintIdCards,
-                contentPadding = PaddingValues(horizontal = 10.dp, vertical = 8.dp),
-                modifier = Modifier
-                    .weight(1f)
-                    .heightIn(min = 48.dp)
-                    .testTag("register_print_id_cards_button")
+            // Row 1: Back arrow + full-width title and ellipsized single-line subtitle
+            Row(
+                modifier = Modifier.fillMaxWidth(),
+                verticalAlignment = Alignment.CenterVertically
             ) {
-                Icon(Icons.Default.Badge, contentDescription = null, modifier = Modifier.size(18.dp))
-                Spacer(modifier = Modifier.width(6.dp))
-                Text(
+                IconButton(
+                    onClick = onBack,
+                    modifier = Modifier
+                        .size(48.dp)
+                        .testTag("register_back_button")
+                ) {
+                    Icon(
+                        Icons.AutoMirrored.Filled.ArrowBack,
+                        contentDescription = "Back",
+                        tint = colors.primaryAccent
+                    )
+                }
+                Column(modifier = Modifier.weight(1f)) {
+                    AdaptiveTitleText(
+                        text = "Student Register",
+                        style = MaterialTheme.typography.titleLarge,
+                        fontWeight = FontWeight.Bold,
+                        color = colors.textPrimary,
+                        maxLines = 1,
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .testTag("register_header_title")
+                    )
+                    Text(
+                        text = "$schoolName • Session $session",
+                        style = MaterialTheme.typography.bodySmall,
+                        color = colors.textSecondary,
+                        maxLines = 1,
+                        overflow = TextOverflow.Ellipsis,
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .testTag("register_header_subtitle")
+                    )
+                }
+            }
+
+            // Row 2: Equal-width action buttons (>= 48dp tall, single-line labels)
+            Row(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .testTag("register_header_actions_row"),
+                horizontalArrangement = Arrangement.spacedBy(8.dp)
+            ) {
+                GlassButton(
                     text = if (idCardSelectionMode && selectedIdCardsCount > 0) {
                         "ID Cards ($selectedIdCardsCount)"
                     } else {
                         "ID Cards"
                     },
-                    maxLines = 1,
-                    overflow = TextOverflow.Ellipsis
-                )
-            }
-            if (canEditRegister) {
-                Button(
-                    onClick = onAddStudent,
-                    contentPadding = PaddingValues(horizontal = 10.dp, vertical = 8.dp),
+                    onClick = onPrintIdCards,
+                    variant = GlassButtonVariant.Secondary,
+                    leadingIcon = Icons.Filled.Badge,
                     modifier = Modifier
                         .weight(1f)
-                        .heightIn(min = 48.dp)
-                        .testTag("register_add_student_button")
-                ) {
-                    Icon(Icons.Default.PersonAdd, contentDescription = null, modifier = Modifier.size(18.dp))
-                    Spacer(modifier = Modifier.width(6.dp))
-                    Text(
+                        .testTag("register_print_id_cards_button")
+                )
+                if (canEditRegister) {
+                    GlassButton(
                         text = "Add Student",
-                        maxLines = 1,
-                        overflow = TextOverflow.Ellipsis
+                        onClick = onAddStudent,
+                        variant = GlassButtonVariant.Primary,
+                        leadingIcon = Icons.Filled.PersonAdd,
+                        modifier = Modifier
+                            .weight(1f)
+                            .testTag("register_add_student_button")
                     )
                 }
             }
@@ -217,21 +232,26 @@ fun StudentRegisterEmptyState(
     onAddFirstStudent: () -> Unit,
     modifier: Modifier = Modifier
 ) {
-    Card(
+    val colors = AppTheme.colors
+    GlassCard(
         modifier = modifier
             .fillMaxWidth()
             .padding(vertical = 16.dp)
             .testTag("register_empty_state_card"),
-        colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surfaceVariant)
+        contentPadding = PaddingValues(20.dp)
     ) {
         Column(
-            modifier = Modifier
-                .fillMaxWidth()
-                .padding(20.dp),
+            modifier = Modifier.fillMaxWidth(),
             horizontalAlignment = Alignment.CenterHorizontally,
             verticalArrangement = Arrangement.spacedBy(10.dp)
         ) {
-            Text(
+            Icon(
+                imageVector = Icons.Filled.PersonAdd,
+                contentDescription = null,
+                tint = colors.primaryAccent,
+                modifier = Modifier.size(34.dp)
+            )
+            AdaptiveTitleText(
                 text = if (!hasAnyStudentsInSession) {
                     "Add First Student"
                 } else {
@@ -239,6 +259,7 @@ fun StudentRegisterEmptyState(
                 },
                 style = MaterialTheme.typography.titleMedium,
                 fontWeight = FontWeight.SemiBold,
+                color = colors.textPrimary,
                 modifier = Modifier.testTag("register_empty_state_title")
             )
             Text(
@@ -252,24 +273,16 @@ fun StudentRegisterEmptyState(
                     "Adjust search/filter chips or add a new student to the register."
                 },
                 style = MaterialTheme.typography.bodySmall,
-                color = MaterialTheme.colorScheme.onSurfaceVariant
+                color = colors.textSecondary
             )
             if (canEditRegister) {
-                Button(
+                GlassButton(
+                    text = "Add First Student",
                     onClick = onAddFirstStudent,
-                    contentPadding = PaddingValues(horizontal = 16.dp, vertical = 10.dp),
-                    modifier = Modifier
-                        .heightIn(min = 48.dp)
-                        .testTag("register_add_first_student_button")
-                ) {
-                    Icon(Icons.Default.PersonAdd, contentDescription = null, modifier = Modifier.size(18.dp))
-                    Spacer(modifier = Modifier.width(8.dp))
-                    Text(
-                        text = "Add First Student",
-                        maxLines = 1,
-                        overflow = TextOverflow.Ellipsis
-                    )
-                }
+                    variant = GlassButtonVariant.Primary,
+                    leadingIcon = Icons.Filled.PersonAdd,
+                    modifier = Modifier.testTag("register_add_first_student_button")
+                )
             }
         }
     }
@@ -377,11 +390,12 @@ fun Phase9StudentRegisterScreen(
         )
     }
 
-    Column(
+    GlassBackdropCanvas(
         modifier = Modifier
             .fillMaxSize()
             .testTag("phase9_student_register_screen")
     ) {
+    Column(modifier = Modifier.fillMaxSize()) {
     Column(
         modifier = Modifier
             .weight(1f)
@@ -425,10 +439,10 @@ fun Phase9StudentRegisterScreen(
                 horizontalArrangement = Arrangement.spacedBy(8.dp)
             ) {
                 uiState.schools.forEach { sch ->
-                    FilterChip(
+                    GlassChip(
+                        label = sch.name,
                         selected = sch.id == activeSchool.id,
-                        onClick = { viewModel.selectSchool(sch.id) },
-                        label = { Text(sch.name, maxLines = 1, overflow = TextOverflow.Ellipsis) }
+                        onClick = { viewModel.selectSchool(sch.id) }
                     )
                 }
             }
@@ -436,24 +450,19 @@ fun Phase9StudentRegisterScreen(
         }
 
         // Search box
-        OutlinedTextField(
+        GlassTextField(
             value = searchQuery,
             onValueChange = { searchQuery = it },
-            placeholder = {
-                Text(
-                    text = "Search name, admission no., mobile, route",
-                    maxLines = 1,
-                    overflow = TextOverflow.Ellipsis
-                )
-            },
-            leadingIcon = { Icon(Icons.Default.Search, contentDescription = null) },
+            label = "Search students",
+            placeholder = "Search name, admission no., mobile, route",
+            leadingIcon = Icons.Filled.Search,
             trailingIcon = {
                 if (searchQuery.isNotBlank()) {
                     IconButton(
                         onClick = { searchQuery = "" },
                         modifier = Modifier.testTag("register_search_clear_button")
                     ) {
-                        Icon(Icons.Default.Close, contentDescription = "Clear search")
+                        Icon(Icons.Filled.Close, contentDescription = "Clear search")
                     }
                 }
             },
@@ -471,66 +480,62 @@ fun Phase9StudentRegisterScreen(
                 .fillMaxWidth()
                 .testTag("register_filter_chips_flow"),
             horizontalArrangement = Arrangement.spacedBy(8.dp),
-            verticalArrangement = Arrangement.spacedBy(4.dp)
+            verticalArrangement = Arrangement.spacedBy(6.dp)
         ) {
-            FilterChip(
+            GlassChip(
+                label = "Active ($activeCount)",
                 selected = statusFilter == StudentRegisterStatus.ACTIVE,
                 onClick = { statusFilter = StudentRegisterStatus.ACTIVE },
-                label = { Text("Active ($activeCount)", maxLines = 1, overflow = TextOverflow.Ellipsis) },
                 modifier = Modifier.testTag("register_filter_active")
             )
-            FilterChip(
+            GlassChip(
+                label = "Left ($leftCount)",
                 selected = statusFilter == StudentRegisterStatus.LEFT,
                 onClick = { statusFilter = StudentRegisterStatus.LEFT },
-                label = { Text("Left ($leftCount)", maxLines = 1, overflow = TextOverflow.Ellipsis) },
                 modifier = Modifier.testTag("register_filter_left")
             )
             if (uiState.isAdmin || archivedCount > 0) {
-                FilterChip(
+                GlassChip(
+                    label = "Archived ($archivedCount)",
                     selected = statusFilter == StudentRegisterStatus.ARCHIVED,
                     onClick = { statusFilter = StudentRegisterStatus.ARCHIVED },
-                    label = { Text("Archived ($archivedCount)", maxLines = 1, overflow = TextOverflow.Ellipsis) },
                     modifier = Modifier.testTag("register_filter_archived")
                 )
             }
-            FilterChip(
+            GlassChip(
+                label = "All ($nonArchivedCount)",
                 selected = statusFilter == null,
                 onClick = { statusFilter = null },
-                label = { Text("All ($nonArchivedCount)", maxLines = 1, overflow = TextOverflow.Ellipsis) },
                 modifier = Modifier.testTag("register_filter_all")
             )
-            FilterChip(
+            GlassChip(
+                label = "Transport ($transportCount)",
                 selected = transportFilter == true,
+                leadingIcon = Icons.Filled.DirectionsBus,
                 onClick = { transportFilter = if (transportFilter == true) null else true },
-                leadingIcon = { Icon(Icons.Default.DirectionsBus, contentDescription = null, modifier = Modifier.size(16.dp)) },
-                label = { Text("Transport ($transportCount)", maxLines = 1, overflow = TextOverflow.Ellipsis) },
                 modifier = Modifier.testTag("register_filter_transport")
             )
-            FilterChip(
+            GlassChip(
+                label = if (idCardSelectionMode) "Cancel ID Select" else "Select for ID Cards",
                 selected = idCardSelectionMode,
                 onClick = {
                     idCardSelectionMode = !idCardSelectionMode
                     if (!idCardSelectionMode) selectedIdsForIdCards.clear()
                 },
-                label = {
-                    Text(
-                        text = if (idCardSelectionMode) "Cancel ID Select" else "Select for ID Cards",
-                        maxLines = 1,
-                        overflow = TextOverflow.Ellipsis
-                    )
-                },
                 modifier = Modifier.testTag("register_filter_select_id_cards")
             )
             if (siblingGroupFilter != null) {
-                FilterChip(
+                GlassChip(
+                    label = "Family: $siblingGroupFilter ✕",
                     selected = true,
+                    leadingIcon = Icons.Filled.FamilyRestroom,
                     onClick = { siblingGroupFilter = null },
-                    leadingIcon = { Icon(Icons.Default.FamilyRestroom, contentDescription = null, modifier = Modifier.size(16.dp)) },
-                    label = { Text("Family: $siblingGroupFilter ✕", maxLines = 1, overflow = TextOverflow.Ellipsis) },
                     modifier = Modifier.testTag("register_filter_family")
                 )
             }
         }
+
+        Spacer(modifier = Modifier.height(6.dp))
 
         // Class filter row
         Row(
@@ -539,22 +544,22 @@ fun Phase9StudentRegisterScreen(
                 .horizontalScroll(rememberScrollState()),
             horizontalArrangement = Arrangement.spacedBy(6.dp)
         ) {
-            FilterChip(
+            GlassChip(
+                label = "All Classes",
                 selected = selectedClassFilter == null,
                 onClick = {
                     selectedClassFilter = null
                     selectedSectionFilter = null
-                },
-                label = { Text("All Classes") }
+                }
             )
             uiState.activeSchoolClassNames.forEach { cls ->
-                FilterChip(
+                GlassChip(
+                    label = cls,
                     selected = selectedClassFilter.equals(cls, ignoreCase = true),
                     onClick = {
                         selectedClassFilter = if (selectedClassFilter.equals(cls, ignoreCase = true)) null else cls
                         selectedSectionFilter = null
-                    },
-                    label = { Text(cls) }
+                    }
                 )
             }
         }
@@ -576,7 +581,7 @@ fun Phase9StudentRegisterScreen(
                 verticalArrangement = Arrangement.spacedBy(10.dp),
                 contentPadding = PaddingValues(bottom = 84.dp)
             ) {
-                items(filteredStudents, key = { it.id }) { student ->
+                itemsIndexed(filteredStudents, key = { _, it -> it.id }) { idx, student ->
                     val siblings = remember(student.id, student.siblingGroupId, schoolStudents) {
                         StudentRegisterEngine.findSiblingsForStudent(student, schoolStudents)
                     }
@@ -654,7 +659,8 @@ fun Phase9StudentRegisterScreen(
                         canViewRemarksForStudent = canViewStudentRemarks,
                         remarksCount = studentRemarksCount,
                         onOpenRemarks = { remarksTarget = student },
-                        onOpenProfile = { onOpenStudentProfile(student) }
+                        onOpenProfile = { onOpenStudentProfile(student) },
+                        modifier = Modifier.calmEnterOnce(index = idx)
                     )
                 }
             }
@@ -680,6 +686,7 @@ fun Phase9StudentRegisterScreen(
             bannerUnitId = adsUiState.unitIds.bannerId,
             testTagPrefix = "student_list"
         )
+    }
     }
     }
 
@@ -1058,7 +1065,8 @@ private fun StudentRegisterCard(
     canViewRemarksForStudent: Boolean = false,
     remarksCount: Int = 0,
     onOpenRemarks: () -> Unit = {},
-    onOpenProfile: () -> Unit = {}
+    onOpenProfile: () -> Unit = {},
+    modifier: Modifier = Modifier
 ) {
     val isActive = student.isActiveStatus
     val isArchived = student.isArchived
@@ -1066,12 +1074,12 @@ private fun StudentRegisterCard(
         decodeBase64Thumbnail(student.photoBase64)
     }
 
-    ElevatedCard(
-        modifier = Modifier
+    GlassCard(
+        modifier = modifier
             .fillMaxWidth()
             .testTag("register_student_card_${student.admNo}")
     ) {
-        Column(modifier = Modifier.padding(14.dp)) {
+        Column {
             Row(
                 modifier = Modifier
                     .fillMaxWidth()
@@ -1114,11 +1122,11 @@ private fun StudentRegisterCard(
                 Spacer(modifier = Modifier.width(12.dp))
 
                 Column(modifier = Modifier.weight(1f)) {
-                    Row(
-                        verticalAlignment = Alignment.CenterVertically,
+                    FlowRow(
+                        verticalArrangement = Arrangement.spacedBy(4.dp),
                         horizontalArrangement = Arrangement.spacedBy(8.dp)
                     ) {
-                        Text(
+                        AdaptiveTitleText(
                             text = student.name,
                             style = MaterialTheme.typography.titleMedium,
                             fontWeight = FontWeight.Bold
@@ -1144,6 +1152,8 @@ private fun StudentRegisterCard(
                                     else -> Color(0xFFB71C1C)
                                 },
                                 fontWeight = FontWeight.Bold,
+                                maxLines = 1,
+                                softWrap = false,
                                 modifier = Modifier.padding(horizontal = 8.dp, vertical = 2.dp)
                             )
                         }
@@ -1285,163 +1295,130 @@ private fun StudentRegisterCard(
             HorizontalDivider()
             Spacer(modifier = Modifier.height(6.dp))
 
-            // Action chips (all touch targets >= 48.dp)
+            // Action chips (all touch targets >= 48.dp, single-line ellipsis, wrapping FlowRow)
             FlowRow(
                 modifier = Modifier.fillMaxWidth(),
                 horizontalArrangement = Arrangement.spacedBy(8.dp),
                 verticalArrangement = Arrangement.spacedBy(6.dp)
             ) {
-                AssistChip(
+                GlassChip(
+                    label = "Profile",
+                    selected = true,
+                    leadingIcon = Icons.Filled.Person,
                     onClick = onOpenProfile,
-                    label = { Text("Profile") },
-                    leadingIcon = { Icon(Icons.Default.Person, contentDescription = null, modifier = Modifier.size(16.dp)) },
-                    modifier = Modifier
-                        .heightIn(min = 48.dp)
-                        .testTag("register_profile_${student.admNo}")
+                    modifier = Modifier.testTag("register_profile_${student.admNo}")
                 )
                 if (canEditRegister) {
-                    AssistChip(
+                    GlassChip(
+                        label = "Edit",
+                        selected = false,
+                        leadingIcon = Icons.Filled.Edit,
                         onClick = onEditStudent,
-                        label = { Text("Edit") },
-                        leadingIcon = { Icon(Icons.Default.Edit, contentDescription = null, modifier = Modifier.size(16.dp)) },
-                        modifier = Modifier
-                            .heightIn(min = 48.dp)
-                            .testTag("register_edit_${student.admNo}")
+                        modifier = Modifier.testTag("register_edit_${student.admNo}")
                     )
-                    AssistChip(
+                    GlassChip(
+                        label = "Class / Sec",
+                        selected = false,
+                        leadingIcon = Icons.Filled.SwapHoriz,
                         onClick = onChangeClassSection,
-                        label = { Text("Class / Sec") },
-                        leadingIcon = { Icon(Icons.Default.SwapHoriz, contentDescription = null, modifier = Modifier.size(16.dp)) },
-                        modifier = Modifier
-                            .heightIn(min = 48.dp)
-                            .testTag("register_change_class_${student.admNo}")
+                        modifier = Modifier.testTag("register_change_class_${student.admNo}")
                     )
-                    AssistChip(
+                    GlassChip(
+                        label = if (isActive) "Mark Left" else "Reactivate",
+                        selected = false,
+                        leadingIcon = if (isActive) Icons.Filled.ExitToApp else Icons.Filled.CheckCircle,
                         onClick = onChangeStatus,
-                        label = { Text(if (isActive) "Mark Left" else "Reactivate") },
-                        leadingIcon = {
-                            Icon(
-                                if (isActive) Icons.Default.ExitToApp else Icons.Default.CheckCircle,
-                                contentDescription = null,
-                                modifier = Modifier.size(16.dp)
-                            )
-                        },
-                        modifier = Modifier
-                            .heightIn(min = 48.dp)
-                            .testTag("register_status_${student.admNo}")
+                        modifier = Modifier.testTag("register_status_${student.admNo}")
                     )
-                    AssistChip(
+                    GlassChip(
+                        label = "Siblings",
+                        selected = false,
+                        leadingIcon = Icons.Filled.FamilyRestroom,
                         onClick = onLinkSiblings,
-                        label = { Text("Siblings") },
-                        leadingIcon = { Icon(Icons.Default.FamilyRestroom, contentDescription = null, modifier = Modifier.size(16.dp)) },
-                        modifier = Modifier
-                            .heightIn(min = 48.dp)
-                            .testTag("register_siblings_${student.admNo}")
+                        modifier = Modifier.testTag("register_siblings_${student.admNo}")
                     )
                 }
-                AssistChip(
+                GlassChip(
+                    label = "Admission Form PDF",
+                    selected = false,
+                    leadingIcon = Icons.Filled.PictureAsPdf,
                     onClick = onPrintAdmissionForm,
-                    label = { Text("Admission Form PDF") },
-                    leadingIcon = { Icon(Icons.Default.PictureAsPdf, contentDescription = null, modifier = Modifier.size(16.dp)) },
-                    modifier = Modifier
-                        .heightIn(min = 48.dp)
-                        .testTag("register_adm_pdf_${student.admNo}")
+                    modifier = Modifier.testTag("register_adm_pdf_${student.admNo}")
                 )
-                AssistChip(
+                GlassChip(
+                    label = "ID Card PDF",
+                    selected = false,
+                    leadingIcon = Icons.Filled.Badge,
                     onClick = onPrintSingleIdCard,
-                    label = { Text("ID Card PDF") },
-                    leadingIcon = { Icon(Icons.Default.Badge, contentDescription = null, modifier = Modifier.size(16.dp)) },
-                    modifier = Modifier
-                        .heightIn(min = 48.dp)
-                        .testTag("register_id_pdf_${student.admNo}")
+                    modifier = Modifier.testTag("register_id_pdf_${student.admNo}")
                 )
                 if (canViewFees) {
-                    AssistChip(
+                    GlassChip(
+                        label = "Fees & Account",
+                        selected = false,
+                        leadingIcon = Icons.Filled.AccountBalanceWallet,
                         onClick = onOpenFees,
-                        label = { Text("Fees & Account") },
-                        leadingIcon = { Icon(Icons.Default.AccountBalanceWallet, contentDescription = null, modifier = Modifier.size(16.dp)) },
-                        modifier = Modifier
-                            .heightIn(min = 48.dp)
-                            .testTag("register_open_fees_${student.admNo}")
+                        modifier = Modifier.testTag("register_open_fees_${student.admNo}")
                     )
                 }
                 if (canViewCertificates) {
-                    AssistChip(
+                    GlassChip(
+                        label = "Certificates (TC / Bonafide)",
+                        selected = false,
+                        leadingIcon = Icons.Filled.PictureAsPdf,
                         onClick = onOpenCertificates,
-                        label = { Text("Certificates (TC / Bonafide)") },
-                        leadingIcon = { Icon(Icons.Default.PictureAsPdf, contentDescription = null, modifier = Modifier.size(16.dp)) },
-                        modifier = Modifier
-                            .heightIn(min = 48.dp)
-                            .testTag("register_open_certs_${student.admNo}")
+                        modifier = Modifier.testTag("register_open_certs_${student.admNo}")
                     )
                 }
-                AssistChip(
+                GlassChip(
+                    label = "Session History",
+                    selected = false,
+                    leadingIcon = Icons.Filled.School,
                     onClick = onOpenSessionHistory,
-                    label = { Text("Session History") },
-                    leadingIcon = { Icon(Icons.Default.School, contentDescription = null, modifier = Modifier.size(16.dp)) },
-                    modifier = Modifier
-                        .heightIn(min = 48.dp)
-                        .testTag("register_history_${student.admNo}")
+                    modifier = Modifier.testTag("register_history_${student.admNo}")
                 )
-                AssistChip(
+                GlassChip(
+                    label = "Authorised Pickups ($authorizedPickupsCount)",
+                    selected = false,
+                    leadingIcon = Icons.Filled.Badge,
                     onClick = onOpenAuthorizedPickups,
-                    label = { Text("Authorised Pickups ($authorizedPickupsCount)") },
-                    leadingIcon = { Icon(Icons.Default.Badge, contentDescription = null, modifier = Modifier.size(16.dp)) },
-                    modifier = Modifier
-                        .heightIn(min = 48.dp)
-                        .testTag("register_pickups_${student.admNo}")
+                    modifier = Modifier.testTag("register_pickups_${student.admNo}")
                 )
                 if (canViewCoScholastic) {
-                    AssistChip(
+                    GlassChip(
+                        label = "Co-Scholastic",
+                        selected = false,
+                        leadingIcon = Icons.Filled.FactCheck,
                         onClick = onOpenCoScholastic,
-                        label = { Text("Co-Scholastic") },
-                        leadingIcon = { Icon(Icons.Default.FactCheck, contentDescription = null, modifier = Modifier.size(16.dp)) },
-                        modifier = Modifier
-                            .heightIn(min = 48.dp)
-                            .testTag("register_coscholastic_${student.admNo}")
+                        modifier = Modifier.testTag("register_coscholastic_${student.admNo}")
                     )
                 }
                 if (canViewRemarksForStudent) {
-                    AssistChip(
+                    GlassChip(
+                        label = "Remarks ($remarksCount)",
+                        selected = false,
+                        leadingIcon = Icons.Filled.Edit,
                         onClick = onOpenRemarks,
-                        label = { Text("Remarks ($remarksCount)") },
-                        leadingIcon = { Icon(Icons.Default.Edit, contentDescription = null, modifier = Modifier.size(16.dp)) },
-                        modifier = Modifier
-                            .heightIn(min = 48.dp)
-                            .testTag("register_remarks_${student.admNo}")
+                        modifier = Modifier.testTag("register_remarks_${student.admNo}")
                     )
                 }
                 if (isArchived && isAdmin) {
-                    AssistChip(
+                    GlassChip(
+                        label = "Restore to Active",
+                        selected = false,
+                        leadingIcon = Icons.Filled.RestoreFromTrash,
                         onClick = onRestoreStudent,
-                        label = { Text("Restore to Active") },
-                        leadingIcon = {
-                            Icon(
-                                Icons.Default.RestoreFromTrash,
-                                contentDescription = null,
-                                modifier = Modifier.size(16.dp)
-                            )
-                        },
-                        modifier = Modifier
-                            .heightIn(min = 48.dp)
-                            .testTag("register_restore_${student.admNo}")
+                        modifier = Modifier.testTag("register_restore_${student.admNo}")
                     )
                 }
                 if (canEditRegister && isAdmin && !isArchived) {
-                    AssistChip(
+                    GlassChip(
+                        label = "Archive / Delete",
+                        selected = false,
+                        isWarning = true,
+                        leadingIcon = Icons.Filled.DeleteOutline,
                         onClick = onDeleteStudent,
-                        label = { Text("Archive / Delete", color = MaterialTheme.colorScheme.error) },
-                        leadingIcon = {
-                            Icon(
-                                Icons.Default.DeleteOutline,
-                                contentDescription = null,
-                                tint = MaterialTheme.colorScheme.error,
-                                modifier = Modifier.size(16.dp)
-                            )
-                        },
-                        modifier = Modifier
-                            .heightIn(min = 48.dp)
-                            .testTag("register_delete_${student.admNo}")
+                        modifier = Modifier.testTag("register_delete_${student.admNo}")
                     )
                 }
             }

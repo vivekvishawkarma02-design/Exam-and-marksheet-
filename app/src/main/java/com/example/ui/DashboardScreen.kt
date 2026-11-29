@@ -6,6 +6,9 @@ import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.BoxWithConstraints
+import androidx.compose.foundation.layout.ExperimentalLayoutApi
+import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
@@ -17,7 +20,7 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.LazyColumn
-import androidx.compose.foundation.lazy.items
+import androidx.compose.foundation.lazy.itemsIndexed
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.Assignment
@@ -75,6 +78,7 @@ import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
+import androidx.compose.ui.platform.LocalDensity
 import com.example.data.StudentEntity
 import com.example.domain.AppModule
 import com.example.domain.FirstTimeGuideStepId
@@ -85,12 +89,23 @@ import com.example.domain.SalaryMonthlyRecord
 import com.example.domain.SalarySlipPageSize
 import com.example.domain.TodayHomePersona
 import com.example.domain.TodayQuickActionId
+import com.example.ui.designsystem.AdaptiveLayoutRules
+import com.example.ui.designsystem.AdaptiveTitleText
+import com.example.ui.designsystem.GlassBackdropCanvas
+import com.example.ui.designsystem.GlassButton
+import com.example.ui.designsystem.GlassButtonVariant
+import com.example.ui.designsystem.GlassCard
+import com.example.ui.designsystem.GlassIntensity
 import com.example.ui.theme.AbsentAmber
 import com.example.ui.theme.AbsentAmberContainer
+import com.example.ui.theme.AnimatedSummaryNumber
+import com.example.ui.theme.AppTheme
 import com.example.ui.theme.FailRed
 import com.example.ui.theme.FailRedContainer
+import com.example.ui.theme.calmEnterOnce
 import java.util.Locale
 
+@OptIn(ExperimentalLayoutApi::class)
 @Composable
 fun DashboardScreen(
     uiState: SchoolUiState,
@@ -233,11 +248,13 @@ fun DashboardScreen(
     }
 
     val hasBottomQuickBar = todaySnapshot.quickActions.isNotEmpty()
+    val colors = AppTheme.colors
 
+    GlassBackdropCanvas(
+        modifier = modifier.fillMaxSize()
+    ) {
     Column(
-        modifier = modifier
-            .fillMaxSize()
-            .background(MaterialTheme.colorScheme.background)
+        modifier = Modifier.fillMaxSize()
     ) {
         LazyColumn(
             modifier = Modifier
@@ -335,52 +352,21 @@ fun DashboardScreen(
                     if (uiState.canUseBackupExport) {
                         item {
                             val backupStatus = uiState.backupReminderStatus
-                            Card(
-                                modifier = Modifier
-                                    .fillMaxWidth()
-                                    .testTag("today_backup_reminder_card"),
-                                colors = CardDefaults.cardColors(
-                                    containerColor = if (backupStatus.isOverdue30Days) {
-                                        MaterialTheme.colorScheme.errorContainer.copy(alpha = 0.55f)
-                                    } else {
-                                        MaterialTheme.colorScheme.secondaryContainer.copy(alpha = 0.55f)
-                                    }
-                                )
-                            ) {
-                                Row(
-                                    modifier = Modifier
-                                        .fillMaxWidth()
-                                        .padding(14.dp),
-                                    verticalAlignment = Alignment.CenterVertically,
-                                    horizontalArrangement = Arrangement.spacedBy(10.dp)
-                                ) {
-                                    Icon(
-                                        imageVector = Icons.Default.Backup,
-                                        contentDescription = "Backup status",
-                                        tint = if (backupStatus.isOverdue30Days) MaterialTheme.colorScheme.error else MaterialTheme.colorScheme.primary
-                                    )
-                                    Column(modifier = Modifier.weight(1f)) {
-                                        Text(
-                                            text = p10Label(isHindi, backupStatus.headlineHi, backupStatus.headlineEn),
-                                            style = MaterialTheme.typography.titleSmall,
-                                            fontWeight = FontWeight.Bold
-                                        )
-                                        Text(
-                                            text = p10Label(isHindi, backupStatus.subtextHi, backupStatus.subtextEn),
-                                            style = MaterialTheme.typography.bodySmall,
-                                            color = MaterialTheme.colorScheme.onSurfaceVariant
-                                        )
-                                    }
-                                    Button(
-                                        onClick = onNavigateToBackupExport,
-                                        modifier = Modifier
-                                            .heightIn(min = 48.dp)
-                                            .testTag("today_backup_now_btn")
-                                    ) {
-                                        Text(p10Label(isHindi, "बैकअप लें", "Backup"))
-                                    }
-                                }
-                            }
+                            DashboardActionGlassTile(
+                                icon = Icons.Default.Backup,
+                                iconContentDescription = "Backup status",
+                                iconTint = if (backupStatus.isOverdue30Days) colors.negativeAmount else colors.primaryAccent,
+                                title = p10Label(isHindi, backupStatus.headlineHi, backupStatus.headlineEn),
+                                subtitle = p10Label(isHindi, backupStatus.subtextHi, backupStatus.subtextEn),
+                                actionLabel = p10Label(isHindi, "बैकअप लें", "Backup"),
+                                actionVariant = GlassButtonVariant.Primary,
+                                actionTestTag = "today_backup_now_btn",
+                                onAction = onNavigateToBackupExport,
+                                tintOverride = if (backupStatus.isOverdue30Days) {
+                                    colors.negativeAmountContainer.copy(alpha = 0.72f)
+                                } else null,
+                                modifier = Modifier.testTag("today_backup_reminder_card")
+                            )
                         }
                     }
                 }
@@ -427,66 +413,31 @@ fun DashboardScreen(
                     val missingDiaryList = remember(uiState.allStudents, uiState.classAssignments, uiState.classDiaryEntries, todayIso) {
                         uiState.diaryNotWrittenTodayForActiveSchool(todayIso)
                     }
-                    Card(
-                        modifier = Modifier
-                            .fillMaxWidth()
-                            .clickable(onClick = onNavigateToClassDiary)
-                            .testTag("today_diary_not_written_tile"),
-                        colors = CardDefaults.cardColors(
-                            containerColor = if (missingDiaryList.isEmpty()) {
-                                MaterialTheme.colorScheme.secondaryContainer.copy(alpha = 0.45f)
-                            } else {
-                                AbsentAmberContainer
-                            }
-                        )
-                    ) {
-                        Row(
-                            modifier = Modifier
-                                .fillMaxWidth()
-                                .padding(14.dp),
-                            verticalAlignment = Alignment.CenterVertically,
-                            horizontalArrangement = Arrangement.spacedBy(10.dp)
-                        ) {
-                            Icon(
-                                imageVector = Icons.Default.MenuBook,
-                                contentDescription = "Class Diary status",
-                                tint = if (missingDiaryList.isEmpty()) MaterialTheme.colorScheme.primary else AbsentAmber
+                    DashboardActionGlassTile(
+                        icon = Icons.Default.MenuBook,
+                        iconContentDescription = "Class Diary status",
+                        iconTint = if (missingDiaryList.isEmpty()) colors.primaryAccent else AbsentAmber,
+                        title = if (missingDiaryList.isEmpty()) {
+                            p10Label(isHindi, "कक्षा डायरी: आज सभी कक्षाओं में लिखी गई", "Class Diary: Written for all classes today")
+                        } else {
+                            p10Label(
+                                isHindi,
+                                "आज डायरी नहीं लिखी गई: ${missingDiaryList.size} कक्षा/सेक्शन",
+                                "Diary not written today: ${missingDiaryList.size} class-section(s)"
                             )
-                            Column(modifier = Modifier.weight(1f)) {
-                                Text(
-                                    text = if (missingDiaryList.isEmpty()) {
-                                        p10Label(isHindi, "कक्षा डायरी: आज सभी कक्षाओं में लिखी गई", "Class Diary: Written for all classes today")
-                                    } else {
-                                        p10Label(
-                                            isHindi,
-                                            "आज डायरी नहीं लिखी गई: ${missingDiaryList.size} कक्षा/सेक्शन",
-                                            "Diary not written today: ${missingDiaryList.size} class-section(s)"
-                                        )
-                                    },
-                                    style = MaterialTheme.typography.titleSmall,
-                                    fontWeight = FontWeight.Bold
-                                )
-                                if (missingDiaryList.isNotEmpty()) {
-                                    Text(
-                                        text = missingDiaryList.take(5).joinToString(", ") { "${it.className}-${it.section}" } +
-                                            if (missingDiaryList.size > 5) " +${missingDiaryList.size - 5}" else "",
-                                        style = MaterialTheme.typography.bodySmall,
-                                        color = MaterialTheme.colorScheme.onSurfaceVariant,
-                                        maxLines = 1,
-                                        overflow = TextOverflow.Ellipsis
-                                    )
-                                }
-                            }
-                            Button(
-                                onClick = onNavigateToClassDiary,
-                                modifier = Modifier
-                                    .heightIn(min = 48.dp)
-                                    .testTag("today_open_class_diary_btn")
-                            ) {
-                                Text(p10Label(isHindi, "डायरी खोलें", "Open Diary"))
-                            }
-                        }
-                    }
+                        },
+                        subtitle = if (missingDiaryList.isNotEmpty()) {
+                            missingDiaryList.take(5).joinToString(", ") { "${it.className}-${it.section}" } +
+                                if (missingDiaryList.size > 5) " +${missingDiaryList.size - 5}" else ""
+                        } else null,
+                        actionLabel = p10Label(isHindi, "डायरी खोलें", "Open Diary"),
+                        actionVariant = GlassButtonVariant.Primary,
+                        actionTestTag = "today_open_class_diary_btn",
+                        onAction = onNavigateToClassDiary,
+                        onCardClick = onNavigateToClassDiary,
+                        tintOverride = if (missingDiaryList.isNotEmpty()) AbsentAmberContainer.copy(alpha = 0.85f) else null,
+                        modifier = Modifier.testTag("today_diary_not_written_tile")
+                    )
                 }
             }
 
@@ -504,68 +455,32 @@ fun DashboardScreen(
                     }
                     val todayCount = bdaySummary.todayItems.size
                     val next7Count = bdaySummary.upcoming7DaysItems.size
-                    Card(
-                        modifier = Modifier
-                            .fillMaxWidth()
-                            .clickable(onClick = onNavigateToBirthdays)
-                            .testTag("today_birthdays_tile"),
-                        colors = CardDefaults.cardColors(
-                            containerColor = if (todayCount > 0) {
-                                MaterialTheme.colorScheme.primaryContainer.copy(alpha = 0.55f)
-                            } else {
-                                MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.45f)
-                            }
+                    val subLine = if (todayCount > 0) {
+                        bdaySummary.todayItems.take(3).joinToString(", ") { "${it.name} (${it.classGroupLabel})" }
+                    } else {
+                        p10Label(
+                            isHindi,
+                            "व्हाट्सएप बधाई और जन्मदिन कार्ड भेजने के लिए टैप करें",
+                            "Tap to view birthdays, send WhatsApp wishes or share card"
                         )
-                    ) {
-                        Row(
-                            modifier = Modifier
-                                .fillMaxWidth()
-                                .padding(14.dp),
-                            verticalAlignment = Alignment.CenterVertically,
-                            horizontalArrangement = Arrangement.spacedBy(10.dp)
-                        ) {
-                            Icon(
-                                imageVector = Icons.Default.Cake,
-                                contentDescription = "Birthdays today",
-                                tint = MaterialTheme.colorScheme.primary
-                            )
-                            Column(modifier = Modifier.weight(1f)) {
-                                Text(
-                                    text = p10Label(
-                                        isHindi,
-                                        "🎂 आज के जन्मदिन: $todayCount • अगले 7 दिन: $next7Count",
-                                        "🎂 Today's Birthdays: $todayCount • Next 7 Days: $next7Count"
-                                    ),
-                                    style = MaterialTheme.typography.titleSmall,
-                                    fontWeight = FontWeight.Bold
-                                )
-                                val subLine = if (todayCount > 0) {
-                                    bdaySummary.todayItems.take(3).joinToString(", ") { "${it.name} (${it.classGroupLabel})" }
-                                } else {
-                                    p10Label(
-                                        isHindi,
-                                        "व्हाट्सएप बधाई और जन्मदिन कार्ड भेजने के लिए टैप करें",
-                                        "Tap to view birthdays, send WhatsApp wishes or share card"
-                                    )
-                                }
-                                Text(
-                                    text = subLine,
-                                    style = MaterialTheme.typography.bodySmall,
-                                    color = MaterialTheme.colorScheme.onSurfaceVariant,
-                                    maxLines = 1,
-                                    overflow = TextOverflow.Ellipsis
-                                )
-                            }
-                            OutlinedButton(
-                                onClick = onNavigateToBirthdays,
-                                modifier = Modifier
-                                    .heightIn(min = 48.dp)
-                                    .testTag("today_open_birthdays_btn")
-                            ) {
-                                Text(p10Label(isHindi, "जन्मदिन", "Birthdays"))
-                            }
-                        }
                     }
+                    DashboardActionGlassTile(
+                        icon = Icons.Default.Cake,
+                        iconContentDescription = "Birthdays today",
+                        iconTint = colors.primaryAccent,
+                        title = p10Label(
+                            isHindi,
+                            "🎂 आज के जन्मदिन: $todayCount • अगले 7 दिन: $next7Count",
+                            "🎂 Today's Birthdays: $todayCount • Next 7 Days: $next7Count"
+                        ),
+                        subtitle = subLine,
+                        actionLabel = p10Label(isHindi, "जन्मदिन", "Birthdays"),
+                        actionVariant = GlassButtonVariant.Secondary,
+                        actionTestTag = "today_open_birthdays_btn",
+                        onAction = onNavigateToBirthdays,
+                        onCardClick = onNavigateToBirthdays,
+                        modifier = Modifier.testTag("today_birthdays_tile")
+                    )
                 }
             }
 
@@ -583,63 +498,27 @@ fun DashboardScreen(
                             schoolDocId = uiState.activeSchoolDocId
                         )
                     }
-                    Card(
-                        modifier = Modifier
-                            .fillMaxWidth()
-                            .clickable(onClick = onNavigateToGatePass)
-                            .testTag("today_gate_visitors_tile"),
-                        colors = CardDefaults.cardColors(
-                            containerColor = if (gateSummary.todayVisitorsInside > 0 || gateSummary.todayEarlyLeavesCount > 0) {
-                                MaterialTheme.colorScheme.secondaryContainer.copy(alpha = 0.55f)
-                            } else {
-                                MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.45f)
-                            }
-                        )
-                    ) {
-                        Row(
-                            modifier = Modifier
-                                .fillMaxWidth()
-                                .padding(14.dp),
-                            verticalAlignment = Alignment.CenterVertically,
-                            horizontalArrangement = Arrangement.spacedBy(10.dp)
-                        ) {
-                            Icon(
-                                imageVector = Icons.Default.Badge,
-                                contentDescription = "Gate pass and visitors today",
-                                tint = MaterialTheme.colorScheme.primary
-                            )
-                            Column(modifier = Modifier.weight(1f)) {
-                                Text(
-                                    text = p10Label(
-                                        isHindi,
-                                        "🚪 आज गेट: जल्दी छुट्टी ${gateSummary.todayEarlyLeavesCount} • आगंतुक ${gateSummary.todayVisitorsTotal} (${gateSummary.todayVisitorsInside} अंदर)",
-                                        "🚪 Today's Gate: Early Leaves ${gateSummary.todayEarlyLeavesCount} • Visitors ${gateSummary.todayVisitorsTotal} (${gateSummary.todayVisitorsInside} Inside)"
-                                    ),
-                                    style = MaterialTheme.typography.titleSmall,
-                                    fontWeight = FontWeight.Bold
-                                )
-                                Text(
-                                    text = p10Label(
-                                        isHindi,
-                                        "A5 गेट पास जारी करने या आगंतुक प्रवेश/बाहर दर्ज करने के लिए टैप करें",
-                                        "Tap to issue A5 early leave pass or check in / sign out visitors"
-                                    ),
-                                    style = MaterialTheme.typography.bodySmall,
-                                    color = MaterialTheme.colorScheme.onSurfaceVariant,
-                                    maxLines = 1,
-                                    overflow = TextOverflow.Ellipsis
-                                )
-                            }
-                            OutlinedButton(
-                                onClick = onNavigateToGatePass,
-                                modifier = Modifier
-                                    .heightIn(min = 48.dp)
-                                    .testTag("today_open_gate_btn")
-                            ) {
-                                Text(p10Label(isHindi, "गेट खोलें", "Open Gate"))
-                            }
-                        }
-                    }
+                    DashboardActionGlassTile(
+                        icon = Icons.Default.Badge,
+                        iconContentDescription = "Gate pass and visitors today",
+                        iconTint = colors.primaryAccent,
+                        title = p10Label(
+                            isHindi,
+                            "🚪 आज गेट: जल्दी छुट्टी ${gateSummary.todayEarlyLeavesCount} • आगंतुक ${gateSummary.todayVisitorsTotal} (${gateSummary.todayVisitorsInside} अंदर)",
+                            "🚪 Today's Gate: Early Leaves ${gateSummary.todayEarlyLeavesCount} • Visitors ${gateSummary.todayVisitorsTotal} (${gateSummary.todayVisitorsInside} Inside)"
+                        ),
+                        subtitle = p10Label(
+                            isHindi,
+                            "A5 गेट पास जारी करने या आगंतुक प्रवेश/बाहर दर्ज करने के लिए टैप करें",
+                            "Tap to issue A5 early leave pass or check in / sign out visitors"
+                        ),
+                        actionLabel = p10Label(isHindi, "गेट खोलें", "Open Gate"),
+                        actionVariant = GlassButtonVariant.Secondary,
+                        actionTestTag = "today_open_gate_btn",
+                        onAction = onNavigateToGatePass,
+                        onCardClick = onNavigateToGatePass,
+                        modifier = Modifier.testTag("today_gate_visitors_tile")
+                    )
                 }
             }
 
@@ -648,87 +527,75 @@ fun DashboardScreen(
                 item {
                     val hasExpired = docTile.expiredCount > 0
                     val hasAlert = docTile.totalAlertCount > 0
-                    Card(
-                        modifier = Modifier
-                            .fillMaxWidth()
-                            .clickable(onClick = onNavigateToTransportVehiclesDocs)
-                            .testTag("today_transport_docs_tile"),
-                        colors = CardDefaults.cardColors(
-                            containerColor = when {
-                                hasExpired -> MaterialTheme.colorScheme.errorContainer.copy(alpha = 0.7f)
-                                hasAlert -> AbsentAmberContainer
-                                else -> MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.45f)
-                            }
-                        )
+                    GlassCard(
+                        onClick = onNavigateToTransportVehiclesDocs,
+                        tintOverride = when {
+                            hasExpired -> colors.negativeAmountContainer.copy(alpha = 0.72f)
+                            hasAlert -> AbsentAmberContainer.copy(alpha = 0.82f)
+                            else -> null
+                        },
+                        modifier = Modifier.testTag("today_transport_docs_tile")
                     ) {
-                        Column(
-                            modifier = Modifier
-                                .fillMaxWidth()
-                                .padding(14.dp),
-                            verticalArrangement = Arrangement.spacedBy(8.dp)
+                        Row(
+                            modifier = Modifier.fillMaxWidth(),
+                            verticalAlignment = Alignment.CenterVertically,
+                            horizontalArrangement = Arrangement.spacedBy(10.dp)
                         ) {
-                            Row(
-                                modifier = Modifier.fillMaxWidth(),
-                                verticalAlignment = Alignment.CenterVertically,
-                                horizontalArrangement = Arrangement.spacedBy(10.dp)
-                            ) {
-                                Icon(
-                                    imageVector = Icons.Default.DirectionsBus,
-                                    contentDescription = "Transport vehicle documents",
-                                    tint = when {
-                                        hasExpired -> MaterialTheme.colorScheme.error
-                                        hasAlert -> AbsentAmber
-                                        else -> MaterialTheme.colorScheme.primary
-                                    }
-                                )
-                                Column(modifier = Modifier.weight(1f)) {
-                                    Text(
-                                        text = when {
-                                            hasExpired && docTile.expiringSoonCount > 0 -> p10Label(
-                                                isHindi,
-                                                "🚌 वाहन कागज़ात: ${docTile.expiredCount} समाप्त • ${docTile.expiringSoonCount} जल्द समाप्त (30 दिन)",
-                                                "🚌 Vehicle Docs: ${docTile.expiredCount} Expired • ${docTile.expiringSoonCount} Expiring Soon"
-                                            )
-                                            hasExpired -> p10Label(
-                                                isHindi,
-                                                "🚌 वाहन कागज़ात: ${docTile.expiredCount} समाप्त हो चुके",
-                                                "🚌 Vehicle Docs: ${docTile.expiredCount} Expired"
-                                            )
-                                            hasAlert -> p10Label(
-                                                isHindi,
-                                                "🚌 वाहन कागज़ात: ${docTile.expiringSoonCount} जल्द समाप्त होने वाले",
-                                                "🚌 Vehicle Docs: ${docTile.expiringSoonCount} Expiring Within 30 Days"
-                                            )
-                                            else -> p10Label(
-                                                isHindi,
-                                                "🚌 वाहन कागज़ात: सभी वैध हैं",
-                                                "🚌 Vehicle Docs: All Valid"
-                                            )
-                                        },
-                                        style = MaterialTheme.typography.titleSmall,
-                                        fontWeight = FontWeight.Bold
-                                    )
-                                    if (docTile.topAlertLines.isNotEmpty()) {
-                                        Text(
-                                            text = docTile.topAlertLines.joinToString(" • "),
-                                            style = MaterialTheme.typography.bodySmall,
-                                            color = MaterialTheme.colorScheme.onSurfaceVariant,
-                                            maxLines = 2,
-                                            overflow = TextOverflow.Ellipsis
+                            Icon(
+                                imageVector = Icons.Default.DirectionsBus,
+                                contentDescription = "Transport vehicle documents",
+                                tint = when {
+                                    hasExpired -> colors.negativeAmount
+                                    hasAlert -> AbsentAmber
+                                    else -> colors.primaryAccent
+                                }
+                            )
+                            Column(modifier = Modifier.weight(1f)) {
+                                AdaptiveTitleText(
+                                    text = when {
+                                        hasExpired && docTile.expiringSoonCount > 0 -> p10Label(
+                                            isHindi,
+                                            "🚌 वाहन कागज़ात: ${docTile.expiredCount} समाप्त • ${docTile.expiringSoonCount} जल्द समाप्त (30 दिन)",
+                                            "🚌 Vehicle Docs: ${docTile.expiredCount} Expired • ${docTile.expiringSoonCount} Expiring Soon"
                                         )
-                                    }
+                                        hasExpired -> p10Label(
+                                            isHindi,
+                                            "🚌 वाहन कागज़ात: ${docTile.expiredCount} समाप्त हो चुके",
+                                            "🚌 Vehicle Docs: ${docTile.expiredCount} Expired"
+                                        )
+                                        hasAlert -> p10Label(
+                                            isHindi,
+                                            "🚌 वाहन कागज़ात: ${docTile.expiringSoonCount} जल्द समाप्त होने वाले",
+                                            "🚌 Vehicle Docs: ${docTile.expiringSoonCount} Expiring Within 30 Days"
+                                        )
+                                        else -> p10Label(
+                                            isHindi,
+                                            "🚌 वाहन कागज़ात: सभी वैध हैं",
+                                            "🚌 Vehicle Docs: All Valid"
+                                        )
+                                    },
+                                    style = MaterialTheme.typography.titleSmall,
+                                    color = colors.textPrimary
+                                )
+                                if (docTile.topAlertLines.isNotEmpty()) {
+                                    Text(
+                                        text = docTile.topAlertLines.joinToString(" • "),
+                                        style = MaterialTheme.typography.bodySmall,
+                                        color = colors.textSecondary,
+                                        maxLines = 2,
+                                        overflow = TextOverflow.Ellipsis
+                                    )
                                 }
                             }
-                            OutlinedButton(
-                                onClick = onNavigateToTransportVehiclesDocs,
-                                modifier = Modifier
-                                    .fillMaxWidth()
-                                    .heightIn(min = 48.dp)
-                                    .testTag("today_open_transport_docs_btn")
-                            ) {
-                                Text(p10Label(isHindi, "वाहन व कागज़ात खोलें", "Open Vehicle Docs"))
-                            }
                         }
+                        GlassButton(
+                            text = p10Label(isHindi, "वाहन व कागज़ात खोलें", "Open Vehicle Docs"),
+                            onClick = onNavigateToTransportVehiclesDocs,
+                            variant = GlassButtonVariant.Secondary,
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .testTag("today_open_transport_docs_btn")
+                        )
                     }
                 }
             }
@@ -794,72 +661,66 @@ fun DashboardScreen(
         val member = uiState.currentMember
         if (member != null && member.orgRole == OrgRole.TEACHER) {
             item {
-                Card(
-                    shape = RoundedCornerShape(16.dp),
-                    colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surface),
-                    border = BorderStroke(1.dp, MaterialTheme.colorScheme.primary.copy(alpha = 0.35f)),
+                GlassCard(
+                    borderOverride = BorderStroke(1.dp, colors.primaryAccent.copy(alpha = 0.35f)),
                     modifier = Modifier.testTag("teacher_profile_dashboard_card")
                 ) {
-                    Column(
-                        modifier = Modifier.padding(14.dp),
-                        verticalArrangement = Arrangement.spacedBy(8.dp)
+                    Row(
+                        verticalAlignment = Alignment.CenterVertically,
+                        horizontalArrangement = Arrangement.spacedBy(10.dp)
                     ) {
-                        Row(
-                            verticalAlignment = Alignment.CenterVertically,
-                            horizontalArrangement = Arrangement.spacedBy(10.dp)
-                        ) {
-                            StudentPhotoThumbnail(
-                                photoBase64 = member.teacherPhotoBase64,
-                                studentName = member.name.ifBlank { "T" },
-                                size = 46.dp
+                        StudentPhotoThumbnail(
+                            photoBase64 = member.teacherPhotoBase64,
+                            studentName = member.name.ifBlank { "T" },
+                            size = 46.dp
+                        )
+                        Column(modifier = Modifier.weight(1f)) {
+                            AdaptiveTitleText(
+                                text = "My Teacher Profile",
+                                style = MaterialTheme.typography.titleSmall,
+                                color = colors.primaryAccent
                             )
-                            Column(modifier = Modifier.weight(1f)) {
-                                Text(
-                                    text = "My Teacher Profile",
-                                    style = MaterialTheme.typography.titleSmall,
-                                    color = MaterialTheme.colorScheme.primary,
-                                    fontWeight = FontWeight.Bold
-                                )
-                                Text(
-                                    text = member.name.ifBlank { member.email },
-                                    style = MaterialTheme.typography.bodyMedium,
-                                    fontWeight = FontWeight.SemiBold
-                                )
-                                val subSummary = member.requestedSubjects.joinToString(", ").ifBlank { "No subjects listed" }
-                                val clsSummary = member.requestedClasses.joinToString(", ").ifBlank { "No classes listed" }
-                                Text(
-                                    text = "Classes: $clsSummary  •  Subjects: $subSummary",
-                                    style = MaterialTheme.typography.bodySmall,
-                                    color = MaterialTheme.colorScheme.onSurfaceVariant,
-                                    maxLines = 2,
-                                    overflow = TextOverflow.Ellipsis
-                                )
-                            }
-                        }
-                        if (member.assignedClassSubjects.isNotEmpty()) {
-                            Surface(
-                                shape = RoundedCornerShape(8.dp),
-                                color = MaterialTheme.colorScheme.primaryContainer.copy(alpha = 0.65f)
-                            ) {
-                                Text(
-                                    text = "Marks editing restricted to ${member.assignedClassSubjects.size} assigned class-subject scope(s).",
-                                    style = MaterialTheme.typography.labelSmall,
-                                    color = MaterialTheme.colorScheme.onPrimaryContainer,
-                                    modifier = Modifier.padding(horizontal = 10.dp, vertical = 6.dp)
-                                )
-                            }
-                        }
-                        OutlinedButton(
-                            onClick = onEditOwnTeacherProfile,
-                            modifier = Modifier
-                                .fillMaxWidth()
-                                .testTag("edit_teacher_profile_button")
-                        ) {
-                            Icon(Icons.Default.Person, contentDescription = null, modifier = Modifier.size(18.dp))
-                            Spacer(modifier = Modifier.width(6.dp))
-                            Text("Update My Teacher Profile")
+                            Text(
+                                text = member.name.ifBlank { member.email },
+                                style = MaterialTheme.typography.bodyMedium,
+                                fontWeight = FontWeight.SemiBold,
+                                color = colors.textPrimary,
+                                maxLines = 1,
+                                overflow = TextOverflow.Ellipsis
+                            )
+                            val subSummary = member.requestedSubjects.joinToString(", ").ifBlank { "No subjects listed" }
+                            val clsSummary = member.requestedClasses.joinToString(", ").ifBlank { "No classes listed" }
+                            Text(
+                                text = "Classes: $clsSummary  •  Subjects: $subSummary",
+                                style = MaterialTheme.typography.bodySmall,
+                                color = colors.textSecondary,
+                                maxLines = 2,
+                                overflow = TextOverflow.Ellipsis
+                            )
                         }
                     }
+                    if (member.assignedClassSubjects.isNotEmpty()) {
+                        Surface(
+                            shape = RoundedCornerShape(8.dp),
+                            color = MaterialTheme.colorScheme.primaryContainer.copy(alpha = 0.65f)
+                        ) {
+                            Text(
+                                text = "Marks editing restricted to ${member.assignedClassSubjects.size} assigned class-subject scope(s).",
+                                style = MaterialTheme.typography.labelSmall,
+                                color = MaterialTheme.colorScheme.onPrimaryContainer,
+                                modifier = Modifier.padding(horizontal = 10.dp, vertical = 6.dp)
+                            )
+                        }
+                    }
+                    GlassButton(
+                        text = "Update My Teacher Profile",
+                        onClick = onEditOwnTeacherProfile,
+                        variant = GlassButtonVariant.Secondary,
+                        leadingIcon = Icons.Default.Person,
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .testTag("edit_teacher_profile_button")
+                    )
                 }
             }
         }
@@ -867,42 +728,34 @@ fun DashboardScreen(
         // One-time Legacy Exam Structure Warning (only for admins / settings editors)
         if (uiState.legacyMarksCount > 0 && canEditSettings) {
             item {
-                Surface(
-                    shape = RoundedCornerShape(14.dp),
-                    color = FailRedContainer,
-                    border = BorderStroke(1.dp, FailRed.copy(alpha = 0.45f)),
-                    modifier = Modifier
-                        .fillMaxWidth()
-                        .testTag("legacy_marks_warning_card")
+                GlassCard(
+                    tintOverride = FailRedContainer,
+                    borderOverride = BorderStroke(1.dp, FailRed.copy(alpha = 0.45f)),
+                    modifier = Modifier.testTag("legacy_marks_warning_card")
                 ) {
-                    Column(
-                        modifier = Modifier.padding(14.dp),
-                        verticalArrangement = Arrangement.spacedBy(8.dp)
+                    Row(
+                        verticalAlignment = Alignment.CenterVertically,
+                        horizontalArrangement = Arrangement.spacedBy(8.dp)
                     ) {
-                        Row(
-                            verticalAlignment = Alignment.CenterVertically,
-                            horizontalArrangement = Arrangement.spacedBy(8.dp)
-                        ) {
-                            Icon(Icons.Default.DeleteSweep, contentDescription = null, tint = FailRed)
-                            Text(
-                                text = "Old Exam Structure Data Detected (${uiState.legacyMarksCount} entries)",
-                                style = MaterialTheme.typography.titleSmall,
-                                color = FailRed
-                            )
-                        }
-                        Text(
-                            text = "This app now uses one unified 10 + 30 + 60 exam structure for both terms (no Note Book, Subject Enrich, or Periodic Test). Delete the old-structure records now to keep calculations clean.",
-                            style = MaterialTheme.typography.bodySmall,
-                            color = Color(0xFF5A1212)
+                        Icon(Icons.Default.DeleteSweep, contentDescription = null, tint = FailRed)
+                        AdaptiveTitleText(
+                            text = "Old Exam Structure Data Detected (${uiState.legacyMarksCount} entries)",
+                            style = MaterialTheme.typography.titleSmall,
+                            color = FailRed,
+                            modifier = Modifier.weight(1f)
                         )
-                        Button(
-                            onClick = { showLegacyConfirm = true },
-                            colors = ButtonDefaults.buttonColors(containerColor = FailRed),
-                            modifier = Modifier.testTag("delete_legacy_marks_button")
-                        ) {
-                            Text("Review & Delete Old Marks")
-                        }
                     }
+                    Text(
+                        text = "This app now uses one unified 10 + 30 + 60 exam structure for both terms (no Note Book, Subject Enrich, or Periodic Test). Delete the old-structure records now to keep calculations clean.",
+                        style = MaterialTheme.typography.bodySmall,
+                        color = Color(0xFF5A1212)
+                    )
+                    GlassButton(
+                        text = "Review & Delete Old Marks",
+                        onClick = { showLegacyConfirm = true },
+                        isDestructive = true,
+                        modifier = Modifier.testTag("delete_legacy_marks_button")
+                    )
                 }
             }
         }
@@ -910,17 +763,13 @@ fun DashboardScreen(
         // Backup 30-day reminder banner (only for settings editors)
         if (uiState.isBackupOverdue && canEditSettings) {
             item {
-                Surface(
-                    shape = RoundedCornerShape(14.dp),
-                    color = AbsentAmberContainer,
-                    border = BorderStroke(1.dp, AbsentAmber.copy(alpha = 0.35f)),
-                    modifier = Modifier
-                        .fillMaxWidth()
-                        .testTag("dashboard_backup_warning")
-                        .clickable { onNavigateToBackup() }
+                GlassCard(
+                    onClick = { onNavigateToBackup() },
+                    tintOverride = AbsentAmberContainer,
+                    borderOverride = BorderStroke(1.dp, AbsentAmber.copy(alpha = 0.35f)),
+                    modifier = Modifier.testTag("dashboard_backup_warning")
                 ) {
                     Row(
-                        modifier = Modifier.padding(12.dp),
                         verticalAlignment = Alignment.CenterVertically,
                         horizontalArrangement = Arrangement.spacedBy(10.dp)
                     ) {
@@ -937,6 +786,7 @@ fun DashboardScreen(
                                 else
                                     "JSON backup is over 30 days old",
                                 style = MaterialTheme.typography.titleSmall,
+                                fontWeight = FontWeight.Bold,
                                 color = Color(0xFF4E2D00)
                             )
                             Text(
@@ -953,59 +803,52 @@ fun DashboardScreen(
         // Quick Context Pickers (shown when member can view academic modules)
         if (canViewAcademicDirectory) {
             item {
-                Card(
-                    shape = RoundedCornerShape(16.dp),
-                    colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surface),
-                    border = BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant)
-                ) {
-                    Column(
-                        modifier = Modifier.padding(14.dp),
-                        verticalArrangement = Arrangement.spacedBy(10.dp)
+                GlassCard {
+                    FlowRow(
+                        modifier = Modifier.fillMaxWidth(),
+                        horizontalArrangement = Arrangement.SpaceBetween,
+                        verticalArrangement = Arrangement.spacedBy(4.dp)
                     ) {
-                        Row(
-                            modifier = Modifier.fillMaxWidth(),
-                            horizontalArrangement = Arrangement.SpaceBetween,
-                            verticalAlignment = Alignment.CenterVertically
-                        ) {
-                            Text(
-                                text = "Active Class & Student",
-                                style = MaterialTheme.typography.titleMedium,
-                                color = MaterialTheme.colorScheme.primary
-                            )
-                            Text(
-                                text = "10 / 30 / 60  •  ${uiState.subjectsForClass(activeClassName).size} Subjects",
-                                style = MaterialTheme.typography.labelSmall,
-                                color = MaterialTheme.colorScheme.secondary,
-                                fontWeight = FontWeight.SemiBold
-                            )
-                        }
-                        SessionClassSectionBar(
-                            uiState = uiState,
-                            onSessionSelected = onSessionSelected,
-                            onClassSelected = onClassSelected,
-                            onSectionSelected = onSectionSelected
+                        AdaptiveTitleText(
+                            text = "Active Class & Student",
+                            style = MaterialTheme.typography.titleMedium,
+                            color = colors.primaryAccent
                         )
-                        val studentOptions = if (filtered.isEmpty()) {
-                            listOf("No students in Class $activeClassName-${uiState.filter.section}")
-                        } else {
-                            filtered.map { "Roll ${it.rollNo} • ${it.name}" }
-                        }
-                        val currentLabel = selectedStudent?.let { "Roll ${it.rollNo} • ${it.name}" }
-                            ?: studentOptions.first()
-
-                        CompactDropdownSelector(
-                            label = "Selected Student (${filtered.size} in section)",
-                            selectedValue = currentLabel,
-                            options = studentOptions,
-                            onSelect = { chosen ->
-                                val idx = studentOptions.indexOf(chosen)
-                                if (idx in filtered.indices) {
-                                    onStudentSelected(filtered[idx].id)
-                                }
-                            },
-                            testTag = "picker_student"
+                        Text(
+                            text = "10 / 30 / 60  •  ${uiState.subjectsForClass(activeClassName).size} Subjects",
+                            style = MaterialTheme.typography.labelSmall,
+                            color = colors.secondaryAccent,
+                            fontWeight = FontWeight.SemiBold,
+                            maxLines = 1,
+                            overflow = TextOverflow.Ellipsis
                         )
                     }
+                    SessionClassSectionBar(
+                        uiState = uiState,
+                        onSessionSelected = onSessionSelected,
+                        onClassSelected = onClassSelected,
+                        onSectionSelected = onSectionSelected
+                    )
+                    val studentOptions = if (filtered.isEmpty()) {
+                        listOf("No students in Class $activeClassName-${uiState.filter.section}")
+                    } else {
+                        filtered.map { "Roll ${it.rollNo} • ${it.name}" }
+                    }
+                    val currentLabel = selectedStudent?.let { "Roll ${it.rollNo} • ${it.name}" }
+                        ?: studentOptions.first()
+
+                    CompactDropdownSelector(
+                        label = "Selected Student (${filtered.size} in section)",
+                        selectedValue = currentLabel,
+                        options = studentOptions,
+                        onSelect = { chosen ->
+                            val idx = studentOptions.indexOf(chosen)
+                            if (idx in filtered.indices) {
+                                onStudentSelected(filtered[idx].id)
+                            }
+                        },
+                        testTag = "picker_student"
+                    )
                 }
             }
 
@@ -1015,113 +858,99 @@ fun DashboardScreen(
                     modifier = Modifier.fillMaxWidth(),
                     horizontalArrangement = Arrangement.spacedBy(10.dp)
                 ) {
-                    Card(
-                        shape = RoundedCornerShape(16.dp),
-                        colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surface),
-                        border = BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant),
+                    GlassCard(
+                        intensity = GlassIntensity.Subtle,
                         modifier = Modifier.weight(1f)
                     ) {
-                        Column(modifier = Modifier.padding(14.dp)) {
-                            Text(
-                                text = "Students (${uiState.filter.session})",
-                                style = MaterialTheme.typography.labelMedium,
-                                color = MaterialTheme.colorScheme.onSurfaceVariant,
-                                maxLines = 1,
-                                overflow = TextOverflow.Ellipsis
-                            )
-                            Spacer(modifier = Modifier.height(4.dp))
-                            Text(
-                                text = uiState.sessionStudents.size.toString(),
-                                style = MaterialTheme.typography.displaySmall,
-                                color = MaterialTheme.colorScheme.primary
-                            )
-                            Text(
-                                text = "${filtered.size} in Class $activeClassName-${uiState.filter.section}",
-                                style = MaterialTheme.typography.bodySmall,
-                                color = MaterialTheme.colorScheme.onSurfaceVariant
-                            )
-                        }
+                        Text(
+                            text = "Students (${uiState.filter.session})",
+                            style = MaterialTheme.typography.labelMedium,
+                            color = colors.textSecondary,
+                            maxLines = 1,
+                            overflow = TextOverflow.Ellipsis
+                        )
+                        AnimatedSummaryNumber(
+                            targetValue = uiState.sessionStudents.size,
+                            style = MaterialTheme.typography.headlineMedium,
+                            color = colors.primaryAccent,
+                            key = "dash_students_${uiState.filter.schoolId}_${uiState.filter.session}"
+                        )
+                        Text(
+                            text = "${filtered.size} in Class $activeClassName-${uiState.filter.section}",
+                            style = MaterialTheme.typography.bodySmall,
+                            color = colors.textSecondary,
+                            maxLines = 2,
+                            overflow = TextOverflow.Ellipsis
+                        )
                     }
 
-                    Card(
-                        shape = RoundedCornerShape(16.dp),
-                        colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surface),
-                        border = BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant),
+                    GlassCard(
+                        intensity = GlassIntensity.Subtle,
                         modifier = Modifier.weight(1f)
                     ) {
-                        Column(modifier = Modifier.padding(14.dp)) {
-                            Text(
-                                text = "Marks Entered",
-                                style = MaterialTheme.typography.labelMedium,
-                                color = MaterialTheme.colorScheme.onSurfaceVariant
-                            )
-                            Spacer(modifier = Modifier.height(4.dp))
-                            Text(
-                                text = "${uiState.marksCompletionPercent}%",
-                                style = MaterialTheme.typography.displaySmall,
-                                color = MaterialTheme.colorScheme.secondary
-                            )
-                            Spacer(modifier = Modifier.height(6.dp))
-                            LinearProgressIndicator(
-                                progress = { uiState.marksCompletionPercent / 100f },
-                                modifier = Modifier
-                                    .fillMaxWidth()
-                                    .height(6.dp)
-                                    .clip(RoundedCornerShape(3.dp)),
-                                color = MaterialTheme.colorScheme.secondary,
-                                trackColor = MaterialTheme.colorScheme.primaryContainer
-                            )
-                        }
+                        Text(
+                            text = "Marks Entered",
+                            style = MaterialTheme.typography.labelMedium,
+                            color = colors.textSecondary,
+                            maxLines = 1,
+                            overflow = TextOverflow.Ellipsis
+                        )
+                        AnimatedSummaryNumber(
+                            targetValue = uiState.marksCompletionPercent,
+                            formatter = { "$it%" },
+                            style = MaterialTheme.typography.headlineMedium,
+                            color = colors.secondaryAccent,
+                            key = "dash_marks_pct_${uiState.filter.schoolId}_${uiState.filter.session}"
+                        )
+                        LinearProgressIndicator(
+                            progress = { uiState.marksCompletionPercent / 100f },
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .height(6.dp)
+                                .clip(RoundedCornerShape(3.dp)),
+                            color = colors.secondaryAccent,
+                            trackColor = MaterialTheme.colorScheme.primaryContainer
+                        )
                     }
                 }
             }
         } else if (uiState.canView(AppModule.TIMETABLE)) {
             item {
-                Card(
-                    shape = RoundedCornerShape(16.dp),
-                    colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surface),
-                    border = BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant)
-                ) {
-                    Column(
-                        modifier = Modifier.padding(16.dp),
-                        verticalArrangement = Arrangement.spacedBy(10.dp)
+                GlassCard {
+                    Row(
+                        verticalAlignment = Alignment.CenterVertically,
+                        horizontalArrangement = Arrangement.spacedBy(12.dp)
                     ) {
-                        Row(
-                            verticalAlignment = Alignment.CenterVertically,
-                            horizontalArrangement = Arrangement.spacedBy(12.dp)
-                        ) {
-                            Icon(
-                                imageVector = Icons.Default.CalendarMonth,
-                                contentDescription = null,
-                                tint = MaterialTheme.colorScheme.primary,
-                                modifier = Modifier.size(28.dp)
+                        Icon(
+                            imageVector = Icons.Default.CalendarMonth,
+                            contentDescription = null,
+                            tint = colors.primaryAccent,
+                            modifier = Modifier.size(28.dp)
+                        )
+                        Column(modifier = Modifier.weight(1f)) {
+                            AdaptiveTitleText(
+                                text = "Timetable Access Enabled",
+                                style = MaterialTheme.typography.titleMedium,
+                                color = colors.primaryAccent
                             )
-                            Column(modifier = Modifier.weight(1f)) {
-                                Text(
-                                    text = "Timetable Access Enabled",
-                                    style = MaterialTheme.typography.titleMedium,
-                                    color = MaterialTheme.colorScheme.primary
-                                )
-                                Text(
-                                    text = if (uiState.canEdit(AppModule.TIMETABLE)) {
-                                        "View and edit class, teacher, and master timetables, check conflicts, and export offline A4 PDFs."
-                                    } else {
-                                        "View class, teacher, and master timetables, check free teachers, and print offline A4 PDFs."
-                                    },
-                                    style = MaterialTheme.typography.bodySmall,
-                                    color = MaterialTheme.colorScheme.onSurfaceVariant
-                                )
-                            }
-                        }
-                        Button(
-                            onClick = onNavigateToTimetable,
-                            modifier = Modifier
-                                .fillMaxWidth()
-                                .testTag("open_timetable_card_button")
-                        ) {
-                            Text("Open Timetable")
+                            Text(
+                                text = if (uiState.canEdit(AppModule.TIMETABLE)) {
+                                    "View and edit class, teacher, and master timetables, check conflicts, and export offline A4 PDFs."
+                                } else {
+                                    "View class, teacher, and master timetables, check free teachers, and print offline A4 PDFs."
+                                },
+                                style = MaterialTheme.typography.bodySmall,
+                                color = colors.textSecondary
+                            )
                         }
                     }
+                    GlassButton(
+                        text = "Open Timetable",
+                        onClick = onNavigateToTimetable,
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .testTag("open_timetable_card_button")
+                    )
                 }
             }
         }
@@ -1174,18 +1003,20 @@ fun DashboardScreen(
                     )
                 }
             } else {
-                items(displayedSummaries, key = { "dash_st_${it.student.id}" }) { summary ->
-                    StudentSummaryDashboardCard(
-                        summary = summary,
-                        isCurrentlySelected = selectedStudent?.id == summary.student.id,
-                        onOpenMarks = onOpenStudentMarks,
-                        onOpenCoScholastic = onOpenStudentCoScholastic,
-                        onOpenReport = onOpenStudentReport,
-                        onOpenProfile = onOpenStudentProfile,
-                        canOpenMarks = canViewMarks,
-                        canOpenCoScholastic = canViewCoScholastic,
-                        canOpenReport = canViewReports
-                    )
+                itemsIndexed(displayedSummaries, key = { _, item -> "dash_st_${item.student.id}" }) { index, summary ->
+                    Box(modifier = Modifier.calmEnterOnce(index)) {
+                        StudentSummaryDashboardCard(
+                            summary = summary,
+                            isCurrentlySelected = selectedStudent?.id == summary.student.id,
+                            onOpenMarks = onOpenStudentMarks,
+                            onOpenCoScholastic = onOpenStudentCoScholastic,
+                            onOpenReport = onOpenStudentReport,
+                            onOpenProfile = onOpenStudentProfile,
+                            canOpenMarks = canViewMarks,
+                            canOpenCoScholastic = canViewCoScholastic,
+                            canOpenReport = canViewReports
+                        )
+                    }
                 }
             }
         }
@@ -1238,6 +1069,7 @@ fun DashboardScreen(
             testTagPrefix = "today_home"
         )
     }
+    }
 
     if (showLegacyConfirm) {
         ConfirmDangerDialog(
@@ -1250,5 +1082,111 @@ fun DashboardScreen(
             },
             onDismiss = { showLegacyConfirm = false }
         )
+    }
+}
+
+@OptIn(ExperimentalLayoutApi::class)
+@Composable
+private fun DashboardActionGlassTile(
+    icon: ImageVector,
+    iconContentDescription: String,
+    iconTint: Color,
+    title: String,
+    subtitle: String?,
+    actionLabel: String,
+    actionVariant: GlassButtonVariant,
+    actionTestTag: String,
+    onAction: () -> Unit,
+    onCardClick: (() -> Unit)? = null,
+    tintOverride: Color? = null,
+    modifier: Modifier = Modifier
+) {
+    val colors = AppTheme.colors
+    val fontScale = LocalDensity.current.fontScale
+
+    GlassCard(
+        onClick = onCardClick,
+        tintOverride = tintOverride,
+        modifier = modifier
+    ) {
+        BoxWithConstraints(modifier = Modifier.fillMaxWidth()) {
+            val shouldStack = AdaptiveLayoutRules.isTightLayout(maxWidth, fontScale)
+            if (shouldStack) {
+                Column(
+                    modifier = Modifier.fillMaxWidth(),
+                    verticalArrangement = Arrangement.spacedBy(10.dp)
+                ) {
+                    Row(
+                        modifier = Modifier.fillMaxWidth(),
+                        verticalAlignment = Alignment.CenterVertically,
+                        horizontalArrangement = Arrangement.spacedBy(10.dp)
+                    ) {
+                        Icon(
+                            imageVector = icon,
+                            contentDescription = iconContentDescription,
+                            tint = iconTint
+                        )
+                        Column(modifier = Modifier.weight(1f)) {
+                            AdaptiveTitleText(
+                                text = title,
+                                style = MaterialTheme.typography.titleSmall,
+                                color = colors.textPrimary
+                            )
+                            if (!subtitle.isNullOrBlank()) {
+                                Text(
+                                    text = subtitle,
+                                    style = MaterialTheme.typography.bodySmall,
+                                    color = colors.textSecondary,
+                                    maxLines = 2,
+                                    overflow = TextOverflow.Ellipsis
+                                )
+                            }
+                        }
+                    }
+                    GlassButton(
+                        text = actionLabel,
+                        onClick = onAction,
+                        variant = actionVariant,
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .testTag(actionTestTag)
+                    )
+                }
+            } else {
+                Row(
+                    modifier = Modifier.fillMaxWidth(),
+                    verticalAlignment = Alignment.CenterVertically,
+                    horizontalArrangement = Arrangement.spacedBy(10.dp)
+                ) {
+                    Icon(
+                        imageVector = icon,
+                        contentDescription = iconContentDescription,
+                        tint = iconTint
+                    )
+                    Column(modifier = Modifier.weight(1f)) {
+                        AdaptiveTitleText(
+                            text = title,
+                            style = MaterialTheme.typography.titleSmall,
+                            color = colors.textPrimary
+                        )
+                        if (!subtitle.isNullOrBlank()) {
+                            Text(
+                                text = subtitle,
+                                style = MaterialTheme.typography.bodySmall,
+                                color = colors.textSecondary,
+                                maxLines = 2,
+                                overflow = TextOverflow.Ellipsis
+                            )
+                        }
+                    }
+                    GlassButton(
+                        text = actionLabel,
+                        onClick = onAction,
+                        variant = actionVariant,
+                        modifier = Modifier.testTag(actionTestTag)
+                    )
+                }
+            }
+        }
     }
 }

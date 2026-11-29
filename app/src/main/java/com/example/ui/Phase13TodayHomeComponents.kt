@@ -6,7 +6,10 @@ import androidx.compose.foundation.clickable
 import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.ExperimentalLayoutApi
+import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
@@ -46,22 +49,14 @@ import androidx.compose.material.icons.filled.School
 import androidx.compose.material.icons.filled.Search
 import androidx.compose.material.icons.filled.Translate
 import androidx.compose.material.icons.filled.Verified
-import androidx.compose.material.icons.filled.WarningAmber
 import androidx.compose.material3.Button
 import androidx.compose.material3.ButtonDefaults
-import androidx.compose.material3.Card
-import androidx.compose.material3.CardDefaults
-import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.LinearProgressIndicator
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.OutlinedButton
-import androidx.compose.material3.OutlinedTextField
-import androidx.compose.material3.OutlinedTextFieldDefaults
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
-import androidx.compose.material3.TextButton
 import androidx.compose.material3.minimumInteractiveComponentSize
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
@@ -74,6 +69,7 @@ import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.vector.ImageVector
+import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextDecoration
@@ -95,8 +91,18 @@ import com.example.domain.TeacherTodayData
 import com.example.domain.TodayHomePersona
 import com.example.domain.TodayQuickAction
 import com.example.domain.TodayQuickActionId
+import com.example.ui.designsystem.AdaptiveLayoutRules
+import com.example.ui.designsystem.AdaptiveTitleText
+import com.example.ui.designsystem.EmptyState
+import com.example.ui.designsystem.GlassButton
+import com.example.ui.designsystem.GlassButtonVariant
+import com.example.ui.designsystem.GlassCard
+import com.example.ui.designsystem.GlassSurface
+import com.example.ui.designsystem.GlassIntensity
+import com.example.ui.designsystem.GlassTextField
 import com.example.ui.theme.AbsentAmber
 import com.example.ui.theme.AbsentAmberContainer
+import com.example.ui.theme.AppTheme
 import com.example.ui.theme.FailRed
 import com.example.ui.theme.FailRedContainer
 import com.example.ui.theme.NavyDark
@@ -104,6 +110,8 @@ import com.example.ui.theme.NavyPrimary
 import com.example.ui.theme.PassGreen
 import com.example.ui.theme.PassGreenContainer
 import com.example.ui.theme.SteelSecondary
+import com.example.ui.theme.calmEnterOnce
+import com.example.ui.theme.rememberCountUpOnce
 import java.text.NumberFormat
 import java.text.SimpleDateFormat
 import java.util.Locale
@@ -180,16 +188,16 @@ fun TodayHeroHeaderCard(
     }
 
     val (syncBg, syncFg, syncIcon) = when (syncUiState.status) {
-        SyncStatus.ONLINE -> Triple(Color(0xFF14532D).copy(alpha = 0.72f), Color(0xFFBBF7D0), Icons.Default.CloudDone)
-        SyncStatus.OFFLINE -> Triple(Color(0xFF78350F).copy(alpha = 0.82f), Color(0xFFFDE68A), Icons.Default.CloudOff)
-        SyncStatus.SYNCING -> Triple(Color(0xFF1E3A8A).copy(alpha = 0.82f), Color(0xFFBFDBFE), Icons.Default.CloudSync)
-        SyncStatus.ERROR -> Triple(Color(0xFF7F1D1D).copy(alpha = 0.88f), Color(0xFFFECACA), Icons.Default.ErrorOutline)
+        SyncStatus.ONLINE -> Triple(Color(0xFF14532D).copy(alpha = 0.72f), Color(0xFFBBF7D0), Icons.Filled.CloudDone)
+        SyncStatus.OFFLINE -> Triple(Color(0xFF78350F).copy(alpha = 0.82f), Color(0xFFFDE68A), Icons.Filled.CloudOff)
+        SyncStatus.SYNCING -> Triple(Color(0xFF1E3A8A).copy(alpha = 0.82f), Color(0xFFBFDBFE), Icons.Filled.CloudSync)
+        SyncStatus.ERROR -> Triple(Color(0xFF7F1D1D).copy(alpha = 0.88f), Color(0xFFFECACA), Icons.Filled.ErrorOutline)
     }
 
     Box(
         modifier = modifier
             .fillMaxWidth()
-            .clip(RoundedCornerShape(22.dp))
+            .clip(RoundedCornerShape(24.dp))
             .background(
                 Brush.linearGradient(
                     colors = listOf(NavyDark, NavyPrimary, SteelSecondary)
@@ -213,15 +221,14 @@ fun TodayHeroHeaderCard(
                         style = MaterialTheme.typography.labelMedium,
                         color = Color(0xFFBFDBFE),
                         fontWeight = FontWeight.SemiBold,
-                        maxLines = 1
+                        maxLines = 1,
+                        overflow = TextOverflow.Ellipsis
                     )
-                    Text(
+                    AdaptiveTitleText(
                         text = activeSchool.name,
                         style = MaterialTheme.typography.titleLarge,
                         fontWeight = FontWeight.Bold,
-                        color = Color.White,
-                        maxLines = 1,
-                        overflow = TextOverflow.Ellipsis
+                        color = Color.White
                     )
                     Text(
                         text = "${formatReadableDate(dateIso, isHindi)}  •  $session",
@@ -237,17 +244,18 @@ fun TodayHeroHeaderCard(
                     color = Color.White.copy(alpha = 0.16f),
                     border = BorderStroke(1.dp, Color.White.copy(alpha = 0.35f)),
                     modifier = Modifier
+                        .heightIn(min = 48.dp)
                         .minimumInteractiveComponentSize()
                         .clickable(onClick = onToggleLanguage)
                         .testTag("phase13_language_toggle")
                 ) {
                     Row(
-                        modifier = Modifier.padding(horizontal = 10.dp, vertical = 8.dp),
+                        modifier = Modifier.padding(horizontal = 12.dp, vertical = 10.dp),
                         verticalAlignment = Alignment.CenterVertically,
                         horizontalArrangement = Arrangement.spacedBy(4.dp)
                     ) {
                         Icon(
-                            imageVector = Icons.Default.Translate,
+                            imageVector = Icons.Filled.Translate,
                             contentDescription = p10Label(isHindi, "भाषा बदलें", "Switch language"),
                             tint = Color.White,
                             modifier = Modifier.size(16.dp)
@@ -256,7 +264,9 @@ fun TodayHeroHeaderCard(
                             text = if (isHindi) "EN" else "हिन्दी",
                             style = MaterialTheme.typography.labelMedium,
                             color = Color.White,
-                            fontWeight = FontWeight.Bold
+                            fontWeight = FontWeight.Bold,
+                            maxLines = 1,
+                            softWrap = false
                         )
                     }
                 }
@@ -271,29 +281,33 @@ fun TodayHeroHeaderCard(
                 verticalAlignment = Alignment.CenterVertically
             ) {
                 Surface(
-                    shape = RoundedCornerShape(20.dp),
+                    shape = RoundedCornerShape(24.dp),
                     color = syncBg,
                     border = BorderStroke(1.dp, syncFg.copy(alpha = 0.45f)),
                     modifier = Modifier
+                        .heightIn(min = 48.dp)
+                        .minimumInteractiveComponentSize()
                         .clickable(onClick = onSyncStatusClick)
                         .testTag("today_sync_status_pill")
                 ) {
                     Row(
-                        modifier = Modifier.padding(horizontal = 10.dp, vertical = 6.dp),
+                        modifier = Modifier.padding(horizontal = 12.dp, vertical = 8.dp),
                         verticalAlignment = Alignment.CenterVertically,
-                        horizontalArrangement = Arrangement.spacedBy(5.dp)
+                        horizontalArrangement = Arrangement.spacedBy(6.dp)
                     ) {
                         Icon(
                             imageVector = syncIcon,
                             contentDescription = syncStatusFriendlyLabel(syncUiState, isHindi),
                             tint = syncFg,
-                            modifier = Modifier.size(15.dp)
+                            modifier = Modifier.size(16.dp)
                         )
                         Text(
                             text = syncStatusFriendlyLabel(syncUiState, isHindi),
                             style = MaterialTheme.typography.labelSmall,
                             color = syncFg,
-                            fontWeight = FontWeight.Bold
+                            fontWeight = FontWeight.Bold,
+                            maxLines = 1,
+                            softWrap = false
                         )
                     }
                 }
@@ -307,30 +321,34 @@ fun TodayHeroHeaderCard(
                             text = activeClassLabel,
                             style = MaterialTheme.typography.labelSmall,
                             color = Color.White,
-                            modifier = Modifier.padding(horizontal = 10.dp, vertical = 6.dp)
+                            maxLines = 1,
+                            softWrap = false,
+                            modifier = Modifier.padding(horizontal = 12.dp, vertical = 8.dp)
                         )
                     }
                 }
 
                 if (guideState.shouldShowReopenChip) {
                     Surface(
-                        shape = RoundedCornerShape(20.dp),
+                        shape = RoundedCornerShape(24.dp),
                         color = AbsentAmberContainer,
                         border = BorderStroke(1.dp, AbsentAmber.copy(alpha = 0.6f)),
                         modifier = Modifier
+                            .heightIn(min = 48.dp)
+                            .minimumInteractiveComponentSize()
                             .clickable(onClick = onReopenSetupGuide)
                             .testTag("reopen_setup_guide_button")
                     ) {
                         Row(
-                            modifier = Modifier.padding(horizontal = 10.dp, vertical = 6.dp),
+                            modifier = Modifier.padding(horizontal = 12.dp, vertical = 8.dp),
                             verticalAlignment = Alignment.CenterVertically,
-                            horizontalArrangement = Arrangement.spacedBy(4.dp)
+                            horizontalArrangement = Arrangement.spacedBy(5.dp)
                         ) {
                             Icon(
-                                imageVector = Icons.Default.Checklist,
+                                imageVector = Icons.Filled.Checklist,
                                 contentDescription = p10Label(isHindi, "सेटअप गाइड खोलें", "Open setup guide"),
                                 tint = AbsentAmber,
-                                modifier = Modifier.size(15.dp)
+                                modifier = Modifier.size(16.dp)
                             )
                             Text(
                                 text = p10Label(
@@ -340,7 +358,9 @@ fun TodayHeroHeaderCard(
                                 ),
                                 style = MaterialTheme.typography.labelSmall,
                                 color = Color(0xFF4E2D00),
-                                fontWeight = FontWeight.Bold
+                                fontWeight = FontWeight.Bold,
+                                maxLines = 1,
+                                softWrap = false
                             )
                         }
                     }
@@ -365,71 +385,84 @@ fun FirstTimeSetupGuideCard(
     val progress = if (guideState.totalCount > 0) {
         guideState.completedCount.toFloat() / guideState.totalCount.toFloat()
     } else 0f
+    val fontScale = LocalDensity.current.fontScale
+    val colors = AppTheme.colors
 
-    Card(
-        shape = RoundedCornerShape(18.dp),
-        colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surface),
-        border = BorderStroke(1.2.dp, MaterialTheme.colorScheme.primary.copy(alpha = 0.35f)),
+    GlassCard(
         modifier = modifier
             .fillMaxWidth()
-            .testTag("first_time_setup_guide_card")
+            .testTag("first_time_setup_guide_card"),
+        intensity = GlassIntensity.Prominent
     ) {
-        Column(
-            modifier = Modifier.padding(16.dp),
-            verticalArrangement = Arrangement.spacedBy(10.dp)
-        ) {
-            Row(
-                modifier = Modifier.fillMaxWidth(),
-                verticalAlignment = Alignment.CenterVertically,
-                horizontalArrangement = Arrangement.SpaceBetween
-            ) {
-                Row(
-                    verticalAlignment = Alignment.CenterVertically,
-                    horizontalArrangement = Arrangement.spacedBy(8.dp),
-                    modifier = Modifier.weight(1f)
-                ) {
-                    Surface(
-                        shape = CircleShape,
-                        color = MaterialTheme.colorScheme.primaryContainer,
-                        modifier = Modifier.size(36.dp)
+        Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
+            BoxWithConstraints(modifier = Modifier.fillMaxWidth()) {
+                val isTight = AdaptiveLayoutRules.isTightLayout(maxWidth, fontScale)
+                val titleRow: @Composable (Modifier) -> Unit = { mod ->
+                    Row(
+                        verticalAlignment = Alignment.CenterVertically,
+                        horizontalArrangement = Arrangement.spacedBy(10.dp),
+                        modifier = mod
                     ) {
-                        Box(contentAlignment = Alignment.Center) {
-                            Icon(
-                                imageVector = Icons.Default.Checklist,
-                                contentDescription = null,
-                                tint = MaterialTheme.colorScheme.primary,
-                                modifier = Modifier.size(20.dp)
+                        Surface(
+                            shape = CircleShape,
+                            color = MaterialTheme.colorScheme.primaryContainer,
+                            modifier = Modifier.size(36.dp)
+                        ) {
+                            Box(contentAlignment = Alignment.Center) {
+                                Icon(
+                                    imageVector = Icons.Filled.Checklist,
+                                    contentDescription = null,
+                                    tint = MaterialTheme.colorScheme.primary,
+                                    modifier = Modifier.size(20.dp)
+                                )
+                            }
+                        }
+                        Column(modifier = Modifier.weight(1f)) {
+                            AdaptiveTitleText(
+                                text = p10Label(isHindi, "शुरुआती सेटअप गाइड", "First-Time Setup Guide"),
+                                style = MaterialTheme.typography.titleMedium,
+                                fontWeight = FontWeight.Bold,
+                                color = colors.primaryAccent
+                            )
+                            Text(
+                                text = p10Label(
+                                    isHindi,
+                                    "${guideState.completedCount}/${guideState.totalCount} कदम पूरे • काम पूरा होते ही अपने आप टिक होगा",
+                                    "${guideState.completedCount}/${guideState.totalCount} steps done • Auto-ticks when completed"
+                                ),
+                                style = MaterialTheme.typography.bodySmall,
+                                color = colors.textSecondary
                             )
                         }
                     }
-                    Column {
-                        Text(
-                            text = p10Label(isHindi, "शुरुआती सेटअप गाइड", "First-Time Setup Guide"),
-                            style = MaterialTheme.typography.titleMedium,
-                            fontWeight = FontWeight.Bold,
-                            color = MaterialTheme.colorScheme.primary
-                        )
-                        Text(
-                            text = p10Label(
-                                isHindi,
-                                "${guideState.completedCount}/${guideState.totalCount} कदम पूरे • काम पूरा होते ही अपने आप टिक होगा",
-                                "${guideState.completedCount}/${guideState.totalCount} steps done • Auto-ticks when completed"
-                            ),
-                            style = MaterialTheme.typography.bodySmall,
-                            color = MaterialTheme.colorScheme.onSurfaceVariant
+                }
+                if (isTight) {
+                    Column(
+                        modifier = Modifier.fillMaxWidth(),
+                        verticalArrangement = Arrangement.spacedBy(8.dp)
+                    ) {
+                        titleRow(Modifier.fillMaxWidth())
+                        GlassButton(
+                            text = p10Label(isHindi, "अभी छोड़ें", "Skip"),
+                            onClick = onSkipGuide,
+                            variant = GlassButtonVariant.Text,
+                            modifier = Modifier.testTag("skip_setup_guide_button")
                         )
                     }
-                }
-                TextButton(
-                    onClick = onSkipGuide,
-                    modifier = Modifier
-                        .minimumInteractiveComponentSize()
-                        .testTag("skip_setup_guide_button")
-                ) {
-                    Text(
-                        text = p10Label(isHindi, "अभी छोड़ें", "Skip"),
-                        style = MaterialTheme.typography.labelLarge
-                    )
+                } else {
+                    Row(
+                        modifier = Modifier.fillMaxWidth(),
+                        verticalAlignment = Alignment.CenterVertically,
+                        horizontalArrangement = Arrangement.spacedBy(8.dp)
+                    ) {
+                        titleRow(Modifier.weight(1f))
+                        GlassButton(
+                            text = p10Label(isHindi, "अभी छोड़ें", "Skip"),
+                            onClick = onSkipGuide,
+                            variant = GlassButtonVariant.Text,
+                            modifier = Modifier.testTag("skip_setup_guide_button")
+                        )
+                    }
                 }
             }
 
@@ -446,12 +479,13 @@ fun FirstTimeSetupGuideCard(
             val nextStepId = guideState.nextPendingStep?.id
 
             Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
-                guideState.steps.forEach { step ->
+                guideState.steps.forEachIndexed { idx, step ->
                     FirstTimeGuideStepRow(
                         step = step,
                         isNextHighlighted = step.id == nextStepId,
                         isHindi = isHindi,
-                        onClick = { onStepClick(step.id) }
+                        onClick = { onStepClick(step.id) },
+                        modifier = Modifier.calmEnterOnce(index = idx)
                     )
                 }
             }
@@ -464,24 +498,27 @@ private fun FirstTimeGuideStepRow(
     step: FirstTimeGuideStep,
     isNextHighlighted: Boolean,
     isHindi: Boolean,
-    onClick: () -> Unit
+    onClick: () -> Unit,
+    modifier: Modifier = Modifier
 ) {
+    val colors = AppTheme.colors
+    val radii = AppTheme.radii
     val bgColor = when {
         step.isCompleted -> PassGreenContainer.copy(alpha = 0.45f)
         isNextHighlighted -> MaterialTheme.colorScheme.primaryContainer.copy(alpha = 0.55f)
-        else -> MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.35f)
+        else -> colors.glassTintSubtle
     }
     val borderColor = when {
         step.isCompleted -> PassGreen.copy(alpha = 0.35f)
         isNextHighlighted -> MaterialTheme.colorScheme.primary.copy(alpha = 0.5f)
-        else -> MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.6f)
+        else -> colors.glassSubtleBorder
     }
 
     Surface(
-        shape = RoundedCornerShape(12.dp),
+        shape = RoundedCornerShape(radii.md),
         color = bgColor,
         border = BorderStroke(1.dp, borderColor),
-        modifier = Modifier
+        modifier = modifier
             .fillMaxWidth()
             .heightIn(min = 50.dp)
             .clickable(enabled = step.canOpen, onClick = onClick)
@@ -494,7 +531,7 @@ private fun FirstTimeGuideStepRow(
         ) {
             if (step.isCompleted) {
                 Icon(
-                    imageVector = Icons.Default.CheckCircle,
+                    imageVector = Icons.Filled.CheckCircle,
                     contentDescription = p10Label(isHindi, "पूरा हुआ", "Completed"),
                     tint = PassGreen,
                     modifier = Modifier.size(22.dp)
@@ -510,7 +547,7 @@ private fun FirstTimeGuideStepRow(
                             text = step.stepNumber.toString(),
                             style = MaterialTheme.typography.labelSmall,
                             fontWeight = FontWeight.Bold,
-                            color = if (isNextHighlighted) Color.White else MaterialTheme.colorScheme.onSurface
+                            color = if (isNextHighlighted) Color.White else colors.textPrimary
                         )
                     }
                 }
@@ -521,15 +558,15 @@ private fun FirstTimeGuideStepRow(
                     text = p10Label(isHindi, step.titleHi, step.titleEn),
                     style = MaterialTheme.typography.bodyMedium,
                     fontWeight = if (isNextHighlighted) FontWeight.Bold else FontWeight.SemiBold,
-                    color = if (step.isCompleted) MaterialTheme.colorScheme.onSurfaceVariant else MaterialTheme.colorScheme.onSurface,
+                    color = if (step.isCompleted) colors.textSecondary else colors.textPrimary,
                     textDecoration = if (step.isCompleted) TextDecoration.LineThrough else TextDecoration.None
                 )
                 if (!step.isCompleted) {
                     Text(
                         text = p10Label(isHindi, step.hintHi, step.hintEn),
                         style = MaterialTheme.typography.bodySmall,
-                        color = MaterialTheme.colorScheme.onSurfaceVariant,
-                        maxLines = 1,
+                        color = colors.textSecondary,
+                        maxLines = 2,
                         overflow = TextOverflow.Ellipsis
                     )
                 }
@@ -539,7 +576,7 @@ private fun FirstTimeGuideStepRow(
                 Icon(
                     imageVector = Icons.AutoMirrored.Filled.ArrowForward,
                     contentDescription = p10Label(isHindi, "खोलें", "Open"),
-                    tint = MaterialTheme.colorScheme.primary,
+                    tint = colors.primaryAccent,
                     modifier = Modifier.size(18.dp)
                 )
             }
@@ -579,75 +616,95 @@ fun OwnerAdminTodaySection(
 
     if (!hasAnyTile) return
 
+    val fontScale = LocalDensity.current.fontScale
+    val colors = AppTheme.colors
+    val radii = AppTheme.radii
+
     Column(
         modifier = modifier
             .fillMaxWidth()
             .testTag("owner_admin_today_section"),
         verticalArrangement = Arrangement.spacedBy(12.dp)
     ) {
-        Text(
+        AdaptiveTitleText(
             text = p10Label(isHindi, "आज का सारांश (टैप करके सीधे खोलें)", "Today at a Glance (Tap any card)"),
             style = MaterialTheme.typography.titleMedium,
             fontWeight = FontWeight.Bold,
-            color = MaterialTheme.colorScheme.onBackground
+            color = colors.textPrimary
         )
 
         // 1. Today's Student Attendance per School + Missing Sections
         if (tiles.showAttendanceTile) {
-            Card(
-                shape = RoundedCornerShape(16.dp),
-                colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surface),
-                border = BorderStroke(1.dp, MaterialTheme.colorScheme.primary.copy(alpha = 0.25f)),
+            GlassCard(
                 modifier = Modifier
                     .fillMaxWidth()
                     .testTag("today_tile_attendance")
             ) {
-                Column(
-                    modifier = Modifier.padding(14.dp),
-                    verticalArrangement = Arrangement.spacedBy(10.dp)
-                ) {
-                    Row(
-                        modifier = Modifier.fillMaxWidth(),
-                        horizontalArrangement = Arrangement.SpaceBetween,
-                        verticalAlignment = Alignment.CenterVertically
-                    ) {
-                        Row(
-                            verticalAlignment = Alignment.CenterVertically,
-                            horizontalArrangement = Arrangement.spacedBy(8.dp)
-                        ) {
-                            Icon(
-                                imageVector = Icons.Default.FactCheck,
-                                contentDescription = null,
-                                tint = MaterialTheme.colorScheme.primary,
-                                modifier = Modifier.size(22.dp)
-                            )
-                            Text(
-                                text = p10Label(isHindi, "आज की छात्र हाज़िरी", "Today's Student Attendance"),
-                                style = MaterialTheme.typography.titleSmall,
-                                fontWeight = FontWeight.Bold,
-                                color = MaterialTheme.colorScheme.primary
-                            )
-                        }
-                        Surface(
-                            shape = RoundedCornerShape(12.dp),
-                            color = if (tiles.missingAttendanceSections.isEmpty() && tiles.totalSectionsAcrossSchools > 0) {
-                                PassGreenContainer
-                            } else {
-                                AbsentAmberContainer
+                Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
+                    BoxWithConstraints(modifier = Modifier.fillMaxWidth()) {
+                        val isTight = AdaptiveLayoutRules.isTightLayout(maxWidth, fontScale)
+                        val titleRow: @Composable (Modifier) -> Unit = { mod ->
+                            Row(
+                                verticalAlignment = Alignment.CenterVertically,
+                                horizontalArrangement = Arrangement.spacedBy(8.dp),
+                                modifier = mod
+                            ) {
+                                Icon(
+                                    imageVector = Icons.Filled.FactCheck,
+                                    contentDescription = null,
+                                    tint = colors.primaryAccent,
+                                    modifier = Modifier.size(22.dp)
+                                )
+                                AdaptiveTitleText(
+                                    text = p10Label(isHindi, "आज की छात्र हाज़िरी", "Today's Student Attendance"),
+                                    style = MaterialTheme.typography.titleSmall,
+                                    fontWeight = FontWeight.Bold,
+                                    color = colors.primaryAccent
+                                )
                             }
-                        ) {
-                            Text(
-                                text = "${tiles.totalSectionsTakenAcrossSchools}/${tiles.totalSectionsAcrossSchools} " +
-                                    p10Label(isHindi, "सेक्शन", "sections"),
-                                style = MaterialTheme.typography.labelSmall,
-                                fontWeight = FontWeight.Bold,
+                        }
+                        val statusBadge: @Composable () -> Unit = {
+                            Surface(
+                                shape = RoundedCornerShape(12.dp),
                                 color = if (tiles.missingAttendanceSections.isEmpty() && tiles.totalSectionsAcrossSchools > 0) {
-                                    PassGreen
+                                    PassGreenContainer
                                 } else {
-                                    Color(0xFF4E2D00)
-                                },
-                                modifier = Modifier.padding(horizontal = 8.dp, vertical = 4.dp)
-                            )
+                                    AbsentAmberContainer
+                                }
+                            ) {
+                                Text(
+                                    text = "${tiles.totalSectionsTakenAcrossSchools}/${tiles.totalSectionsAcrossSchools} " +
+                                        p10Label(isHindi, "सेक्शन", "sections"),
+                                    style = MaterialTheme.typography.labelSmall,
+                                    fontWeight = FontWeight.Bold,
+                                    color = if (tiles.missingAttendanceSections.isEmpty() && tiles.totalSectionsAcrossSchools > 0) {
+                                        PassGreen
+                                    } else {
+                                        Color(0xFF4E2D00)
+                                    },
+                                    maxLines = 1,
+                                    softWrap = false,
+                                    modifier = Modifier.padding(horizontal = 8.dp, vertical = 4.dp)
+                                )
+                            }
+                        }
+                        if (isTight) {
+                            Column(
+                                modifier = Modifier.fillMaxWidth(),
+                                verticalArrangement = Arrangement.spacedBy(6.dp)
+                            ) {
+                                titleRow(Modifier.fillMaxWidth())
+                                statusBadge()
+                            }
+                        } else {
+                            Row(
+                                modifier = Modifier.fillMaxWidth(),
+                                horizontalArrangement = Arrangement.spacedBy(8.dp),
+                                verticalAlignment = Alignment.CenterVertically
+                            ) {
+                                titleRow(Modifier.weight(1f))
+                                statusBadge()
+                            }
                         }
                     }
 
@@ -659,7 +716,7 @@ fun OwnerAdminTodaySection(
                                 "No sections found yet. Add classes and students first."
                             ),
                             style = MaterialTheme.typography.bodySmall,
-                            color = MaterialTheme.colorScheme.onSurfaceVariant
+                            color = colors.textSecondary
                         )
                     } else {
                         tiles.schoolAttendanceSummaries.forEach { sch ->
@@ -668,11 +725,12 @@ fun OwnerAdminTodaySection(
                             } else {
                                 "${sch.presentPercent}% " + p10Label(isHindi, "उपस्थित", "present")
                             }
-                            Surface(
-                                shape = RoundedCornerShape(12.dp),
-                                color = MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.4f),
+                            GlassSurface(
+                                shape = RoundedCornerShape(radii.md),
+                                intensity = GlassIntensity.Subtle,
                                 modifier = Modifier
                                     .fillMaxWidth()
+                                    .heightIn(min = 48.dp)
                                     .minimumInteractiveComponentSize()
                                     .clickable { onOpenStudentAttendance(sch.schoolDocId, dateIso) }
                                     .testTag("today_attendance_school_${sch.schoolDocId}")
@@ -680,21 +738,20 @@ fun OwnerAdminTodaySection(
                                 Row(
                                     modifier = Modifier.padding(horizontal = 12.dp, vertical = 10.dp),
                                     verticalAlignment = Alignment.CenterVertically,
-                                    horizontalArrangement = Arrangement.SpaceBetween
+                                    horizontalArrangement = Arrangement.spacedBy(8.dp)
                                 ) {
                                     Column(modifier = Modifier.weight(1f)) {
-                                        Text(
+                                        AdaptiveTitleText(
                                             text = sch.schoolName,
                                             style = MaterialTheme.typography.bodyMedium,
                                             fontWeight = FontWeight.SemiBold,
-                                            maxLines = 1,
-                                            overflow = TextOverflow.Ellipsis
+                                            color = colors.textPrimary
                                         )
                                         Text(
                                             text = "${sch.sectionsTaken}/${sch.totalSections} " +
                                                 p10Label(isHindi, "सेक्शन पूरे", "sections taken"),
                                             style = MaterialTheme.typography.bodySmall,
-                                            color = MaterialTheme.colorScheme.onSurfaceVariant
+                                            color = colors.textSecondary
                                         )
                                     }
                                     Row(
@@ -705,12 +762,14 @@ fun OwnerAdminTodaySection(
                                             text = pctText,
                                             style = MaterialTheme.typography.labelLarge,
                                             fontWeight = FontWeight.Bold,
-                                            color = if (sch.sectionsTaken == 0) AbsentAmber else PassGreen
+                                            color = if (sch.sectionsTaken == 0) AbsentAmber else PassGreen,
+                                            maxLines = 1,
+                                            softWrap = false
                                         )
                                         Icon(
                                             imageVector = Icons.AutoMirrored.Filled.ArrowForward,
                                             contentDescription = null,
-                                            tint = MaterialTheme.colorScheme.onSurfaceVariant,
+                                            tint = colors.textSecondary,
                                             modifier = Modifier.size(16.dp)
                                         )
                                     }
@@ -743,16 +802,17 @@ fun OwnerAdminTodaySection(
                             ) {
                                 tiles.missingAttendanceSections.take(12).forEach { sec ->
                                     Surface(
-                                        shape = RoundedCornerShape(12.dp),
+                                        shape = RoundedCornerShape(radii.md),
                                         color = AbsentAmberContainer,
                                         border = BorderStroke(1.dp, AbsentAmber.copy(alpha = 0.5f)),
                                         modifier = Modifier
+                                            .heightIn(min = 48.dp)
                                             .minimumInteractiveComponentSize()
                                             .clickable { onTakeAttendanceForSection(sec) }
                                             .testTag("missing_att_${sec.className}_${sec.section}")
                                     ) {
                                         Row(
-                                            modifier = Modifier.padding(horizontal = 10.dp, vertical = 8.dp),
+                                            modifier = Modifier.padding(horizontal = 12.dp, vertical = 10.dp),
                                             verticalAlignment = Alignment.CenterVertically,
                                             horizontalArrangement = Arrangement.spacedBy(4.dp)
                                         ) {
@@ -760,7 +820,9 @@ fun OwnerAdminTodaySection(
                                                 text = "${sec.className}-${sec.section} (${sec.studentCount})",
                                                 style = MaterialTheme.typography.labelMedium,
                                                 fontWeight = FontWeight.Bold,
-                                                color = Color(0xFF4E2D00)
+                                                color = Color(0xFF4E2D00),
+                                                maxLines = 1,
+                                                softWrap = false
                                             )
                                             Icon(
                                                 imageVector = Icons.AutoMirrored.Filled.ArrowForward,
@@ -782,15 +844,16 @@ fun OwnerAdminTodaySection(
         val metricTiles = buildList<@Composable (Modifier) -> Unit> {
             if (tiles.showFeeCollectionTile) {
                 add { mod ->
+                    val animatedRs = rememberCountUpOnce(tiles.todayFeeCollectionRs)
                     TodayMetricTile(
                         title = p10Label(isHindi, "आज की फीस वसूली", "Today's Fee Collection"),
-                        bigValue = formatRs(tiles.todayFeeCollectionRs),
+                        bigValue = formatRs(animatedRs),
                         subtitle = p10Label(
                             isHindi,
                             "${tiles.todayFeeReceiptCount} रसीद कटी",
                             "${tiles.todayFeeReceiptCount} receipt(s)"
                         ),
-                        icon = Icons.Default.AccountBalanceWallet,
+                        icon = Icons.Filled.AccountBalanceWallet,
                         accentColor = PassGreen,
                         containerTint = PassGreenContainer.copy(alpha = 0.45f),
                         onClick = onOpenFeeCollection,
@@ -800,15 +863,16 @@ fun OwnerAdminTodaySection(
             }
             if (tiles.showExpensesTile) {
                 add { mod ->
+                    val animatedExp = rememberCountUpOnce(tiles.todayExpensesRs)
                     TodayMetricTile(
                         title = p10Label(isHindi, "आज का खर्च", "Today's Expenses"),
-                        bigValue = formatRs(tiles.todayExpensesRs),
+                        bigValue = formatRs(animatedExp),
                         subtitle = p10Label(
                             isHindi,
                             "${tiles.todayExpenseCount} प्रविष्टियाँ",
                             "${tiles.todayExpenseCount} entr(y/ies)"
                         ),
-                        icon = Icons.Default.AccountBalance,
+                        icon = Icons.Filled.AccountBalance,
                         accentColor = FailRed,
                         containerTint = FailRedContainer.copy(alpha = 0.4f),
                         onClick = onOpenCashBook,
@@ -818,15 +882,16 @@ fun OwnerAdminTodaySection(
             }
             if (tiles.showGuardiansDuesTile) {
                 add { mod ->
+                    val animatedDuesCount = rememberCountUpOnce(tiles.guardiansWithDuesCount)
                     TodayMetricTile(
                         title = p10Label(isHindi, "बकाया वाले अभिभावक", "Guardians with Dues"),
-                        bigValue = tiles.guardiansWithDuesCount.toString(),
+                        bigValue = animatedDuesCount.toString(),
                         subtitle = if (tiles.guardiansWithDuesCount > 0) {
                             p10Label(isHindi, "कुल ${formatRs(tiles.totalDuesAmountRs)} बकाया", "Total ${formatRs(tiles.totalDuesAmountRs)} due")
                         } else {
                             p10Label(isHindi, "कोई बकाया नहीं", "All fees cleared")
                         },
-                        icon = Icons.Default.Payments,
+                        icon = Icons.Filled.Payments,
                         accentColor = if (tiles.guardiansWithDuesCount > 0) AbsentAmber else PassGreen,
                         containerTint = if (tiles.guardiansWithDuesCount > 0) AbsentAmberContainer.copy(alpha = 0.55f) else PassGreenContainer.copy(alpha = 0.35f),
                         onClick = onOpenFeeDuesReport,
@@ -845,9 +910,9 @@ fun OwnerAdminTodaySection(
                             "${tiles.absentTeachersTodayCount} अनुपस्थित • ${tiles.pendingSubstitutionsTodayCount} विकल्प बाकी",
                             "${tiles.absentTeachersTodayCount} absent • ${tiles.pendingSubstitutionsTodayCount} subs pending"
                         ),
-                        icon = Icons.Default.HowToReg,
+                        icon = Icons.Filled.HowToReg,
                         accentColor = if (tiles.pendingSubstitutionsTodayCount > 0) FailRed else if (hasUrgent) AbsentAmber else PassGreen,
-                        containerTint = if (tiles.pendingSubstitutionsTodayCount > 0) FailRedContainer.copy(alpha = 0.45f) else MaterialTheme.colorScheme.surface,
+                        containerTint = if (tiles.pendingSubstitutionsTodayCount > 0) FailRedContainer.copy(alpha = 0.45f) else null,
                         onClick = {
                             if (tiles.pendingSubstitutionsTodayCount > 0) onOpenTeacherSubstitutions()
                             else onOpenTeacherAttendance()
@@ -858,9 +923,10 @@ fun OwnerAdminTodaySection(
             }
             if (tiles.showEnquiryFollowUpTile) {
                 add { mod ->
+                    val animatedFollowUps = rememberCountUpOnce(tiles.enquiryFollowUpsDueCount)
                     TodayMetricTile(
                         title = p10Label(isHindi, "आज के पूछताछ फ़ॉलो-अप", "Enquiry Follow-Ups"),
-                        bigValue = tiles.enquiryFollowUpsDueCount.toString(),
+                        bigValue = animatedFollowUps.toString(),
                         subtitle = if (tiles.enquiryFollowUpsDueCount > 0) {
                             p10Label(
                                 isHindi,
@@ -870,9 +936,9 @@ fun OwnerAdminTodaySection(
                         } else {
                             p10Label(isHindi, "आज कोई कॉल बाकी नहीं", "No follow-ups due")
                         },
-                        icon = Icons.Default.ContactPhone,
-                        accentColor = if (tiles.enquiryOverdueCount > 0) FailRed else MaterialTheme.colorScheme.primary,
-                        containerTint = if (tiles.enquiryOverdueCount > 0) FailRedContainer.copy(alpha = 0.4f) else MaterialTheme.colorScheme.surface,
+                        icon = Icons.Filled.ContactPhone,
+                        accentColor = if (tiles.enquiryOverdueCount > 0) FailRed else colors.primaryAccent,
+                        containerTint = if (tiles.enquiryOverdueCount > 0) FailRedContainer.copy(alpha = 0.4f) else null,
                         onClick = onOpenEnquiry,
                         modifier = mod.testTag("today_tile_enquiry_followups")
                     )
@@ -880,6 +946,7 @@ fun OwnerAdminTodaySection(
             }
             if (tiles.showLowStockTile) {
                 add { mod ->
+                    val animatedLowStock = rememberCountUpOnce(tiles.lowStockItemCount)
                     val sub = if (tiles.lowStockItemCount > 0) {
                         tiles.lowStockTopNames.joinToString(", ")
                     } else {
@@ -887,11 +954,11 @@ fun OwnerAdminTodaySection(
                     }
                     TodayMetricTile(
                         title = p10Label(isHindi, "कम स्टॉक सामान", "Low-Stock Items"),
-                        bigValue = tiles.lowStockItemCount.toString(),
+                        bigValue = animatedLowStock.toString(),
                         subtitle = sub,
-                        icon = Icons.Default.Inventory2,
+                        icon = Icons.Filled.Inventory2,
                         accentColor = if (tiles.lowStockItemCount > 0) AbsentAmber else PassGreen,
-                        containerTint = if (tiles.lowStockItemCount > 0) AbsentAmberContainer.copy(alpha = 0.5f) else MaterialTheme.colorScheme.surface,
+                        containerTint = if (tiles.lowStockItemCount > 0) AbsentAmberContainer.copy(alpha = 0.5f) else null,
                         onClick = onOpenStock,
                         modifier = mod.testTag("today_tile_low_stock")
                     )
@@ -900,6 +967,7 @@ fun OwnerAdminTodaySection(
             if (tiles.showUpcomingExamsTile) {
                 add { mod ->
                     val papers = tiles.upcomingExamEntriesThisWeek.size
+                    val animatedPapers = rememberCountUpOnce(papers)
                     val duties = tiles.upcomingExamDutiesThisWeekCount
                     val nextDate = tiles.upcomingExamEntriesThisWeek.firstOrNull()?.dateIso
                     val sub = when {
@@ -913,11 +981,11 @@ fun OwnerAdminTodaySection(
                     }
                     TodayMetricTile(
                         title = p10Label(isHindi, "इस सप्ताह परीक्षा व ड्यूटी", "Exams This Week"),
-                        bigValue = papers.toString(),
+                        bigValue = animatedPapers.toString(),
                         subtitle = sub,
-                        icon = Icons.Default.EventNote,
-                        accentColor = MaterialTheme.colorScheme.primary,
-                        containerTint = MaterialTheme.colorScheme.surface,
+                        icon = Icons.Filled.EventNote,
+                        accentColor = colors.primaryAccent,
+                        containerTint = null,
                         onClick = onOpenExams,
                         modifier = mod.testTag("today_tile_upcoming_exams")
                     )
@@ -925,16 +993,37 @@ fun OwnerAdminTodaySection(
             }
         }
 
-        metricTiles.chunked(2).forEach { rowTiles ->
-            Row(
-                modifier = Modifier.fillMaxWidth(),
-                horizontalArrangement = Arrangement.spacedBy(10.dp)
-            ) {
-                rowTiles.forEach { renderTile ->
-                    renderTile(Modifier.weight(1f))
+        // Stack to 1 column on very narrow + large font displays so large rupee figures never clip
+        BoxWithConstraints(modifier = Modifier.fillMaxWidth()) {
+            val singleColumn = maxWidth < 340.dp && fontScale >= 1.3f
+            if (singleColumn) {
+                Column(
+                    modifier = Modifier.fillMaxWidth(),
+                    verticalArrangement = Arrangement.spacedBy(10.dp)
+                ) {
+                    metricTiles.forEachIndexed { idx, renderTile ->
+                        renderTile(Modifier.fillMaxWidth().calmEnterOnce(index = idx))
+                    }
                 }
-                if (rowTiles.size == 1) {
-                    Spacer(modifier = Modifier.weight(1f))
+            } else {
+                Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
+                    metricTiles.chunked(2).forEachIndexed { rowIdx, rowTiles ->
+                        Row(
+                            modifier = Modifier.fillMaxWidth(),
+                            horizontalArrangement = Arrangement.spacedBy(10.dp)
+                        ) {
+                            rowTiles.forEachIndexed { colIdx, renderTile ->
+                                renderTile(
+                                    Modifier
+                                        .weight(1f)
+                                        .calmEnterOnce(index = rowIdx * 2 + colIdx)
+                                )
+                            }
+                            if (rowTiles.size == 1) {
+                                Spacer(modifier = Modifier.weight(1f))
+                            }
+                        }
+                    }
                 }
             }
         }
@@ -948,15 +1037,24 @@ private fun TodayMetricTile(
     subtitle: String,
     icon: ImageVector,
     accentColor: Color,
-    containerTint: Color,
+    containerTint: Color?,
     onClick: () -> Unit,
     modifier: Modifier = Modifier
 ) {
+    val colors = AppTheme.colors
+    val radii = AppTheme.radii
+    val glass = AppTheme.glass
+    val resolvedTint = containerTint ?: if (glass.glassEnabled) colors.glassTint else colors.solidSurface
+    val resolvedBorder = if (containerTint != null) accentColor.copy(alpha = 0.35f) else {
+        if (glass.glassEnabled) colors.glassBorder else colors.solidBorder
+    }
+
     Surface(
-        shape = RoundedCornerShape(16.dp),
-        color = containerTint,
-        border = BorderStroke(1.dp, accentColor.copy(alpha = 0.35f)),
+        shape = RoundedCornerShape(radii.lg),
+        color = resolvedTint,
+        border = BorderStroke(1.dp, resolvedBorder),
         modifier = modifier
+            .heightIn(min = 104.dp)
             .minimumInteractiveComponentSize()
             .clickable(onClick = onClick)
     ) {
@@ -986,22 +1084,21 @@ private fun TodayMetricTile(
                 text = bigValue,
                 style = MaterialTheme.typography.headlineSmall,
                 fontWeight = FontWeight.Bold,
-                color = MaterialTheme.colorScheme.onSurface,
+                color = colors.textPrimary,
                 maxLines = 1,
+                softWrap = false,
                 overflow = TextOverflow.Ellipsis
             )
-            Text(
+            AdaptiveTitleText(
                 text = title,
                 style = MaterialTheme.typography.labelLarge,
                 fontWeight = FontWeight.SemiBold,
-                color = MaterialTheme.colorScheme.onSurface,
-                maxLines = 1,
-                overflow = TextOverflow.Ellipsis
+                color = colors.textPrimary
             )
             Text(
                 text = subtitle,
                 style = MaterialTheme.typography.bodySmall,
-                color = MaterialTheme.colorScheme.onSurfaceVariant,
+                color = colors.textSecondary,
                 maxLines = 2,
                 overflow = TextOverflow.Ellipsis
             )
@@ -1013,6 +1110,7 @@ private fun TodayMetricTile(
 // 4. TEACHER "TODAY" HERO SECTION (Big Take Attendance CTA + Pending Marks + Leave Status)
 // ============================================================================
 
+@OptIn(ExperimentalLayoutApi::class)
 @Composable
 fun TeacherTodayHeroSection(
     teacherData: TeacherTodayData,
@@ -1026,6 +1124,9 @@ fun TeacherTodayHeroSection(
     onOpenExamDuties: () -> Unit = {},
     modifier: Modifier = Modifier
 ) {
+    val fontScale = LocalDensity.current.fontScale
+    val colors = AppTheme.colors
+
     Column(
         modifier = modifier
             .fillMaxWidth()
@@ -1034,21 +1135,16 @@ fun TeacherTodayHeroSection(
     ) {
         // Big "Take Attendance" CTA for own Class Teacher section(s)
         if (teacherData.classAttendanceTargets.isNotEmpty()) {
-            Card(
-                shape = RoundedCornerShape(18.dp),
-                colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.primaryContainer.copy(alpha = 0.55f)),
-                border = BorderStroke(1.2.dp, MaterialTheme.colorScheme.primary.copy(alpha = 0.45f)),
-                modifier = Modifier.fillMaxWidth()
+            GlassCard(
+                modifier = Modifier.fillMaxWidth(),
+                intensity = GlassIntensity.Prominent
             ) {
-                Column(
-                    modifier = Modifier.padding(14.dp),
-                    verticalArrangement = Arrangement.spacedBy(10.dp)
-                ) {
-                    Text(
+                Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
+                    AdaptiveTitleText(
                         text = p10Label(isHindi, "मेरी कक्षा की आज की हाज़िरी", "My Section Attendance Today"),
                         style = MaterialTheme.typography.titleMedium,
                         fontWeight = FontWeight.Bold,
-                        color = MaterialTheme.colorScheme.primary
+                        color = colors.primaryAccent
                     )
                     teacherData.classAttendanceTargets.forEach { target ->
                         val statusSub = if (target.alreadyTakenToday) {
@@ -1079,7 +1175,7 @@ fun TeacherTodayHeroSection(
                                 .testTag("teacher_big_take_attendance_button")
                         ) {
                             Icon(
-                                imageVector = Icons.Default.FactCheck,
+                                imageVector = Icons.Filled.FactCheck,
                                 contentDescription = null,
                                 modifier = Modifier.size(22.dp)
                             )
@@ -1093,12 +1189,16 @@ fun TeacherTodayHeroSection(
                                     ),
                                     style = MaterialTheme.typography.titleSmall,
                                     fontWeight = FontWeight.Bold,
-                                    color = Color.White
+                                    color = Color.White,
+                                    maxLines = 2,
+                                    overflow = TextOverflow.Ellipsis
                                 )
                                 Text(
                                     text = statusSub,
                                     style = MaterialTheme.typography.labelSmall,
-                                    color = Color.White.copy(alpha = 0.9f)
+                                    color = Color.White.copy(alpha = 0.9f),
+                                    maxLines = 1,
+                                    overflow = TextOverflow.Ellipsis
                                 )
                             }
                             Icon(
@@ -1113,86 +1213,115 @@ fun TeacherTodayHeroSection(
         }
 
         // Teacher KPI Row: Pending Marks + Exam Duties
-        Row(
-            modifier = Modifier.fillMaxWidth(),
-            horizontalArrangement = Arrangement.spacedBy(10.dp)
-        ) {
-            if (canViewMarks) {
+        BoxWithConstraints(modifier = Modifier.fillMaxWidth()) {
+            val singleCol = maxWidth < 340.dp && fontScale >= 1.3f
+            val pendingTile: @Composable (Modifier) -> Unit = { mod ->
+                val animatedPending = rememberCountUpOnce(teacherData.pendingMarksCount)
                 TodayMetricTile(
                     title = p10Label(isHindi, "बकाया अंक प्रविष्टि", "Pending Marks Entry"),
-                    bigValue = teacherData.pendingMarksCount.toString(),
+                    bigValue = animatedPending.toString(),
                     subtitle = if (teacherData.pendingMarksCount > 0) {
                         p10Label(isHindi, "भरने के लिए टैप करें", "Tap to complete marks")
                     } else {
                         p10Label(isHindi, "सभी अंक पूरे हैं", "All marks up to date")
                     },
-                    icon = Icons.Default.AssignmentLate,
+                    icon = Icons.Filled.AssignmentLate,
                     accentColor = if (teacherData.pendingMarksCount > 0) AbsentAmber else PassGreen,
                     containerTint = if (teacherData.pendingMarksCount > 0) AbsentAmberContainer.copy(alpha = 0.5f) else PassGreenContainer.copy(alpha = 0.35f),
                     onClick = onOpenPendingMarks,
-                    modifier = Modifier
-                        .weight(1f)
-                        .testTag("teacher_today_pending_marks")
+                    modifier = mod.testTag("teacher_today_pending_marks")
                 )
             }
-            TodayMetricTile(
-                title = p10Label(isHindi, "मेरी परीक्षा ड्यूटी", "My Exam Duties"),
-                bigValue = teacherData.upcomingExamDutiesCount.toString(),
-                subtitle = if (teacherData.upcomingExamDutiesCount > 0) {
-                    p10Label(isHindi, "आगामी निरीक्षक ड्यूटी", "Upcoming invigilation")
-                } else {
-                    p10Label(isHindi, "कोई आगामी ड्यूटी नहीं", "No upcoming duties")
-                },
-                icon = Icons.Default.EventNote,
-                accentColor = MaterialTheme.colorScheme.primary,
-                containerTint = MaterialTheme.colorScheme.surface,
-                onClick = onOpenExamDuties,
-                modifier = Modifier
-                    .weight(1f)
-                    .testTag("teacher_today_exam_duties")
-            )
+            val dutiesTile: @Composable (Modifier) -> Unit = { mod ->
+                val animatedDuties = rememberCountUpOnce(teacherData.upcomingExamDutiesCount)
+                TodayMetricTile(
+                    title = p10Label(isHindi, "मेरी परीक्षा ड्यूटी", "My Exam Duties"),
+                    bigValue = animatedDuties.toString(),
+                    subtitle = if (teacherData.upcomingExamDutiesCount > 0) {
+                        p10Label(isHindi, "आगामी निरीक्षक ड्यूटी", "Upcoming invigilation")
+                    } else {
+                        p10Label(isHindi, "कोई आगामी ड्यूटी नहीं", "No upcoming duties")
+                    },
+                    icon = Icons.Filled.EventNote,
+                    accentColor = colors.primaryAccent,
+                    containerTint = null,
+                    onClick = onOpenExamDuties,
+                    modifier = mod.testTag("teacher_today_exam_duties")
+                )
+            }
+            if (singleCol) {
+                Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
+                    if (canViewMarks) pendingTile(Modifier.fillMaxWidth())
+                    dutiesTile(Modifier.fillMaxWidth())
+                }
+            } else {
+                Row(
+                    modifier = Modifier.fillMaxWidth(),
+                    horizontalArrangement = Arrangement.spacedBy(10.dp)
+                ) {
+                    if (canViewMarks) pendingTile(Modifier.weight(1f))
+                    dutiesTile(Modifier.weight(1f))
+                }
+            }
         }
 
         // My Leave Status Card
-        Card(
-            shape = RoundedCornerShape(16.dp),
-            colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surface),
-            border = BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant),
+        GlassCard(
             modifier = Modifier
                 .fillMaxWidth()
                 .testTag("teacher_today_leave_status")
         ) {
-            Column(
-                modifier = Modifier.padding(14.dp),
-                verticalArrangement = Arrangement.spacedBy(8.dp)
-            ) {
-                Row(
-                    modifier = Modifier.fillMaxWidth(),
-                    horizontalArrangement = Arrangement.SpaceBetween,
-                    verticalAlignment = Alignment.CenterVertically
-                ) {
-                    Row(
-                        verticalAlignment = Alignment.CenterVertically,
-                        horizontalArrangement = Arrangement.spacedBy(8.dp)
-                    ) {
-                        Icon(
-                            imageVector = Icons.Default.EventBusy,
-                            contentDescription = null,
-                            tint = MaterialTheme.colorScheme.secondary,
-                            modifier = Modifier.size(20.dp)
-                        )
-                        Text(
-                            text = p10Label(isHindi, "मेरी छुट्टी की स्थिति", "My Leave Status"),
-                            style = MaterialTheme.typography.titleSmall,
-                            fontWeight = FontWeight.Bold
-                        )
-                    }
-                    if (canViewTimetable) {
-                        TextButton(
-                            onClick = onOpenLeaveTab,
-                            modifier = Modifier.testTag("teacher_open_leave_button")
+            Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                BoxWithConstraints(modifier = Modifier.fillMaxWidth()) {
+                    val isTight = AdaptiveLayoutRules.isTightLayout(maxWidth, fontScale)
+                    val titleRow: @Composable (Modifier) -> Unit = { mod ->
+                        Row(
+                            verticalAlignment = Alignment.CenterVertically,
+                            horizontalArrangement = Arrangement.spacedBy(8.dp),
+                            modifier = mod
                         ) {
-                            Text(p10Label(isHindi, "छुट्टी देखें", "Open Leaves"))
+                            Icon(
+                                imageVector = Icons.Filled.EventBusy,
+                                contentDescription = null,
+                                tint = MaterialTheme.colorScheme.secondary,
+                                modifier = Modifier.size(20.dp)
+                            )
+                            AdaptiveTitleText(
+                                text = p10Label(isHindi, "मेरी छुट्टी की स्थिति", "My Leave Status"),
+                                style = MaterialTheme.typography.titleSmall,
+                                fontWeight = FontWeight.Bold,
+                                color = colors.textPrimary
+                            )
+                        }
+                    }
+                    if (isTight || !canViewTimetable) {
+                        Column(
+                            modifier = Modifier.fillMaxWidth(),
+                            verticalArrangement = Arrangement.spacedBy(6.dp)
+                        ) {
+                            titleRow(Modifier.fillMaxWidth())
+                            if (canViewTimetable) {
+                                GlassButton(
+                                    text = p10Label(isHindi, "छुट्टी देखें", "Open Leaves"),
+                                    onClick = onOpenLeaveTab,
+                                    variant = GlassButtonVariant.Text,
+                                    modifier = Modifier.testTag("teacher_open_leave_button")
+                                )
+                            }
+                        }
+                    } else {
+                        Row(
+                            modifier = Modifier.fillMaxWidth(),
+                            horizontalArrangement = Arrangement.spacedBy(8.dp),
+                            verticalAlignment = Alignment.CenterVertically
+                        ) {
+                            titleRow(Modifier.weight(1f))
+                            GlassButton(
+                                text = p10Label(isHindi, "छुट्टी देखें", "Open Leaves"),
+                                onClick = onOpenLeaveTab,
+                                variant = GlassButtonVariant.Text,
+                                modifier = Modifier.testTag("teacher_open_leave_button")
+                            )
                         }
                     }
                 }
@@ -1205,12 +1334,13 @@ fun TeacherTodayHeroSection(
                             "No leave applications recorded yet."
                         ),
                         style = MaterialTheme.typography.bodySmall,
-                        color = MaterialTheme.colorScheme.onSurfaceVariant
+                        color = colors.textSecondary
                     )
                 } else {
-                    Row(
+                    FlowRow(
                         modifier = Modifier.fillMaxWidth(),
-                        horizontalArrangement = Arrangement.spacedBy(8.dp)
+                        horizontalArrangement = Arrangement.spacedBy(8.dp),
+                        verticalArrangement = Arrangement.spacedBy(6.dp)
                     ) {
                         LeaveCountChip(
                             label = p10Label(isHindi, "लंबित: ${teacherData.leaveStatus.pendingCount}", "Pending: ${teacherData.leaveStatus.pendingCount}"),
@@ -1241,7 +1371,7 @@ fun TeacherTodayHeroSection(
                         Text(
                             text = "• $dateRange — ${lv.reasonType.label} ($statusLabel)",
                             style = MaterialTheme.typography.bodySmall,
-                            color = MaterialTheme.colorScheme.onSurfaceVariant
+                            color = colors.textSecondary
                         )
                     }
                 }
@@ -1261,6 +1391,8 @@ private fun LeaveCountChip(label: String, bg: Color, fg: Color) {
             style = MaterialTheme.typography.labelSmall,
             fontWeight = FontWeight.Bold,
             color = fg,
+            maxLines = 1,
+            softWrap = false,
             modifier = Modifier.padding(horizontal = 8.dp, vertical = 4.dp)
         )
     }
@@ -1284,6 +1416,9 @@ fun FeeClerkTodayHeroSection(
     val matchingStudents = remember(students, searchQuery) {
         Phase13TodayHomeEngine.searchStudentsForFeeClerk(students, searchQuery, limit = 8)
     }
+    val fontScale = LocalDensity.current.fontScale
+    val colors = AppTheme.colors
+    val radii = AppTheme.radii
 
     Column(
         modifier = modifier
@@ -1292,62 +1427,43 @@ fun FeeClerkTodayHeroSection(
         verticalArrangement = Arrangement.spacedBy(12.dp)
     ) {
         // Big Instant Student Search Card -> 1 tap to Fee Collection
-        Card(
-            shape = RoundedCornerShape(18.dp),
-            colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surface),
-            border = BorderStroke(1.5.dp, MaterialTheme.colorScheme.primary.copy(alpha = 0.45f)),
-            modifier = Modifier.fillMaxWidth()
+        GlassCard(
+            modifier = Modifier.fillMaxWidth(),
+            intensity = GlassIntensity.Prominent
         ) {
-            Column(
-                modifier = Modifier.padding(14.dp),
-                verticalArrangement = Arrangement.spacedBy(10.dp)
-            ) {
-                Text(
+            Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
+                AdaptiveTitleText(
                     text = p10Label(isHindi, "छात्र खोजें और तुरंत फीस लें", "Find Student & Collect Fee (1 Tap)"),
                     style = MaterialTheme.typography.titleMedium,
                     fontWeight = FontWeight.Bold,
-                    color = MaterialTheme.colorScheme.primary
+                    color = colors.primaryAccent
                 )
-                OutlinedTextField(
+                GlassTextField(
                     value = searchQuery,
                     onValueChange = { searchQuery = it },
-                    placeholder = {
-                        Text(
-                            text = p10Label(
-                                isHindi,
-                                "नाम, एडमिशन नंबर या मोबाइल नंबर लिखें…",
-                                "Type student name, admission no. or mobile…"
-                            ),
-                            maxLines = 1,
-                            overflow = TextOverflow.Ellipsis
-                        )
-                    },
-                    leadingIcon = {
-                        Icon(
-                            imageVector = Icons.Default.Search,
-                            contentDescription = p10Label(isHindi, "खोजें", "Search"),
-                            tint = MaterialTheme.colorScheme.primary
-                        )
-                    },
+                    label = p10Label(isHindi, "छात्र खोजें", "Search student"),
+                    placeholder = p10Label(
+                        isHindi,
+                        "नाम, एडमिशन नंबर या मोबाइल नंबर लिखें…",
+                        "Type student name, admission no. or mobile…"
+                    ),
+                    leadingIcon = Icons.Filled.Search,
                     trailingIcon = {
                         if (searchQuery.isNotBlank()) {
                             IconButton(
                                 onClick = { searchQuery = "" },
-                                modifier = Modifier.testTag("fee_clerk_clear_search")
+                                modifier = Modifier
+                                    .minimumInteractiveComponentSize()
+                                    .testTag("fee_clerk_clear_search")
                             ) {
                                 Icon(
-                                    imageVector = Icons.Default.Close,
+                                    imageVector = Icons.Filled.Close,
                                     contentDescription = p10Label(isHindi, "साफ़ करें", "Clear")
                                 )
                             }
                         }
                     },
                     singleLine = true,
-                    shape = RoundedCornerShape(14.dp),
-                    colors = OutlinedTextFieldDefaults.colors(
-                        focusedBorderColor = MaterialTheme.colorScheme.primary,
-                        unfocusedBorderColor = MaterialTheme.colorScheme.outline
-                    ),
                     modifier = Modifier
                         .fillMaxWidth()
                         .testTag("fee_clerk_student_search")
@@ -1361,11 +1477,11 @@ fun FeeClerkTodayHeroSection(
                             "${feeClerkData.totalActiveStudentsInSchool} active students • Search by name, admission no., or mobile digits."
                         ),
                         style = MaterialTheme.typography.bodySmall,
-                        color = MaterialTheme.colorScheme.onSurfaceVariant
+                        color = colors.textSecondary
                     )
                 } else if (matchingStudents.isEmpty()) {
                     FriendlyEmptyStateCard(
-                        icon = Icons.Default.Search,
+                        icon = Icons.Filled.Search,
                         title = p10Label(isHindi, "कोई छात्र नहीं मिला", "No matching student found"),
                         message = p10Label(
                             isHindi,
@@ -1378,12 +1494,12 @@ fun FeeClerkTodayHeroSection(
                 } else {
                     Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
                         matchingStudents.forEach { st ->
-                            Surface(
-                                shape = RoundedCornerShape(12.dp),
-                                color = MaterialTheme.colorScheme.primaryContainer.copy(alpha = 0.32f),
-                                border = BorderStroke(1.dp, MaterialTheme.colorScheme.primary.copy(alpha = 0.25f)),
+                            GlassSurface(
+                                shape = RoundedCornerShape(radii.md),
+                                intensity = GlassIntensity.Subtle,
                                 modifier = Modifier
                                     .fillMaxWidth()
+                                    .heightIn(min = 56.dp)
                                     .minimumInteractiveComponentSize()
                                     .clickable { onCollectFeeForStudent(st) }
                                     .testTag("fee_clerk_result_${st.id}")
@@ -1394,12 +1510,11 @@ fun FeeClerkTodayHeroSection(
                                     horizontalArrangement = Arrangement.spacedBy(10.dp)
                                 ) {
                                     Column(modifier = Modifier.weight(1f)) {
-                                        Text(
+                                        AdaptiveTitleText(
                                             text = st.name,
                                             style = MaterialTheme.typography.titleSmall,
                                             fontWeight = FontWeight.Bold,
-                                            maxLines = 1,
-                                            overflow = TextOverflow.Ellipsis
+                                            color = colors.textPrimary
                                         )
                                         val details = buildList {
                                             add("${st.className}-${st.section}")
@@ -1409,25 +1524,17 @@ fun FeeClerkTodayHeroSection(
                                         Text(
                                             text = details,
                                             style = MaterialTheme.typography.bodySmall,
-                                            color = MaterialTheme.colorScheme.onSurfaceVariant,
+                                            color = colors.textSecondary,
                                             maxLines = 1,
                                             overflow = TextOverflow.Ellipsis
                                         )
                                     }
-                                    Button(
+                                    GlassButton(
+                                        text = p10Label(isHindi, "फीस लें", "Collect"),
                                         onClick = { onCollectFeeForStudent(st) },
-                                        contentPadding = PaddingValues(horizontal = 12.dp, vertical = 8.dp),
-                                        shape = RoundedCornerShape(10.dp),
-                                        modifier = Modifier
-                                            .heightIn(min = 44.dp)
-                                            .testTag("fee_clerk_collect_btn_${st.id}")
-                                    ) {
-                                        Text(
-                                            text = p10Label(isHindi, "फीस लें", "Collect"),
-                                            style = MaterialTheme.typography.labelLarge,
-                                            fontWeight = FontWeight.Bold
-                                        )
-                                    }
+                                        variant = GlassButtonVariant.Primary,
+                                        modifier = Modifier.testTag("fee_clerk_collect_btn_${st.id}")
+                                    )
                                 }
                             }
                         }
@@ -1437,46 +1544,60 @@ fun FeeClerkTodayHeroSection(
         }
 
         // Fee Clerk 2-tile Summary: Today's Collection Total + Unsent Dues in Send Queue
-        Row(
-            modifier = Modifier.fillMaxWidth(),
-            horizontalArrangement = Arrangement.spacedBy(10.dp)
-        ) {
-            TodayMetricTile(
-                title = p10Label(isHindi, "आज की कुल वसूली", "Today's Collection"),
-                bigValue = formatRs(feeClerkData.todayCollectionRs),
-                subtitle = p10Label(
-                    isHindi,
-                    "${feeClerkData.todayReceiptCount} रसीद आज",
-                    "${feeClerkData.todayReceiptCount} receipt(s) today"
-                ),
-                icon = Icons.Default.AccountBalanceWallet,
-                accentColor = PassGreen,
-                containerTint = PassGreenContainer.copy(alpha = 0.45f),
-                onClick = onOpenFeeCollection,
-                modifier = Modifier
-                    .weight(1f)
-                    .testTag("fee_clerk_today_collection")
-            )
-            TodayMetricTile(
-                title = p10Label(isHindi, "भेजने बाकी बकाया", "Unsent Dues Queue"),
-                bigValue = feeClerkData.unsentDuesQueueCount.toString(),
-                subtitle = if (feeClerkData.unsentDuesQueueCount > 0) {
-                    p10Label(
+        BoxWithConstraints(modifier = Modifier.fillMaxWidth()) {
+            val singleCol = maxWidth < 340.dp && fontScale >= 1.3f
+            val collectionTile: @Composable (Modifier) -> Unit = { mod ->
+                val animatedRs = rememberCountUpOnce(feeClerkData.todayCollectionRs)
+                TodayMetricTile(
+                    title = p10Label(isHindi, "आज की कुल वसूली", "Today's Collection"),
+                    bigValue = formatRs(animatedRs),
+                    subtitle = p10Label(
                         isHindi,
-                        "कुल ${formatRs(feeClerkData.unsentDuesTotalRs)} • व्हाट्सऐप भेजें",
-                        "${formatRs(feeClerkData.unsentDuesTotalRs)} due • Send now"
-                    )
-                } else {
-                    p10Label(isHindi, "सभी रिमाइंडर भेजे गए", "All reminders sent")
-                },
-                icon = Icons.Default.MarkChatUnread,
-                accentColor = if (feeClerkData.unsentDuesQueueCount > 0) AbsentAmber else PassGreen,
-                containerTint = if (feeClerkData.unsentDuesQueueCount > 0) AbsentAmberContainer.copy(alpha = 0.5f) else PassGreenContainer.copy(alpha = 0.35f),
-                onClick = onOpenSendQueue,
-                modifier = Modifier
-                    .weight(1f)
-                    .testTag("fee_clerk_unsent_dues")
-            )
+                        "${feeClerkData.todayReceiptCount} रसीद आज",
+                        "${feeClerkData.todayReceiptCount} receipt(s) today"
+                    ),
+                    icon = Icons.Filled.AccountBalanceWallet,
+                    accentColor = PassGreen,
+                    containerTint = PassGreenContainer.copy(alpha = 0.45f),
+                    onClick = onOpenFeeCollection,
+                    modifier = mod.testTag("fee_clerk_today_collection")
+                )
+            }
+            val queueTile: @Composable (Modifier) -> Unit = { mod ->
+                val animatedQueue = rememberCountUpOnce(feeClerkData.unsentDuesQueueCount)
+                TodayMetricTile(
+                    title = p10Label(isHindi, "भेजने बाकी बकाया", "Unsent Dues Queue"),
+                    bigValue = animatedQueue.toString(),
+                    subtitle = if (feeClerkData.unsentDuesQueueCount > 0) {
+                        p10Label(
+                            isHindi,
+                            "कुल ${formatRs(feeClerkData.unsentDuesTotalRs)} • व्हाट्सऐप भेजें",
+                            "${formatRs(feeClerkData.unsentDuesTotalRs)} due • Send now"
+                        )
+                    } else {
+                        p10Label(isHindi, "सभी रिमाइंडर भेजे गए", "All reminders sent")
+                    },
+                    icon = Icons.Filled.MarkChatUnread,
+                    accentColor = if (feeClerkData.unsentDuesQueueCount > 0) AbsentAmber else PassGreen,
+                    containerTint = if (feeClerkData.unsentDuesQueueCount > 0) AbsentAmberContainer.copy(alpha = 0.5f) else PassGreenContainer.copy(alpha = 0.35f),
+                    onClick = onOpenSendQueue,
+                    modifier = mod.testTag("fee_clerk_unsent_dues")
+                )
+            }
+            if (singleCol) {
+                Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
+                    collectionTile(Modifier.fillMaxWidth())
+                    queueTile(Modifier.fillMaxWidth())
+                }
+            } else {
+                Row(
+                    modifier = Modifier.fillMaxWidth(),
+                    horizontalArrangement = Arrangement.spacedBy(10.dp)
+                ) {
+                    collectionTile(Modifier.weight(1f))
+                    queueTile(Modifier.weight(1f))
+                }
+            }
         }
     }
 }
@@ -1485,6 +1606,7 @@ fun FeeClerkTodayHeroSection(
 // 6. BOTTOM / FLOATING QUICK ACTIONS ROW (3 Most-Used Actions for User's Role)
 // ============================================================================
 
+@OptIn(ExperimentalLayoutApi::class)
 @Composable
 fun Phase13QuickActionsBar(
     actions: List<TodayQuickAction>,
@@ -1493,63 +1615,51 @@ fun Phase13QuickActionsBar(
     modifier: Modifier = Modifier
 ) {
     if (actions.isEmpty()) return
+    val fontScale = LocalDensity.current.fontScale
+    val radii = AppTheme.radii
 
-    Surface(
-        shadowElevation = 6.dp,
-        tonalElevation = 4.dp,
-        shape = RoundedCornerShape(18.dp),
-        color = MaterialTheme.colorScheme.surface,
-        border = BorderStroke(1.dp, MaterialTheme.colorScheme.primary.copy(alpha = 0.25f)),
+    GlassSurface(
+        shape = RoundedCornerShape(radii.lg),
+        intensity = GlassIntensity.Prominent,
         modifier = modifier
             .fillMaxWidth()
             .padding(horizontal = 12.dp, vertical = 8.dp)
             .testTag("phase13_quick_actions_bar")
     ) {
-        Row(
+        BoxWithConstraints(
             modifier = Modifier
                 .fillMaxWidth()
-                .padding(horizontal = 8.dp, vertical = 8.dp),
-            horizontalArrangement = Arrangement.spacedBy(8.dp),
-            verticalAlignment = Alignment.CenterVertically
+                .padding(horizontal = 8.dp, vertical = 8.dp)
         ) {
-            actions.take(3).forEachIndexed { index, action ->
-                val isPrimary = index == 0
-                val icon = quickActionIcon(action.id)
-                val bg = if (isPrimary) {
-                    MaterialTheme.colorScheme.primary
-                } else {
-                    MaterialTheme.colorScheme.primaryContainer.copy(alpha = 0.65f)
-                }
-                val fg = if (isPrimary) Color.White else MaterialTheme.colorScheme.onPrimaryContainer
-
-                Surface(
-                    shape = RoundedCornerShape(14.dp),
-                    color = bg,
-                    modifier = Modifier
-                        .weight(1f)
-                        .heightIn(min = 50.dp)
-                        .clickable { onActionClick(action.id) }
-                        .testTag(action.testTag)
+            val isTight = AdaptiveLayoutRules.isTightLayout(maxWidth, fontScale)
+            if (isTight) {
+                FlowRow(
+                    modifier = Modifier.fillMaxWidth(),
+                    horizontalArrangement = Arrangement.spacedBy(8.dp),
+                    verticalArrangement = Arrangement.spacedBy(8.dp)
                 ) {
-                    Row(
-                        modifier = Modifier.padding(horizontal = 8.dp, vertical = 8.dp),
-                        verticalAlignment = Alignment.CenterVertically,
-                        horizontalArrangement = Arrangement.Center
-                    ) {
-                        Icon(
-                            imageVector = icon,
-                            contentDescription = p10Label(isHindi, action.titleHi, action.titleEn),
-                            tint = fg,
-                            modifier = Modifier.size(18.dp)
+                    actions.take(3).forEachIndexed { index, action ->
+                        QuickActionPillButton(
+                            action = action,
+                            isPrimary = index == 0,
+                            isHindi = isHindi,
+                            onClick = { onActionClick(action.id) }
                         )
-                        Spacer(modifier = Modifier.width(6.dp))
-                        Text(
-                            text = p10Label(isHindi, action.titleHi, action.titleEn),
-                            style = MaterialTheme.typography.labelMedium,
-                            fontWeight = FontWeight.Bold,
-                            color = fg,
-                            maxLines = 1,
-                            overflow = TextOverflow.Ellipsis
+                    }
+                }
+            } else {
+                Row(
+                    modifier = Modifier.fillMaxWidth(),
+                    horizontalArrangement = Arrangement.spacedBy(8.dp),
+                    verticalAlignment = Alignment.CenterVertically
+                ) {
+                    actions.take(3).forEachIndexed { index, action ->
+                        QuickActionPillButton(
+                            action = action,
+                            isPrimary = index == 0,
+                            isHindi = isHindi,
+                            onClick = { onActionClick(action.id) },
+                            modifier = Modifier.weight(1f)
                         )
                     }
                 }
@@ -1558,21 +1668,71 @@ fun Phase13QuickActionsBar(
     }
 }
 
+@Composable
+private fun QuickActionPillButton(
+    action: TodayQuickAction,
+    isPrimary: Boolean,
+    isHindi: Boolean,
+    onClick: () -> Unit,
+    modifier: Modifier = Modifier
+) {
+    val icon = quickActionIcon(action.id)
+    val bg = if (isPrimary) {
+        MaterialTheme.colorScheme.primary
+    } else {
+        MaterialTheme.colorScheme.primaryContainer.copy(alpha = 0.65f)
+    }
+    val fg = if (isPrimary) Color.White else MaterialTheme.colorScheme.onPrimaryContainer
+
+    Surface(
+        shape = RoundedCornerShape(14.dp),
+        color = bg,
+        modifier = modifier
+            .heightIn(min = 48.dp)
+            .minimumInteractiveComponentSize()
+            .clickable(onClick = onClick)
+            .testTag(action.testTag)
+    ) {
+        Row(
+            modifier = Modifier.padding(horizontal = 10.dp, vertical = 10.dp),
+            verticalAlignment = Alignment.CenterVertically,
+            horizontalArrangement = Arrangement.Center
+        ) {
+            Icon(
+                imageVector = icon,
+                contentDescription = p10Label(isHindi, action.titleHi, action.titleEn),
+                tint = fg,
+                modifier = Modifier.size(18.dp)
+            )
+            Spacer(modifier = Modifier.width(6.dp))
+            Text(
+                text = p10Label(isHindi, action.titleHi, action.titleEn),
+                style = MaterialTheme.typography.labelMedium,
+                fontWeight = FontWeight.Bold,
+                color = fg,
+                maxLines = 1,
+                softWrap = false,
+                overflow = TextOverflow.Ellipsis
+            )
+        }
+    }
+}
+
 private fun quickActionIcon(id: TodayQuickActionId): ImageVector = when (id) {
-    TodayQuickActionId.TAKE_STUDENT_ATTENDANCE -> Icons.Default.FactCheck
-    TodayQuickActionId.COLLECT_FEE -> Icons.Default.AccountBalanceWallet
-    TodayQuickActionId.SEND_FEE_QUEUE -> Icons.Default.MarkChatUnread
-    TodayQuickActionId.ENTER_MARKS -> Icons.Default.EditNote
-    TodayQuickActionId.PENDING_MARKS -> Icons.Default.AssignmentLate
-    TodayQuickActionId.TIMETABLE -> Icons.Default.CalendarMonth
-    TodayQuickActionId.TEACHER_LEAVE -> Icons.Default.EventBusy
-    TodayQuickActionId.CASH_BOOK -> Icons.Default.AccountBalance
-    TodayQuickActionId.ENQUIRY -> Icons.Default.ContactPhone
-    TodayQuickActionId.STOCK -> Icons.Default.Inventory2
-    TodayQuickActionId.EXAMS -> Icons.Default.EventNote
-    TodayQuickActionId.STUDENT_REGISTER -> Icons.Default.Badge
-    TodayQuickActionId.CERTIFICATES -> Icons.Default.Verified
-    TodayQuickActionId.SCHOOLS -> Icons.Default.School
+    TodayQuickActionId.TAKE_STUDENT_ATTENDANCE -> Icons.Filled.FactCheck
+    TodayQuickActionId.COLLECT_FEE -> Icons.Filled.AccountBalanceWallet
+    TodayQuickActionId.SEND_FEE_QUEUE -> Icons.Filled.MarkChatUnread
+    TodayQuickActionId.ENTER_MARKS -> Icons.Filled.EditNote
+    TodayQuickActionId.PENDING_MARKS -> Icons.Filled.AssignmentLate
+    TodayQuickActionId.TIMETABLE -> Icons.Filled.CalendarMonth
+    TodayQuickActionId.TEACHER_LEAVE -> Icons.Filled.EventBusy
+    TodayQuickActionId.CASH_BOOK -> Icons.Filled.AccountBalance
+    TodayQuickActionId.ENQUIRY -> Icons.Filled.ContactPhone
+    TodayQuickActionId.STOCK -> Icons.Filled.Inventory2
+    TodayQuickActionId.EXAMS -> Icons.Filled.EventNote
+    TodayQuickActionId.STUDENT_REGISTER -> Icons.Filled.Badge
+    TodayQuickActionId.CERTIFICATES -> Icons.Filled.Verified
+    TodayQuickActionId.SCHOOLS -> Icons.Filled.School
 }
 
 // ============================================================================
@@ -1588,42 +1748,12 @@ fun FriendlyEmptyStateCard(
     onAction: (() -> Unit)? = null,
     modifier: Modifier = Modifier
 ) {
-    Surface(
-        shape = RoundedCornerShape(14.dp),
-        color = MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.45f),
-        border = BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant),
-        modifier = modifier.fillMaxWidth()
-    ) {
-        Column(
-            modifier = Modifier.padding(16.dp),
-            horizontalAlignment = Alignment.CenterHorizontally,
-            verticalArrangement = Arrangement.spacedBy(8.dp)
-        ) {
-            Icon(
-                imageVector = icon,
-                contentDescription = null,
-                tint = MaterialTheme.colorScheme.primary,
-                modifier = Modifier.size(30.dp)
-            )
-            Text(
-                text = title,
-                style = MaterialTheme.typography.titleSmall,
-                fontWeight = FontWeight.Bold,
-                color = MaterialTheme.colorScheme.onSurface
-            )
-            Text(
-                text = message,
-                style = MaterialTheme.typography.bodySmall,
-                color = MaterialTheme.colorScheme.onSurfaceVariant
-            )
-            if (actionLabel != null && onAction != null) {
-                OutlinedButton(
-                    onClick = onAction,
-                    modifier = Modifier.heightIn(min = 48.dp)
-                ) {
-                    Text(actionLabel)
-                }
-            }
-        }
-    }
+    EmptyState(
+        icon = icon,
+        title = title,
+        message = message,
+        actionLabel = actionLabel,
+        onAction = onAction,
+        modifier = modifier
+    )
 }

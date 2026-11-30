@@ -600,7 +600,8 @@ service cloud.firestore {
           'teacher', 'periodStructure', 'assignment', 'subjectRule', 'timetable', 'leave',
           'substitution', 'timetableUndo', 'teacherAttendance', 'teacherScope', 'schoolCalendar',
           'studentAttendance', 'feeStructure', 'feeOverride', 'feeReceipt', 'feeNotice',
-          'sessionTransition', 'promotion', 'bulkImport', 'backupExport'
+          'sessionTransition', 'promotion', 'bulkImport', 'backupExport',
+          'schoolSignature', 'schoolSignaturePrintConfig'
         ] &&
         strM(data.targetId, 128) && strR(data.summary, 1, 300) &&
         optStr(data, 'schoolId', 128) && isValidTimestamp(data.createdAt);
@@ -1487,6 +1488,41 @@ service cloud.firestore {
     }
     function appendLogMod(col) { return col == 'feeAuditLogs' ? 'fees' : 'stock'; }
 
+    // Task S1: Signatures & School Seal (append-only versions + per-school print rules)
+    function canReadSignaturesForSchool(orgId, schoolId) {
+      let m = memberData(orgId);
+      let tp = teacherScopePath(orgId, request.auth.uid);
+      return memberExists(orgId) && mActSch(m, schoolId) && (
+        mIsAdmin(m) ||
+        mView(m, 'fees') || mView(m, 'reports') || mView(m, 'certificates') ||
+        mView(m, 'exams') || mView(m, 'students') || mView(m, 'studentRegister') ||
+        mView(m, 'settings') || mView(m, 'marks') || mView(m, 'salary') ||
+        (exists(tp) && get(tp).data.classTeacherSections.size() > 0)
+      );
+    }
+    function isValidSchoolSignatureCreate(d) {
+      let isSeal = d.slot == 'SCHOOL_SEAL';
+      return hasKeysExact(d, ['schoolId', 'slot', 'label', 'teacherId', 'imageBase64', 'widthPx', 'heightPx', 'effectiveFrom', 'active', 'createdBy', 'createdAt']) &&
+        isValidId(d.schoolId) &&
+        d.slot in ['PRINCIPAL', 'DIRECTOR_OWNER', 'EXAM_INCHARGE', 'FEE_CLERK', 'CLASS_TEACHER', 'SCHOOL_SEAL', 'CUSTOM'] &&
+        strR(d.label, 1, 80) &&
+        strM(d.teacherId, 128) && (d.slot == 'CLASS_TEACHER' ? d.teacherId.size() >= 1 : d.teacherId == '') &&
+        strR(d.imageBase64, 16, 109232) &&
+        intR(d.widthPx, 1, isSeal ? 500 : 600) &&
+        intR(d.heightPx, 1, isSeal ? 500 : 240) &&
+        isValidIsoDate(d.effectiveFrom) &&
+        d.active == true &&
+        d.createdBy == request.auth.uid &&
+        isValidTimestamp(d.createdAt);
+    }
+    function isValidSignaturePrintConfig(d, schoolId) {
+      return hasKeysExact(d, ['schoolId', 'configJson', 'updatedBy', 'updatedAt']) &&
+        d.schoolId == schoolId && isValidId(d.schoolId) &&
+        strR(d.configJson, 2, 12000) &&
+        d.updatedBy == request.auth.uid &&
+        isValidTimestamp(d.updatedAt);
+    }
+
     // =========================================================================
     // 1. PRIVATE USER ACCOUNT & 2. ORG CODE RESERVATION
     // =========================================================================
@@ -2197,6 +2233,21 @@ service cloud.firestore {
                 incoming().visitorName == existing().visitorName && incoming().recordedByUid == existing().recordedByUid &&
                 incoming().status == 'OUT' && incoming().signedOutByUid == request.auth.uid && incoming().timeOut.size() >= 1)
         );
+        allow delete: if isOrgTeardown(orgId);
+      }
+
+      match /schoolSignatures/{sigId} {
+        allow get, list: if isSignedIn() && canReadSignaturesForSchool(orgId, resource.data.schoolId);
+        allow create: if okId(sigId) && isOrgAdmin(orgId) && isValidSchoolSignatureCreate(incoming());
+        allow update: if okId(sigId) && isOrgAdmin(orgId) && diffOnly(['active']) &&
+          existing().active == true && incoming().active == false;
+        allow delete: if isOrgTeardown(orgId);
+      }
+
+      match /schoolSignaturePrintConfigs/{schoolId} {
+        allow get: if isSignedIn() && canReadSignaturesForSchool(orgId, schoolId);
+        allow list: if isSignedIn() && canReadSignaturesForSchool(orgId, resource.data.schoolId);
+        allow create, update: if okId(schoolId) && isOrgAdmin(orgId) && isValidSignaturePrintConfig(incoming(), schoolId);
         allow delete: if isOrgTeardown(orgId);
       }
     }

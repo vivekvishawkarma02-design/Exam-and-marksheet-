@@ -28,10 +28,12 @@ import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
-import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableFloatStateOf
+import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.text.font.FontWeight
@@ -190,9 +192,9 @@ fun LoadingState(
     val colors = AppTheme.colors
     val motion = AppTheme.motion
 
-    val shimmerAlpha = if (motion.shouldAnimateShimmer) {
+    val shimmerAlphaState = if (motion.shouldAnimateShimmer) {
         val transition = rememberInfiniteTransition(label = "loading_skeleton_shimmer")
-        val animated by transition.animateFloat(
+        transition.animateFloat(
             initialValue = 0.35f,
             targetValue = 0.72f,
             animationSpec = infiniteRepeatable(
@@ -204,12 +206,11 @@ fun LoadingState(
             ),
             label = "loading_skeleton_alpha"
         )
-        animated
     } else {
-        0.48f
+        remember { mutableFloatStateOf(0.48f) }
     }
 
-    val boneColor = colors.solidSubtleSurface.copy(alpha = shimmerAlpha.coerceIn(0.25f, 0.85f))
+    val boneColor = colors.solidSubtleSurface
 
     Column(
         modifier = modifier
@@ -230,6 +231,7 @@ fun LoadingState(
                 modifier = Modifier
                     .fillMaxWidth(0.55f)
                     .height(20.dp)
+                    .graphicsLayer { alpha = shimmerAlphaState.value.coerceIn(0.25f, 0.85f) }
                     .clip(RoundedCornerShape(radii.xs))
                     .background(boneColor)
             )
@@ -245,6 +247,7 @@ fun LoadingState(
                     Box(
                         modifier = Modifier
                             .size(40.dp)
+                            .graphicsLayer { alpha = shimmerAlphaState.value.coerceIn(0.25f, 0.85f) }
                             .clip(CircleShape)
                             .background(boneColor)
                     )
@@ -256,6 +259,7 @@ fun LoadingState(
                             modifier = Modifier
                                 .fillMaxWidth(0.75f)
                                 .height(16.dp)
+                                .graphicsLayer { alpha = shimmerAlphaState.value.coerceIn(0.25f, 0.85f) }
                                 .clip(RoundedCornerShape(radii.xs))
                                 .background(boneColor)
                         )
@@ -263,6 +267,7 @@ fun LoadingState(
                             modifier = Modifier
                                 .fillMaxWidth(0.48f)
                                 .height(12.dp)
+                                .graphicsLayer { alpha = shimmerAlphaState.value.coerceIn(0.25f, 0.85f) }
                                 .clip(RoundedCornerShape(radii.xs))
                                 .background(boneColor)
                         )

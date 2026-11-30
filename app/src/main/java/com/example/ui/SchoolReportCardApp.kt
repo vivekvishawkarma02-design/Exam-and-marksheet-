@@ -543,6 +543,7 @@ private fun OrganisationWorkspace(
     var birthdaysJumpTab by remember { mutableStateOf<Int?>(null) }
     var enquiryOpenSettingsJump by remember { mutableStateOf(false) }
     var remarksOpenCategoriesJump by remember { mutableStateOf(false) }
+    var schoolProfileOpenSignaturesJump by remember { mutableStateOf(false) }
     var profileStudentId by remember { mutableStateOf<Long?>(null) }
     val workspaceAdsUiState by viewModel.adsUiState.collectAsStateWithLifecycle()
     val workspaceBillingState by viewModel.billingUiState.collectAsStateWithLifecycle()
@@ -697,6 +698,7 @@ private fun OrganisationWorkspace(
             AppRoutes.ROUTE_BIRTHDAYS -> birthdaysJumpTab = null
             AppRoutes.ROUTE_ENQUIRY -> enquiryOpenSettingsJump = false
             AppRoutes.ROUTE_STUDENT_REMARKS -> remarksOpenCategoriesJump = false
+            AppRoutes.ROUTE_SETTINGS_SCHOOL_PROFILE -> schoolProfileOpenSignaturesJump = false
             AppRoutes.ROUTE_SETTINGS -> focusBackupSection = false
         }
     }
@@ -816,6 +818,10 @@ private fun OrganisationWorkspace(
             SettingsJumpAction.OPEN_SUBSCRIPTION -> {
                 navigateSectionChild(AppRoutes.ROUTE_SCHOOL_SUBSCRIPTION)
             }
+            SettingsJumpAction.OPEN_SIGNATURES_AND_SEAL -> {
+                schoolProfileOpenSignaturesJump = true
+                navigateSectionChild(AppRoutes.ROUTE_SETTINGS_SCHOOL_PROFILE)
+            }
         }
     }
 
@@ -858,7 +864,7 @@ private fun OrganisationWorkspace(
             ) {
                 if (useRail && !isSubScreen) {
                     NavigationRail(
-                        containerColor = MaterialTheme.colorScheme.surface,
+                        containerColor = com.example.ui.theme.AppTheme.colors.solidSurface,
                         modifier = Modifier
                             .fillMaxHeight()
                             .windowInsetsPadding(WindowInsets.navigationBars)
@@ -1343,6 +1349,8 @@ private fun OrganisationWorkspace(
                                             onBack = { navController.popBackStack() },
                                             onExecuteAction = ::executeSettingsJumpAction,
                                             onManageSchools = ::openSchoolsScreen,
+                                            initialOpenSignaturesAndSeal = settingsGroup == SettingsGroupId.SCHOOL_PROFILE && schoolProfileOpenSignaturesJump,
+                                            onInitialSignaturesConsumed = { schoolProfileOpenSignaturesJump = false },
                                             localMigrationSummary = localMigrationSummary,
                                             onOpenLocalMigration = {
                                                 viewModel.resetMigrationProgress()

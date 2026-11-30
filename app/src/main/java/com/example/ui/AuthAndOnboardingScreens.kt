@@ -67,8 +67,6 @@ import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Surface
-import androidx.compose.material3.Tab
-import androidx.compose.material3.TabRow
 import androidx.compose.material3.Text
 import androidx.compose.material3.minimumInteractiveComponentSize
 import androidx.compose.material3.pulltorefresh.PullToRefreshBox
@@ -114,6 +112,7 @@ import com.example.ui.designsystem.GlassButtonVariant
 import com.example.ui.designsystem.GlassCard
 import com.example.ui.designsystem.GlassChip
 import com.example.ui.designsystem.GlassIntensity
+import com.example.ui.designsystem.GlassScrollableTabStrip
 import com.example.ui.designsystem.GlassSurface
 import com.example.ui.designsystem.GlassTextField
 import com.example.ui.designsystem.LoadingState
@@ -1834,27 +1833,14 @@ fun JoinOrganisationScreen(
                             )
                         }
                     }
-                    TabRow(
+                    GlassScrollableTabStrip(
                         selectedTabIndex = selectedTab,
-                        containerColor = Color.Transparent
-                    ) {
-                        Tab(
-                            selected = selectedTab == 0,
-                            onClick = { selectedTab = 0 },
-                            text = { Text("Request Access", maxLines = 1, overflow = TextOverflow.Ellipsis) },
-                            modifier = Modifier
-                                .heightIn(min = 48.dp)
-                                .testTag("join_tab_request")
-                        )
-                        Tab(
-                            selected = selectedTab == 1,
-                            onClick = { selectedTab = 1 },
-                            text = { Text("Invite Code", maxLines = 1, overflow = TextOverflow.Ellipsis) },
-                            modifier = Modifier
-                                .heightIn(min = 48.dp)
-                                .testTag("join_tab_invite")
-                        )
-                    }
+                        tabs = listOf(
+                            "Request Access" to "join_tab_request",
+                            "Invite Code" to "join_tab_invite"
+                        ),
+                        onSelectTab = { selectedTab = it }
+                    )
                 }
             }
 

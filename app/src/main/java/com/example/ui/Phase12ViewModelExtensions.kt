@@ -9,6 +9,7 @@ import com.example.domain.PulledStaffAttendanceCounts
 import com.example.domain.SalaryMonthlyRecord
 import com.example.domain.SalaryRuleConfig
 import com.example.domain.SalarySlipPageSize
+import com.example.domain.SignatureDocumentType
 import com.example.domain.StaffSalaryAdvanceRecord
 import com.example.domain.StaffSalaryEngine
 import com.example.domain.StaffSalaryProfileRecord
@@ -503,7 +504,8 @@ fun SchoolViewModel.setFinishedSalaryMonthLock(
 
 fun SchoolViewModel.generateSalarySlipPdfAndPreview(
     record: SalaryMonthlyRecord,
-    pageSize: SalarySlipPageSize = SalarySlipPageSize.A4
+    pageSize: SalarySlipPageSize = SalarySlipPageSize.A4,
+    printSignaturesOverride: Boolean? = null
 ) {
     val state = uiState.value
     val schoolDocId = record.schoolId.ifBlank { state.activeSchoolDocId }
@@ -513,19 +515,42 @@ fun SchoolViewModel.generateSalarySlipPdfAndPreview(
     val remainingAdvance = state.staffSalaryAdvances
         .filter { it.schoolId == schoolDocId && it.staffId == record.staffId }
         .sumOf { it.remainingBalanceRs }
+    val docDate = record.paidDateIso.trim().takeIf { it.matches(Regex("\\d{4}-\\d{2}-\\d{2}")) }
+        ?: "${record.yearMonth.takeIf { it.matches(Regex("\\d{4}-\\d{2}")) } ?: "2026-04"}-28"
 
-    val bundle = SalarySlipPdfBundle(
-        school = schoolEntity,
-        record = record,
-        ruleConfig = ruleConfig,
-        remainingAdvanceBalanceRs = remainingAdvance,
-        pageSize = pageSize,
-        schoolLogoBase64 = schoolEntity.logoBase64
+    val sigSummary = state.resolveDocumentSignaturesForPrint(
+        documentType = SignatureDocumentType.SALARY_SLIP,
+        documentDateIso = docDate,
+        schoolDocId = schoolDocId,
+        printEnabledOverride = printSignaturesOverride,
+        decodeBitmaps = false
     )
     launchPhase9PdfJob(
         title = "${record.staffName} • Salary Slip (${record.yearMonth}, ${pageSize.wireValue})",
-        sizeLabel = pageSize.label
+        sizeLabel = pageSize.label,
+        supportsSignatureToggle = true,
+        printSignaturesEnabled = sigSummary.printEnabled,
+        signatureSummaryLine = sigSummary.summaryLine(state.phase10HindiLabels),
+        onTogglePrintSignatures = { enabled ->
+            generateSalarySlipPdfAndPreview(record, pageSize, printSignaturesOverride = enabled)
+        }
     ) {
+        val resolvedSigs = state.resolveDocumentSignaturesForPrint(
+            documentType = SignatureDocumentType.SALARY_SLIP,
+            documentDateIso = docDate,
+            schoolDocId = schoolDocId,
+            printEnabledOverride = printSignaturesOverride,
+            decodeBitmaps = true
+        )
+        val bundle = SalarySlipPdfBundle(
+            school = schoolEntity,
+            record = record,
+            ruleConfig = ruleConfig,
+            remainingAdvanceBalanceRs = remainingAdvance,
+            pageSize = pageSize,
+            schoolLogoBase64 = schoolEntity.logoBase64,
+            signatures = resolvedSigs
+        )
         Phase12PdfGenerator.generateSalarySlipPdf(appContext, bundle)
     }
 }

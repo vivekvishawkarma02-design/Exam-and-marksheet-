@@ -48,10 +48,7 @@ import androidx.compose.material.icons.filled.Save
 import androidx.compose.material.icons.filled.Share
 import androidx.compose.material.icons.filled.VerifiedUser
 import androidx.compose.material.icons.filled.WarningAmber
-import androidx.compose.material3.AssistChip
-import androidx.compose.material3.AssistChipDefaults
 import androidx.compose.material3.ExperimentalMaterial3Api
-import androidx.compose.material3.FilterChip
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
@@ -1140,57 +1137,26 @@ private fun CashBookEntryCard(
                 verticalArrangement = Arrangement.spacedBy(spacing.xs)
             ) {
                 if (entry.billPhotoBase64.isNotBlank()) {
-                    AssistChip(
+                    GlassButton(
+                        text = p10Label(isHindi, "बिल फोटो", "Bill Photo"),
                         onClick = onViewPhoto,
-                        label = {
-                            Text(
-                                p10Label(isHindi, "बिल फोटो", "Bill Photo"),
-                                maxLines = 1,
-                                softWrap = false,
-                                overflow = TextOverflow.Ellipsis
-                            )
-                        },
-                        leadingIcon = { Icon(Icons.Default.Image, contentDescription = null, modifier = Modifier.size(16.dp)) },
-                        colors = AssistChipDefaults.assistChipColors(containerColor = colors.glassTintSubtle),
-                        modifier = Modifier.heightIn(min = 48.dp)
+                        variant = GlassButtonVariant.Secondary,
+                        leadingIcon = Icons.Default.Image
                     )
                 }
                 if (canEdit && !entry.isCancelled) {
-                    AssistChip(
+                    GlassButton(
+                        text = p10Label(isHindi, "बदलें", "Edit"),
                         onClick = onEdit,
-                        label = {
-                            Text(
-                                p10Label(isHindi, "बदलें", "Edit"),
-                                maxLines = 1,
-                                softWrap = false,
-                                overflow = TextOverflow.Ellipsis
-                            )
-                        },
-                        leadingIcon = { Icon(Icons.Default.Edit, contentDescription = null, modifier = Modifier.size(16.dp)) },
-                        colors = AssistChipDefaults.assistChipColors(containerColor = colors.glassTintSubtle),
-                        modifier = Modifier.heightIn(min = 48.dp)
+                        variant = GlassButtonVariant.Secondary,
+                        leadingIcon = Icons.Default.Edit
                     )
-                    AssistChip(
+                    GlassButton(
+                        text = p10Label(isHindi, "रद्द करें", "Cancel"),
                         onClick = onCancel,
-                        label = {
-                            Text(
-                                p10Label(isHindi, "रद्द करें", "Cancel"),
-                                color = colors.negativeAmount,
-                                maxLines = 1,
-                                softWrap = false,
-                                overflow = TextOverflow.Ellipsis
-                            )
-                        },
-                        leadingIcon = {
-                            Icon(
-                                Icons.Default.Cancel,
-                                contentDescription = null,
-                                tint = colors.negativeAmount,
-                                modifier = Modifier.size(16.dp)
-                            )
-                        },
-                        colors = AssistChipDefaults.assistChipColors(containerColor = colors.negativeAmountContainer.copy(alpha = 0.65f)),
-                        modifier = Modifier.heightIn(min = 48.dp)
+                        variant = GlassButtonVariant.Secondary,
+                        isDestructive = true,
+                        leadingIcon = Icons.Default.Cancel
                     )
                 }
             }
@@ -1595,25 +1561,16 @@ private fun CashBookReportsAndSettingsTab(
                 verticalArrangement = Arrangement.spacedBy(spacing.xs)
             ) {
                 expenseCats.forEach { cat ->
-                    AssistChip(
+                    val removable = canEdit && expenseCats.size > 1
+                    GlassChip(
+                        label = if (removable) "$cat ×" else cat,
+                        selected = true,
+                        enabled = removable,
                         onClick = {
-                            if (canEdit && expenseCats.size > 1) {
+                            if (removable) {
                                 expenseCats = expenseCats.filterNot { it == cat }
                             }
-                        },
-                        label = {
-                            Text(
-                                cat,
-                                maxLines = 1,
-                                softWrap = false,
-                                overflow = TextOverflow.Ellipsis
-                            )
-                        },
-                        trailingIcon = if (canEdit && expenseCats.size > 1) {
-                            { Icon(Icons.Default.Close, contentDescription = "Remove $cat", modifier = Modifier.size(16.dp)) }
-                        } else null,
-                        colors = AssistChipDefaults.assistChipColors(containerColor = colors.glassTintSubtle),
-                        modifier = Modifier.heightIn(min = 48.dp)
+                        }
                     )
                 }
             }
@@ -1882,15 +1839,14 @@ private fun CashBookAddEditEntryDialog(
                     ) {
                         activeAdmins.forEach { admin ->
                             val label = admin.name.ifBlank { admin.email }
-                            FilterChip(
+                            GlassChip(
+                                label = label,
                                 selected = selectedAdminUid == admin.uid,
                                 onClick = {
                                     selectedAdminUid = admin.uid
                                     selectedAdminName = label
                                     errorMsg = null
-                                },
-                                label = { Text(label, maxLines = 1, overflow = TextOverflow.Ellipsis) },
-                                modifier = Modifier.heightIn(min = 48.dp)
+                                }
                             )
                         }
                     }

@@ -994,6 +994,12 @@
     },
     "/organisations/{orgId}/salaryAuditLogs/{logId}": {
       "description": "Append-only staff salary audit log recording setup changes, sheet calculations, hand adjustments, payments, advances, month locking, and post-lock overrides."
+    },
+    "/organisations/{orgId}/schoolSignatures/{sigId}": {
+      "description": "Append-only versioned school signatures (Principal, Director/Owner, Exam In-Charge, Fee Clerk, Class Teacher per teacherId, Custom) and round School Seal stored as base64 transparent PNG (<= 80 KB). Only OWNER and ADMIN can create or mark active=false; no deletes."
+    },
+    "/organisations/{orgId}/schoolSignaturePrintConfigs/{schoolId}": {
+      "description": "Per-school signature & seal print rules table mapping each document type (Fee Receipt, Report Card, Certificates, TC with seal position/size presets, Admit Card, ID Card, Salary Slip, Admission Form) to its default slots and enabled state. Editable only by OWNER and ADMIN."
     }
   }
 }

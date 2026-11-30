@@ -4,18 +4,20 @@ import android.content.ClipData
 import android.content.ClipboardManager
 import android.content.Context
 import android.content.Intent
-import androidx.compose.foundation.background
+import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
-import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.WindowInsets
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
-import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.safeDrawing
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.widthIn
+import androidx.compose.foundation.layout.windowInsetsPadding
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
@@ -24,13 +26,8 @@ import androidx.compose.material.icons.filled.BugReport
 import androidx.compose.material.icons.filled.ContentCopy
 import androidx.compose.material.icons.filled.Share
 import androidx.compose.material.icons.filled.Warning
-import androidx.compose.material3.Button
-import androidx.compose.material3.Card
-import androidx.compose.material3.CardDefaults
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.OutlinedButton
-import androidx.compose.material3.Scaffold
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
@@ -45,6 +42,15 @@ import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
+import com.example.ui.designsystem.AdaptiveActionItem
+import com.example.ui.designsystem.AdaptiveActionRow
+import com.example.ui.designsystem.AdaptiveTitleText
+import com.example.ui.designsystem.GlassBackdropCanvas
+import com.example.ui.designsystem.GlassButtonVariant
+import com.example.ui.designsystem.GlassCard
+import com.example.ui.designsystem.GlassIntensity
+import com.example.ui.designsystem.GlassTopBar
+import com.example.ui.theme.AppTheme
 import com.google.firebase.FirebaseApp
 import java.io.File
 import java.io.PrintWriter
@@ -184,45 +190,51 @@ object StartupSafetyManager {
 
 @Composable
 fun FirebaseNotConfiguredScreen(modifier: Modifier = Modifier) {
-    Scaffold(
+    val colors = AppTheme.colors
+    val spacing = AppTheme.spacing
+    GlassBackdropCanvas(
         modifier = modifier
             .fillMaxSize()
             .testTag("firebase_not_configured_screen")
-    ) { innerPadding ->
+    ) {
         Box(
             modifier = Modifier
                 .fillMaxSize()
-                .padding(innerPadding)
-                .padding(24.dp),
+                .windowInsetsPadding(WindowInsets.safeDrawing)
+                .padding(spacing.xl),
             contentAlignment = Alignment.Center
         ) {
-            Card(
+            GlassCard(
                 modifier = Modifier
                     .fillMaxWidth()
                     .widthIn(max = 520.dp),
-                shape = RoundedCornerShape(16.dp),
-                colors = CardDefaults.cardColors(
-                    containerColor = MaterialTheme.colorScheme.errorContainer
-                )
+                intensity = GlassIntensity.Prominent,
+                tintOverride = colors.negativeAmountContainer,
+                borderOverride = BorderStroke(1.dp, colors.negativeAmount.copy(alpha = 0.45f))
             ) {
                 Column(
                     modifier = Modifier
                         .fillMaxWidth()
-                        .padding(24.dp),
+                        .padding(spacing.md),
                     horizontalAlignment = Alignment.CenterHorizontally,
-                    verticalArrangement = Arrangement.spacedBy(16.dp)
+                    verticalArrangement = Arrangement.spacedBy(spacing.lg)
                 ) {
                     Icon(
                         imageVector = Icons.Default.Warning,
                         contentDescription = "Firebase not configured",
-                        tint = MaterialTheme.colorScheme.onErrorContainer,
+                        tint = colors.negativeAmount,
                         modifier = Modifier.size(48.dp)
+                    )
+                    AdaptiveTitleText(
+                        text = "Setup Required",
+                        style = MaterialTheme.typography.titleLarge,
+                        color = colors.negativeAmount
                     )
                     Text(
                         text = StartupSafetyManager.FIREBASE_NOT_CONFIGURED_MESSAGE,
-                        style = MaterialTheme.typography.titleMedium,
+                        style = MaterialTheme.typography.bodyMedium,
                         fontWeight = FontWeight.SemiBold,
-                        color = MaterialTheme.colorScheme.onErrorContainer,
+                        color = colors.textPrimary,
                         textAlign = TextAlign.Center,
                         modifier = Modifier.testTag("firebase_not_configured_text")
                     )
@@ -239,114 +251,88 @@ fun LastCrashReportScreen(
     modifier: Modifier = Modifier
 ) {
     val context = LocalContext.current
+    val colors = AppTheme.colors
+    val spacing = AppTheme.spacing
     var copiedNotice by remember { mutableStateOf(false) }
 
-    Scaffold(
+    GlassBackdropCanvas(
         modifier = modifier
             .fillMaxSize()
             .testTag("last_crash_report_screen")
-    ) { innerPadding ->
+    ) {
         Column(
             modifier = Modifier
                 .fillMaxSize()
-                .padding(innerPadding)
-                .padding(16.dp),
-            verticalArrangement = Arrangement.spacedBy(12.dp)
+                .windowInsetsPadding(WindowInsets.safeDrawing)
         ) {
-            Row(
-                verticalAlignment = Alignment.CenterVertically,
-                horizontalArrangement = Arrangement.spacedBy(12.dp)
-            ) {
-                Icon(
-                    imageVector = Icons.Default.BugReport,
-                    contentDescription = "Crash report",
-                    tint = MaterialTheme.colorScheme.error,
-                    modifier = Modifier.size(32.dp)
-                )
-                Column {
-                    Text(
-                        text = "Last Crash Stack Trace",
-                        style = MaterialTheme.typography.titleLarge,
-                        fontWeight = FontWeight.Bold
-                    )
-                    Text(
-                        text = "An unexpected error occurred on the previous launch. Copy or share this report.",
-                        style = MaterialTheme.typography.bodySmall,
-                        color = MaterialTheme.colorScheme.onSurfaceVariant
-                    )
-                }
-            }
+            GlassTopBar(
+                title = "Last Crash Stack Trace",
+                subtitle = "Copy or share this report, then continue",
+                navigationIcon = Icons.Default.BugReport,
+                navigationContentDescription = "Crash report",
+                onNavigationClick = onDismiss,
+                applyStatusBarInsets = false
+            )
 
-            Row(
-                modifier = Modifier.fillMaxWidth(),
-                horizontalArrangement = Arrangement.spacedBy(12.dp)
-            ) {
-                Button(
-                    onClick = {
-                        StartupSafetyManager.copyToClipboard(context, stackTrace)
-                        copiedNotice = true
-                    },
-                    modifier = Modifier
-                        .weight(1f)
-                        .testTag("crash_copy_button")
-                ) {
-                    Icon(
-                        imageVector = Icons.Default.ContentCopy,
-                        contentDescription = "Copy crash report",
-                        modifier = Modifier.size(18.dp)
-                    )
-                    Spacer(modifier = Modifier.size(8.dp))
-                    Text(if (copiedNotice) "Copied" else "Copy")
-                }
-
-                Button(
-                    onClick = {
-                        StartupSafetyManager.shareStackTrace(context, stackTrace)
-                    },
-                    modifier = Modifier
-                        .weight(1f)
-                        .testTag("crash_share_button")
-                ) {
-                    Icon(
-                        imageVector = Icons.Default.Share,
-                        contentDescription = "Share crash report",
-                        modifier = Modifier.size(18.dp)
-                    )
-                    Spacer(modifier = Modifier.size(8.dp))
-                    Text("Share")
-                }
-
-                OutlinedButton(
-                    onClick = onDismiss,
-                    modifier = Modifier.testTag("crash_dismiss_button")
-                ) {
-                    Text("Continue")
-                }
-            }
-
-            Card(
+            Column(
                 modifier = Modifier
+                    .weight(1f)
                     .fillMaxWidth()
-                    .weight(1f),
-                shape = RoundedCornerShape(12.dp),
-                colors = CardDefaults.cardColors(
-                    containerColor = MaterialTheme.colorScheme.surfaceVariant
-                )
+                    .padding(horizontal = spacing.lg, vertical = spacing.md),
+                verticalArrangement = Arrangement.spacedBy(spacing.md)
             ) {
-                Box(
-                    modifier = Modifier
-                        .fillMaxSize()
-                        .background(MaterialTheme.colorScheme.surfaceVariant)
-                        .padding(12.dp)
-                        .verticalScroll(rememberScrollState())
-                ) {
-                    Text(
-                        text = stackTrace,
-                        style = MaterialTheme.typography.bodySmall,
-                        fontFamily = FontFamily.Monospace,
-                        color = MaterialTheme.colorScheme.onSurfaceVariant,
-                        modifier = Modifier.testTag("crash_stacktrace_text")
+                AdaptiveActionRow(
+                    actions = listOf(
+                        AdaptiveActionItem(
+                            id = "copy",
+                            label = if (copiedNotice) "Copied" else "Copy",
+                            icon = Icons.Default.ContentCopy,
+                            variant = GlassButtonVariant.Primary,
+                            testTag = "crash_copy_button",
+                            onClick = {
+                                StartupSafetyManager.copyToClipboard(context, stackTrace)
+                                copiedNotice = true
+                            }
+                        ),
+                        AdaptiveActionItem(
+                            id = "share",
+                            label = "Share",
+                            icon = Icons.Default.Share,
+                            variant = GlassButtonVariant.Secondary,
+                            testTag = "crash_share_button",
+                            onClick = {
+                                StartupSafetyManager.shareStackTrace(context, stackTrace)
+                            }
+                        ),
+                        AdaptiveActionItem(
+                            id = "continue",
+                            label = "Continue",
+                            variant = GlassButtonVariant.Secondary,
+                            testTag = "crash_dismiss_button",
+                            onClick = onDismiss
+                        )
                     )
+                )
+
+                GlassCard(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .weight(1f),
+                    intensity = GlassIntensity.Subtle
+                ) {
+                    Box(
+                        modifier = Modifier
+                            .fillMaxSize()
+                            .verticalScroll(rememberScrollState())
+                    ) {
+                        Text(
+                            text = stackTrace,
+                            style = MaterialTheme.typography.bodySmall,
+                            fontFamily = FontFamily.Monospace,
+                            color = colors.textSecondary,
+                            modifier = Modifier.testTag("crash_stacktrace_text")
+                        )
+                    }
                 }
             }
         }

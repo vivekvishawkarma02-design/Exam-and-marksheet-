@@ -37,6 +37,7 @@ import androidx.compose.material3.IconButton
 import androidx.compose.material3.LinearProgressIndicator
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Surface
+import androidx.compose.material3.Switch
 import androidx.compose.material3.Text
 import androidx.compose.material3.minimumInteractiveComponentSize
 import androidx.compose.runtime.Composable
@@ -59,7 +60,9 @@ import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.example.domain.ClassReportReadinessResult
+import com.example.domain.Phase6DateUtils
 import com.example.domain.ReportType
+import com.example.domain.SignatureDocumentType
 import com.example.domain.SlipLayoutMode
 import com.example.ui.designsystem.AdaptiveActionItem
 import com.example.ui.designsystem.AdaptiveActionRow
@@ -99,12 +102,32 @@ fun ReportsScreen(
     val radii = AppTheme.radii
     val pdfState by viewModel.pdfState.collectAsStateWithLifecycle()
     val adsUiState by viewModel.adsUiState.collectAsStateWithLifecycle()
+    val reportPrintSignaturesOverride by viewModel.reportPrintSignaturesOverride.collectAsStateWithLifecycle()
 
     var selectedReportType by remember { mutableStateOf(ReportType.ANNUAL) }
     var batchWholeClass by remember { mutableStateOf(false) }
     var slipLayoutMode by remember { mutableStateOf(SlipLayoutMode.TWO_PER_PAGE) }
     var currentPageIndex by remember { mutableIntStateOf(0) }
     var readinessWarningDialog by remember { mutableStateOf<Pair<ClassReportReadinessResult, PendingBatchAction>?>(null) }
+
+    val resolvedReportSignatures = remember(
+        uiState.activeSchoolDocId,
+        uiState.effectiveClassName,
+        uiState.filter.section,
+        uiState.schoolSignatures,
+        uiState.schoolSignaturePrintConfigs,
+        reportPrintSignaturesOverride
+    ) {
+        uiState.resolveDocumentSignaturesForPrint(
+            documentType = SignatureDocumentType.REPORT_CARD,
+            documentDateIso = Phase6DateUtils.todayIso(),
+            schoolDocId = uiState.activeSchoolDocId,
+            className = uiState.effectiveClassName,
+            section = uiState.filter.section,
+            printEnabledOverride = reportPrintSignaturesOverride,
+            decodeBitmaps = false
+        )
+    }
 
     LaunchedEffect(pdfState.previewPages.size) {
         currentPageIndex = 0
@@ -322,6 +345,64 @@ fun ReportsScreen(
                                     style = MaterialTheme.typography.bodySmall,
                                     color = colors.textSecondary
                                 )
+                            }
+
+                            GlassSurface(
+                                shape = RoundedCornerShape(radii.md),
+                                intensity = GlassIntensity.Subtle,
+                                borderOverride = BorderStroke(1.dp, colors.solidBorder),
+                                modifier = Modifier
+                                    .fillMaxWidth()
+                                    .testTag("reports_print_signatures_card")
+                            ) {
+                                Column(
+                                    modifier = Modifier.padding(horizontal = 12.dp, vertical = 10.dp),
+                                    verticalArrangement = Arrangement.spacedBy(4.dp)
+                                ) {
+                                    Row(
+                                        modifier = Modifier.fillMaxWidth(),
+                                        verticalAlignment = Alignment.CenterVertically,
+                                        horizontalArrangement = Arrangement.SpaceBetween
+                                    ) {
+                                        Column(modifier = Modifier.weight(1f).padding(end = 8.dp)) {
+                                            Text(
+                                                text = "Print signatures and seal",
+                                                style = MaterialTheme.typography.titleSmall,
+                                                fontWeight = FontWeight.SemiBold,
+                                                color = colors.textPrimary
+                                            )
+                                            Text(
+                                                text = "हस्ताक्षर और स्कूल मुहर छापें",
+                                                style = MaterialTheme.typography.bodySmall,
+                                                color = colors.textSecondary
+                                            )
+                                        }
+                                        Switch(
+                                            checked = resolvedReportSignatures.printEnabled,
+                                            onCheckedChange = { enabled ->
+                                                viewModel.setReportPrintSignaturesOverride(enabled)
+                                                if (pdfState.generatedFile != null && !pdfState.isGenerating) {
+                                                    viewModel.generatePdfReport(
+                                                        reportType = selectedReportType,
+                                                        batchWholeClass = batchWholeClass,
+                                                        slipLayoutMode = slipLayoutMode
+                                                    )
+                                                }
+                                            },
+                                            enabled = !pdfState.isGenerating,
+                                            modifier = Modifier
+                                                .minimumInteractiveComponentSize()
+                                                .testTag("reports_print_signatures_switch")
+                                        )
+                                    }
+                                    Text(
+                                        text = resolvedReportSignatures.summaryLine(uiState.phase10HindiLabels),
+                                        style = MaterialTheme.typography.bodySmall,
+                                        color = if (resolvedReportSignatures.printEnabled) colors.primaryAccent else colors.textSecondary,
+                                        fontWeight = FontWeight.Medium,
+                                        modifier = Modifier.testTag("reports_print_signatures_summary")
+                                    )
+                                }
                             }
 
                             if (pdfState.isGenerating) {

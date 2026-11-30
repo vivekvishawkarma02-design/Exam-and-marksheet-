@@ -47,6 +47,7 @@ import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.LinearProgressIndicator
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Surface
+import androidx.compose.material3.Switch
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
@@ -1469,6 +1470,54 @@ internal fun TimetablePdfPreviewDialog(
             pdfState.generatedFile != null -> {
                 val pdfFile = pdfState.generatedFile
                 val zipFile = pdfState.generatedZipFile
+
+                if (pdfState.supportsSignatureToggle) {
+                    GlassSurface(
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .testTag("pdf_print_signatures_card"),
+                        shape = RoundedCornerShape(radii.md),
+                        intensity = GlassIntensity.Subtle,
+                        borderOverride = BorderStroke(1.dp, colors.solidBorder.copy(alpha = 0.5f))
+                    ) {
+                        Column(
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .padding(horizontal = 12.dp, vertical = 8.dp),
+                            verticalArrangement = Arrangement.spacedBy(2.dp)
+                        ) {
+                            Row(
+                                modifier = Modifier
+                                    .fillMaxWidth()
+                                    .heightIn(min = 48.dp),
+                                horizontalArrangement = Arrangement.SpaceBetween,
+                                verticalAlignment = Alignment.CenterVertically
+                            ) {
+                                Text(
+                                    text = "Print signatures and seal",
+                                    style = MaterialTheme.typography.labelLarge,
+                                    color = colors.textPrimary,
+                                    modifier = Modifier.weight(1f)
+                                )
+                                Switch(
+                                    checked = pdfState.printSignaturesEnabled,
+                                    onCheckedChange = { enabled ->
+                                        pdfState.onTogglePrintSignatures?.invoke(enabled)
+                                    },
+                                    modifier = Modifier.testTag("pdf_print_signatures_switch")
+                                )
+                            }
+                            if (pdfState.signatureSummaryLine.isNotBlank()) {
+                                Text(
+                                    text = pdfState.signatureSummaryLine,
+                                    style = MaterialTheme.typography.bodySmall,
+                                    color = colors.textSecondary,
+                                    modifier = Modifier.testTag("pdf_print_signatures_summary")
+                                )
+                            }
+                        }
+                    }
+                }
 
                 AdaptiveActionRow(
                     actions = listOf(

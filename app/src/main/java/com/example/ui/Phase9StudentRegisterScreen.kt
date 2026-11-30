@@ -54,24 +54,16 @@ import androidx.compose.material.icons.filled.PictureAsPdf
 import androidx.compose.material.icons.filled.School
 import androidx.compose.material.icons.filled.Search
 import androidx.compose.material.icons.filled.SwapHoriz
-import androidx.compose.material3.AlertDialog
-import androidx.compose.material3.AssistChip
-import androidx.compose.material3.Button
-import androidx.compose.material3.Card
-import androidx.compose.material3.CardDefaults
+import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.material3.Checkbox
-import androidx.compose.material3.ElevatedCard
-import androidx.compose.material3.FilterChip
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.OutlinedButton
-import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Switch
 import androidx.compose.material3.Text
-import androidx.compose.material3.TextButton
+import androidx.compose.material3.minimumInteractiveComponentSize
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
@@ -106,7 +98,11 @@ import com.example.domain.TransportEngine
 import com.example.domain.TransportRouteRecord
 import com.example.domain.TransportTripType
 import androidx.compose.foundation.lazy.itemsIndexed
+import com.example.ui.designsystem.AdaptiveActionItem
+import com.example.ui.designsystem.AdaptiveActionRow
+import com.example.ui.designsystem.AdaptiveLayoutRules
 import com.example.ui.designsystem.AdaptiveTitleText
+import com.example.ui.designsystem.CollapsibleGlassSection
 import com.example.ui.designsystem.GlassBackdropCanvas
 import com.example.ui.designsystem.GlassButton
 import com.example.ui.designsystem.GlassButtonVariant
@@ -460,7 +456,10 @@ fun Phase9StudentRegisterScreen(
                 if (searchQuery.isNotBlank()) {
                     IconButton(
                         onClick = { searchQuery = "" },
-                        modifier = Modifier.testTag("register_search_clear_button")
+                        modifier = Modifier
+                            .minimumInteractiveComponentSize()
+                            .size(48.dp)
+                            .testTag("register_search_clear_button")
                     ) {
                         Icon(Icons.Filled.Close, contentDescription = "Clear search")
                     }
@@ -753,6 +752,7 @@ fun Phase9StudentRegisterScreen(
 
     if (historyTarget != null) {
         val target = historyTarget!!
+        val colors = AppTheme.colors
         val allInSchool = uiState.allStudents.filter { it.schoolId == uiState.activeSchool.id }
         val promInSchool = uiState.promotionRecords.filter { it.schoolId == uiState.activeSchoolDocId }
         val entries = remember(target.id, allInSchool.size, promInSchool.size) {
@@ -764,32 +764,38 @@ fun Phase9StudentRegisterScreen(
                 promotionRecordsInSchool = promInSchool
             )
         }
-        AlertDialog(
+        GlassDialog(
             onDismissRequest = { historyTarget = null },
-            title = { Text("Session History — ${target.name}") },
-            text = {
-                Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
-                    Text("Adm No: ${target.admNo.ifBlank { "—" }}", style = MaterialTheme.typography.bodySmall)
-                    if (entries.isEmpty()) {
-                        Text("No multi-session records yet.")
-                    } else {
-                        entries.forEach { e ->
-                            Text(
-                                text = "• ${e.session}: ${e.className}${if (e.section.isNotBlank()) "-${e.section}" else ""}${if (e.rollNo > 0) " (Roll #${e.rollNo})" else ""} — ${e.statusLabel}" +
-                                    if (e.graceRemark.isNotBlank()) " [${e.graceRemark}]" else "",
-                                style = MaterialTheme.typography.bodySmall
-                            )
-                        }
-                    }
+            title = "Session History — ${target.name}",
+            subtitle = "Adm No: ${target.admNo.ifBlank { "—" }}",
+            confirmLabel = "Close",
+            onConfirm = { historyTarget = null },
+            dismissLabel = null,
+            onDismiss = null
+        ) {
+            if (entries.isEmpty()) {
+                Text(
+                    "No multi-session records yet.",
+                    style = MaterialTheme.typography.bodySmall,
+                    color = colors.textSecondary
+                )
+            } else {
+                entries.forEach { e ->
+                    Text(
+                        text = "• ${e.session}: ${e.className}${if (e.section.isNotBlank()) "-${e.section}" else ""}${if (e.rollNo > 0) " (Roll #${e.rollNo})" else ""} — ${e.statusLabel}" +
+                            if (e.graceRemark.isNotBlank()) " [${e.graceRemark}]" else "",
+                        style = MaterialTheme.typography.bodySmall,
+                        color = colors.textPrimary
+                    )
                 }
-            },
-            confirmButton = {
-                TextButton(onClick = { historyTarget = null }) { Text("Close") }
             }
-        )
+        }
     }
 
     pickupTarget?.let { targetStudent ->
+        val colors = AppTheme.colors
+        val spacing = AppTheme.spacing
+        val radii = AppTheme.radii
         val targetDocKey = uiState.resolveStudentDocKey(targetStudent)
         val targetLegacyKey = targetStudent.id.toString()
         val pickups = uiState.authorizedPickups.filter {
@@ -798,111 +804,91 @@ fun Phase9StudentRegisterScreen(
         }
         var showAddSubDialog by remember { mutableStateOf(false) }
 
-        AlertDialog(
+        GlassDialog(
             onDismissRequest = { pickupTarget = null },
-            title = {
-                Text("Authorised Pickup Persons — ${targetStudent.name}")
-            },
-            text = {
-                Column(
-                    modifier = Modifier
-                        .fillMaxWidth()
-                        .heightIn(max = 420.dp)
-                        .verticalScroll(rememberScrollState()),
-                    verticalArrangement = Arrangement.spacedBy(8.dp)
-                ) {
-                    Text(
-                        text = "Class ${targetStudent.className}-${targetStudent.section} • Adm No: ${targetStudent.admNo}",
-                        style = MaterialTheme.typography.labelMedium,
-                        color = MaterialTheme.colorScheme.primary
-                    )
-                    if (pickups.isEmpty()) {
-                        Text(
-                            text = "No authorised pickup persons stored for this student yet.",
-                            style = MaterialTheme.typography.bodySmall,
-                            color = MaterialTheme.colorScheme.onSurfaceVariant
-                        )
-                    } else {
-                        pickups.forEach { person ->
-                            Surface(
-                                color = MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.6f),
-                                shape = RoundedCornerShape(8.dp),
-                                modifier = Modifier.fillMaxWidth()
-                            ) {
-                                Row(
-                                    modifier = Modifier.padding(10.dp),
-                                    verticalAlignment = Alignment.CenterVertically,
-                                    horizontalArrangement = Arrangement.spacedBy(8.dp)
+            title = "Authorised Pickup Persons",
+            subtitle = "${targetStudent.name} • Class ${targetStudent.className}-${targetStudent.section} • Adm No: ${targetStudent.admNo}",
+            confirmLabel = "Close",
+            onConfirm = { pickupTarget = null },
+            dismissLabel = null,
+            onDismiss = null
+        ) {
+            if (pickups.isEmpty()) {
+                Text(
+                    text = "No authorised pickup persons stored for this student yet.",
+                    style = MaterialTheme.typography.bodySmall,
+                    color = colors.textSecondary
+                )
+            } else {
+                pickups.forEach { person ->
+                    GlassSurface(
+                        shape = RoundedCornerShape(radii.md),
+                        intensity = GlassIntensity.Subtle,
+                        modifier = Modifier.fillMaxWidth()
+                    ) {
+                        Row(
+                            modifier = Modifier.padding(spacing.md),
+                            verticalAlignment = Alignment.CenterVertically,
+                            horizontalArrangement = Arrangement.spacedBy(spacing.sm)
+                        ) {
+                            if (person.photoBase64.isNotBlank()) {
+                                val bmp = remember(person.photoBase64) {
+                                    decodeBase64Thumbnail(person.photoBase64)
+                                }
+                                if (bmp != null) {
+                                    Image(
+                                        bitmap = bmp.asImageBitmap(),
+                                        contentDescription = person.personName,
+                                        contentScale = ContentScale.Crop,
+                                        modifier = Modifier
+                                            .size(40.dp)
+                                            .clip(RoundedCornerShape(radii.xs))
+                                    )
+                                }
+                            }
+                            Column(modifier = Modifier.weight(1f)) {
+                                Text(
+                                    text = "${person.personName} (${person.relation})",
+                                    style = MaterialTheme.typography.bodyMedium,
+                                    fontWeight = FontWeight.Bold,
+                                    color = colors.textPrimary
+                                )
+                                Text(
+                                    text = person.mobile.ifBlank { "No mobile" },
+                                    style = MaterialTheme.typography.labelSmall,
+                                    color = colors.textSecondary
+                                )
+                            }
+                            if (canEditRegister) {
+                                IconButton(
+                                    onClick = { viewModel.deleteAuthorizedPickupPerson(person) },
+                                    modifier = Modifier
+                                        .minimumInteractiveComponentSize()
+                                        .size(48.dp)
                                 ) {
-                                    if (person.photoBase64.isNotBlank()) {
-                                        val bmp = remember(person.photoBase64) {
-                                            decodeBase64Thumbnail(person.photoBase64)
-                                        }
-                                        if (bmp != null) {
-                                            Image(
-                                                bitmap = bmp.asImageBitmap(),
-                                                contentDescription = person.personName,
-                                                contentScale = ContentScale.Crop,
-                                                modifier = Modifier
-                                                    .size(40.dp)
-                                                    .clip(RoundedCornerShape(6.dp))
-                                            )
-                                        }
-                                    }
-                                    Column(modifier = Modifier.weight(1f)) {
-                                        Text(
-                                            text = "${person.personName} (${person.relation})",
-                                            style = MaterialTheme.typography.bodyMedium,
-                                            fontWeight = FontWeight.Bold
-                                        )
-                                        Text(
-                                            text = person.mobile.ifBlank { "No mobile" },
-                                            style = MaterialTheme.typography.labelSmall,
-                                            color = MaterialTheme.colorScheme.onSurfaceVariant
-                                        )
-                                    }
-                                    if (canEditRegister) {
-                                        IconButton(
-                                            onClick = {
-                                                viewModel.deleteAuthorizedPickupPerson(person)
-                                            },
-                                            modifier = Modifier.size(48.dp)
-                                        ) {
-                                            Icon(
-                                                Icons.Default.Delete,
-                                                contentDescription = "Remove pickup person",
-                                                tint = MaterialTheme.colorScheme.error
-                                            )
-                                        }
-                                    }
+                                    Icon(
+                                        Icons.Default.Delete,
+                                        contentDescription = "Remove pickup person",
+                                        tint = colors.negativeAmount
+                                    )
                                 }
                             }
                         }
                     }
-                    if (canEditRegister) {
-                        OutlinedButton(
-                            onClick = { showAddSubDialog = true },
-                            modifier = Modifier
-                                .fillMaxWidth()
-                                .heightIn(min = 48.dp)
-                                .testTag("register_add_pickup_person_btn")
-                        ) {
-                            Icon(Icons.Default.PersonAdd, contentDescription = null, modifier = Modifier.size(18.dp))
-                            Spacer(Modifier.width(6.dp))
-                            Text("Add Authorised Pickup Person")
-                        }
-                    }
-                }
-            },
-            confirmButton = {
-                TextButton(
-                    onClick = { pickupTarget = null },
-                    modifier = Modifier.heightIn(min = 48.dp)
-                ) {
-                    Text("Close")
                 }
             }
-        )
+            if (canEditRegister) {
+                GlassButton(
+                    text = "Add Authorised Pickup Person",
+                    leadingIcon = Icons.Default.PersonAdd,
+                    variant = GlassButtonVariant.Secondary,
+                    onClick = { showAddSubDialog = true },
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .testTag("register_add_pickup_person_btn")
+                )
+            }
+        }
 
         if (showAddSubDialog && canEditRegister) {
             AddAuthorizedPickupPersonDialog(
@@ -926,6 +912,9 @@ fun Phase9StudentRegisterScreen(
     }
 
     remarksTarget?.let { targetStudent ->
+        val colors = AppTheme.colors
+        val spacing = AppTheme.spacing
+        val radii = AppTheme.radii
         val canViewStudentRemarks = viewModel.canViewStudentRemarksForClassSection(
             schoolDocId = activeSchoolDocId,
             className = targetStudent.className,
@@ -938,97 +927,73 @@ fun Phase9StudentRegisterScreen(
                 .filter { it.studentId == targetDocKey || it.studentId == targetLegacyKey }
                 .sortedWith(compareByDescending<com.example.domain.StudentRemarkRecord> { it.dateIso }.thenByDescending { it.createdAtMs })
 
-            AlertDialog(
+            val hasPdf = uiState.canPrintStudentRemarkSummaryPdf && studentRemarks.isNotEmpty()
+            GlassDialog(
                 onDismissRequest = { remarksTarget = null },
-                title = {
-                    Text("Remark History — ${targetStudent.name}")
-                },
-                text = {
-                    Column(
-                        modifier = Modifier
-                            .fillMaxWidth()
-                            .heightIn(max = 420.dp)
-                            .verticalScroll(rememberScrollState()),
-                        verticalArrangement = Arrangement.spacedBy(8.dp)
-                    ) {
-                        Text(
-                            text = "Class ${targetStudent.className}-${targetStudent.section} • Adm No: ${targetStudent.admNo}",
-                            style = MaterialTheme.typography.labelMedium,
-                            color = MaterialTheme.colorScheme.primary
+                title = "Remark History",
+                subtitle = "${targetStudent.name} • Class ${targetStudent.className}-${targetStudent.section} • Adm No: ${targetStudent.admNo}",
+                confirmLabel = if (hasPdf) "Print A4 Summary PDF" else "Close",
+                onConfirm = {
+                    if (hasPdf) {
+                        viewModel.previewStudentRemarkSummaryPdf(
+                            schoolDocId = activeSchoolDocId,
+                            session = uiState.filter.session,
+                            student = targetStudent,
+                            classFilterLabel = "${targetStudent.className}-${targetStudent.section}",
+                            remarks = studentRemarks.filter { it.isActive }
                         )
-                        if (studentRemarks.isEmpty()) {
-                            Text(
-                                text = "No remarks recorded for this student yet.",
-                                style = MaterialTheme.typography.bodySmall,
-                                color = MaterialTheme.colorScheme.onSurfaceVariant
-                            )
-                        } else {
-                            studentRemarks.forEach { r ->
-                                Surface(
-                                    color = MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.6f),
-                                    shape = RoundedCornerShape(8.dp),
-                                    modifier = Modifier.fillMaxWidth()
-                                ) {
-                                    Column(
-                                        modifier = Modifier.padding(10.dp),
-                                        verticalArrangement = Arrangement.spacedBy(4.dp)
-                                    ) {
-                                        Text(
-                                            text = "${r.dateIso} • ${r.category}" +
-                                                if (!r.isActive) " [CANCELLED]" else "",
-                                            style = MaterialTheme.typography.labelMedium,
-                                            fontWeight = FontWeight.Bold
-                                        )
-                                        Text(
-                                            text = r.note,
-                                            style = MaterialTheme.typography.bodySmall
-                                        )
-                                        if (!r.isActive) {
-                                            Text(
-                                                text = "Cancelled Reason: ${r.cancelledReason} (by ${r.cancelledByName})",
-                                                style = MaterialTheme.typography.labelSmall,
-                                                color = MaterialTheme.colorScheme.error
-                                            )
-                                        }
-                                        Text(
-                                            text = "By: ${r.authorName}",
-                                            style = MaterialTheme.typography.labelSmall,
-                                            color = MaterialTheme.colorScheme.onSurfaceVariant
-                                        )
-                                    }
-                                }
-                            }
-                        }
                     }
+                    remarksTarget = null
                 },
-                confirmButton = {
-                    Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                        if (uiState.canPrintStudentRemarkSummaryPdf && studentRemarks.isNotEmpty()) {
-                            TextButton(
-                                onClick = {
-                                    viewModel.previewStudentRemarkSummaryPdf(
-                                        schoolDocId = activeSchoolDocId,
-                                        session = uiState.filter.session,
-                                        student = targetStudent,
-                                        classFilterLabel = "${targetStudent.className}-${targetStudent.section}",
-                                        remarks = studentRemarks.filter { it.isActive }
-                                    )
-                                    remarksTarget = null
-                                },
-                                modifier = Modifier.heightIn(min = 48.dp)
-                            ) {
-                                Text("Print A4 Summary PDF")
-                            }
-                        }
-                        TextButton(
-                            onClick = { remarksTarget = null },
-                            modifier = Modifier.heightIn(min = 48.dp)
+                dismissLabel = if (hasPdf) "Close" else null,
+                onDismiss = if (hasPdf) ({ remarksTarget = null }) else null
+            ) {
+                if (studentRemarks.isEmpty()) {
+                    Text(
+                        text = "No remarks recorded for this student yet.",
+                        style = MaterialTheme.typography.bodySmall,
+                        color = colors.textSecondary
+                    )
+                } else {
+                    studentRemarks.forEach { r ->
+                        GlassSurface(
+                            shape = RoundedCornerShape(radii.md),
+                            intensity = GlassIntensity.Subtle,
+                            modifier = Modifier.fillMaxWidth()
                         ) {
-                            Text("Close")
+                            Column(
+                                modifier = Modifier.padding(spacing.md),
+                                verticalArrangement = Arrangement.spacedBy(spacing.xs)
+                            ) {
+                                Text(
+                                    text = "${r.dateIso} • ${r.category}" +
+                                        if (!r.isActive) " [CANCELLED]" else "",
+                                    style = MaterialTheme.typography.labelMedium,
+                                    fontWeight = FontWeight.Bold,
+                                    color = colors.textPrimary
+                                )
+                                Text(
+                                    text = r.note,
+                                    style = MaterialTheme.typography.bodySmall,
+                                    color = colors.textPrimary
+                                )
+                                if (!r.isActive) {
+                                    Text(
+                                        text = "Cancelled Reason: ${r.cancelledReason} (by ${r.cancelledByName})",
+                                        style = MaterialTheme.typography.labelSmall,
+                                        color = colors.negativeAmount
+                                    )
+                                }
+                                Text(
+                                    text = "By: ${r.authorName}",
+                                    style = MaterialTheme.typography.labelSmall,
+                                    color = colors.textSecondary
+                                )
+                            }
                         }
                     }
                 }
-            )
+            }
         }
     }
 }
@@ -1131,12 +1096,13 @@ private fun StudentRegisterCard(
                             style = MaterialTheme.typography.titleMedium,
                             fontWeight = FontWeight.Bold
                         )
+                        val colors = AppTheme.colors
                         Surface(
                             shape = RoundedCornerShape(12.dp),
                             color = when {
-                                isActive -> Color(0xFFE8F5E9)
-                                isArchived -> Color(0xFFFFF3E0)
-                                else -> Color(0xFFFFEBEE)
+                                isActive -> colors.positiveAmountContainer
+                                isArchived -> colors.warningMoneyDueContainer
+                                else -> colors.negativeAmountContainer
                             }
                         ) {
                             Text(
@@ -1147,9 +1113,9 @@ private fun StudentRegisterCard(
                                 },
                                 style = MaterialTheme.typography.labelSmall,
                                 color = when {
-                                    isActive -> Color(0xFF1B5E20)
-                                    isArchived -> Color(0xFFE65100)
-                                    else -> Color(0xFFB71C1C)
+                                    isActive -> colors.positiveAmount
+                                    isArchived -> colors.warningMoneyDue
+                                    else -> colors.negativeAmount
                                 },
                                 fontWeight = FontWeight.Bold,
                                 maxLines = 1,
@@ -1162,7 +1128,7 @@ private fun StudentRegisterCard(
                         text = "Adm No: ${student.admNo} • Class ${student.className}-${student.section} (Roll ${student.rollNo})",
                         style = MaterialTheme.typography.bodySmall,
                         fontWeight = FontWeight.SemiBold,
-                        color = MaterialTheme.colorScheme.primary
+                        color = AppTheme.colors.primaryAccent
                     )
                     if (student.dob.isNotBlank() || student.admissionDate.isNotBlank()) {
                         Text(
@@ -1171,7 +1137,7 @@ private fun StudentRegisterCard(
                                 if (student.admissionDate.isNotBlank()) add("Adm Date: ${student.admissionDate}")
                             }.joinToString(" • "),
                             style = MaterialTheme.typography.labelSmall,
-                            color = MaterialTheme.colorScheme.onSurfaceVariant
+                            color = AppTheme.colors.textSecondary
                         )
                     }
                 }
@@ -1180,10 +1146,12 @@ private fun StudentRegisterCard(
             Spacer(modifier = Modifier.height(8.dp))
 
             // Details Grid
+            val colors = AppTheme.colors
             Column(verticalArrangement = Arrangement.spacedBy(3.dp)) {
                 Text(
                     text = "Father: ${student.fatherName.ifBlank { "—" }} • Mother: ${student.motherName.ifBlank { "—" }}",
-                    style = MaterialTheme.typography.bodySmall
+                    style = MaterialTheme.typography.bodySmall,
+                    color = colors.textPrimary
                 )
                 val mobilesText = buildList {
                     if (student.mobile.isNotBlank()) add("Guardian: ${student.mobile}")
@@ -1192,13 +1160,13 @@ private fun StudentRegisterCard(
                 Text(
                     text = mobilesText,
                     style = MaterialTheme.typography.bodySmall,
-                    color = MaterialTheme.colorScheme.onSurfaceVariant
+                    color = colors.textSecondary
                 )
                 if (student.address.isNotBlank()) {
                     Text(
                         text = "Address: ${student.address}",
                         style = MaterialTheme.typography.bodySmall,
-                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                        color = colors.textSecondary,
                         maxLines = 2,
                         overflow = TextOverflow.Ellipsis
                     )
@@ -1207,7 +1175,7 @@ private fun StudentRegisterCard(
                     Text(
                         text = "Previous School: ${student.previousSchool}",
                         style = MaterialTheme.typography.labelSmall,
-                        color = MaterialTheme.colorScheme.onSurfaceVariant
+                        color = colors.textSecondary
                     )
                 }
                 if (student.usesTransport) {
@@ -1239,14 +1207,14 @@ private fun StudentRegisterCard(
                         text = "Transport: $displayRouteLabel$stopPart • ${trDisplay.tripType.labelEn}$monthPart • Rs. ${student.transportMonthlyAmount}/mo$overridePart",
                         style = MaterialTheme.typography.bodySmall,
                         fontWeight = FontWeight.SemiBold,
-                        color = Color(0xFF0D47A1)
+                        color = colors.primaryAccent
                     )
                     if (trDisplay.attentionFlags.isNotEmpty()) {
                         Text(
                             text = "⚠ ${trDisplay.attentionFlags.joinToString(" • ") { it.labelEn }}",
                             style = MaterialTheme.typography.labelSmall,
                             fontWeight = FontWeight.SemiBold,
-                            color = Color(0xFFB71C1C)
+                            color = colors.negativeAmount
                         )
                     }
                 }
@@ -1259,7 +1227,7 @@ private fun StudentRegisterCard(
                         },
                         style = MaterialTheme.typography.bodySmall,
                         fontWeight = FontWeight.SemiBold,
-                        color = if (isArchived) Color(0xFFE65100) else Color(0xFFB71C1C)
+                        color = if (isArchived) colors.warningMoneyDue else colors.negativeAmount
                     )
                 }
                 if (siblings.isNotEmpty() || student.siblingGroupId.isNotBlank()) {
@@ -1426,6 +1394,7 @@ private fun StudentRegisterCard(
     }
 }
 
+@OptIn(ExperimentalLayoutApi::class)
 @Composable
 internal fun StudentRegisterAddEditDialog(
     viewModel: SchoolViewModel,
@@ -1524,6 +1493,8 @@ internal fun StudentRegisterAddEditDialog(
         }
     }
 
+    val colors = AppTheme.colors
+    val spacing = AppTheme.spacing
     val dialogScrollState = rememberScrollState()
     LaunchedEffect(focusTransportSection) {
         if (focusTransportSection) {
@@ -1531,431 +1502,511 @@ internal fun StudentRegisterAddEditDialog(
         }
     }
 
-    AlertDialog(
+    GlassDialog(
         onDismissRequest = onDismiss,
-        title = {
-            Text(
-                text = if (existingStudent == null) "Add Student to Register" else "Edit Student Register",
-                fontWeight = FontWeight.Bold
+        title = if (existingStudent == null) "Add Student to Register" else "Edit Student Register",
+        confirmLabel = "Save Student",
+        confirmTestTag = "register_dialog_save_button",
+        onConfirm = {
+            val cleanName = name.trim()
+            val cleanAdm = admNo.trim()
+            if (cleanName.isBlank() || cleanAdm.isBlank()) {
+                errorMsg = "Student Name and Admission Number are required."
+                return@GlassDialog
+            }
+            val transportAmt = if (usesTransport) {
+                transportAmountText.toIntOrNull() ?: 0
+            } else {
+                0
+            }
+            if (usesTransport && transportAmt < 0) {
+                errorMsg = "Transport monthly amount cannot be negative."
+                return@GlassDialog
+            }
+            if (usesTransport && transportFeeOverridden && transportOverrideRemark.trim().isEmpty()) {
+                errorMsg = "Please enter an override remark (or reset to route fee)."
+                return@GlassDialog
+            }
+            val schoolRoutes = uiState.transportRoutes.filter { it.schoolId == uiState.activeSchoolDocId && it.active }
+            val pickedRoute = schoolRoutes.firstOrNull { it.id == transportRouteId }
+            if (usesTransport && pickedRoute != null) {
+                val targetId = existingStudent?.id ?: -999999L
+                val wouldExceed = TransportEngine.willExceedCapacity(pickedRoute, allSchoolStudents, setOf(targetId))
+                if (wouldExceed && !overCapacityAcknowledged) {
+                    errorMsg = "Route '${pickedRoute.routeName}' seats are full. Tick 'Confirm over-capacity assignment' to proceed."
+                    return@GlassDialog
+                }
+            }
+            val clsEntity = uiState.classEntityForName(className, uiState.activeSchool.id)
+            val studentToSave = (existingStudent ?: StudentEntity(
+                schoolId = uiState.activeSchool.id,
+                session = uiState.filter.session,
+                classId = clsEntity?.id ?: 0L,
+                className = className.trim(),
+                section = section.trim().uppercase().ifBlank { "A" },
+                rollNo = rollNoText.toIntOrNull()?.coerceAtLeast(1) ?: 1,
+                name = cleanName,
+                fatherName = fatherName.trim(),
+                motherName = motherName.trim(),
+                mobile = mobile.trim(),
+                address = address.trim(),
+                dob = dob.trim(),
+                admNo = cleanAdm
+            )).copy(
+                schoolId = existingStudent?.schoolId ?: uiState.activeSchool.id,
+                session = existingStudent?.session ?: uiState.filter.session,
+                classId = clsEntity?.id ?: existingStudent?.classId ?: 0L,
+                className = className.trim(),
+                section = section.trim().uppercase().ifBlank { "A" },
+                rollNo = rollNoText.toIntOrNull()?.coerceAtLeast(1) ?: 1,
+                name = cleanName,
+                fatherName = fatherName.trim(),
+                motherName = motherName.trim(),
+                mobile = mobile.trim(),
+                secondMobile = secondMobile.trim(),
+                address = address.trim(),
+                dob = dob.trim(),
+                admNo = cleanAdm,
+                admissionDate = admissionDate.trim(),
+                previousSchool = previousSchool.trim(),
+                siblingGroupId = siblingGroupId.trim(),
+                usesTransport = usesTransport,
+                transportRouteId = if (usesTransport) transportRouteId.trim() else "",
+                transportStopId = if (usesTransport) transportStopId.trim() else "",
+                transportStopName = if (usesTransport) transportStopName.trim() else "",
+                transportRouteName = if (usesTransport) transportRouteName.trim() else "",
+                transportTripType = if (usesTransport) transportTripType.wireValue else TransportTripType.BOTH_WAYS.wireValue,
+                transportMonthlyAmount = if (usesTransport) transportAmt else 0,
+                transportStartMonth = if (usesTransport) transportStartMonth.trim().ifBlank { defaultStartMonth } else "",
+                transportEndMonth = if (usesTransport) transportEndMonth.trim() else "",
+                transportFeeOverridden = if (usesTransport) transportFeeOverridden else false,
+                transportOverrideRemark = if (usesTransport && transportFeeOverridden) transportOverrideRemark.trim() else "",
+                photoBase64 = photoBase64,
+                isSample = false
             )
+            viewModel.saveStudent(studentToSave) { ok, err ->
+                if (ok) {
+                    onDismiss()
+                } else {
+                    errorMsg = err
+                }
+            }
         },
-        text = {
-            Column(
+        dismissLabel = "Cancel",
+        onDismiss = onDismiss
+    ) {
+        if (!errorMsg.isNullOrBlank()) {
+            Text(
+                text = errorMsg!!,
+                color = colors.negativeAmount,
+                style = MaterialTheme.typography.bodySmall,
+                fontWeight = FontWeight.SemiBold
+            )
+        }
+
+        // Photo Row
+        Row(
+            verticalAlignment = Alignment.CenterVertically,
+            horizontalArrangement = Arrangement.spacedBy(spacing.md),
+            modifier = Modifier.fillMaxWidth()
+        ) {
+            val bmp = remember(photoBase64) { decodeBase64Thumbnail(photoBase64) }
+            Box(
                 modifier = Modifier
-                    .fillMaxWidth()
-                    .heightIn(max = 520.dp)
-                    .verticalScroll(dialogScrollState),
-                verticalArrangement = Arrangement.spacedBy(10.dp)
+                    .size(64.dp)
+                    .clip(CircleShape)
+                    .background(colors.solidSubtleSurface),
+                contentAlignment = Alignment.Center
             ) {
-                if (!errorMsg.isNullOrBlank()) {
-                    Text(
-                        text = errorMsg!!,
-                        color = MaterialTheme.colorScheme.error,
-                        style = MaterialTheme.typography.bodySmall,
-                        fontWeight = FontWeight.SemiBold
+                if (bmp != null) {
+                    Image(
+                        bitmap = bmp.asImageBitmap(),
+                        contentDescription = "Student photo",
+                        contentScale = ContentScale.Crop,
+                        modifier = Modifier.fillMaxSize()
                     )
+                } else {
+                    Icon(Icons.Default.Person, contentDescription = null, tint = colors.primaryAccent, modifier = Modifier.size(32.dp))
                 }
-
-                // Photo Row
-                Row(
-                    verticalAlignment = Alignment.CenterVertically,
-                    horizontalArrangement = Arrangement.spacedBy(12.dp)
-                ) {
-                    val bmp = remember(photoBase64) { decodeBase64Thumbnail(photoBase64) }
-                    Box(
-                        modifier = Modifier
-                            .size(64.dp)
-                            .clip(CircleShape)
-                            .background(MaterialTheme.colorScheme.surfaceVariant),
-                        contentAlignment = Alignment.Center
-                    ) {
-                        if (bmp != null) {
-                            Image(
-                                bitmap = bmp.asImageBitmap(),
-                                contentDescription = "Student photo",
-                                contentScale = ContentScale.Crop,
-                                modifier = Modifier.fillMaxSize()
-                            )
-                        } else {
-                            Icon(Icons.Default.Person, contentDescription = null, modifier = Modifier.size(32.dp))
-                        }
-                    }
-                    Column {
-                        OutlinedButton(
-                            onClick = {
-                                photoPickerLauncher.launch(
-                                    PickVisualMediaRequest(ActivityResultContracts.PickVisualMedia.ImageOnly)
-                                )
-                            }
-                        ) {
-                            Text(if (photoBase64.isBlank()) "Choose Photo" else "Change Photo")
-                        }
-                        if (photoBase64.isNotBlank()) {
-                            TextButton(onClick = { photoBase64 = "" }) {
-                                Text("Remove Photo")
-                            }
-                        }
-                    }
-                }
-
-                OutlinedTextField(
-                    value = name,
-                    onValueChange = { name = it },
-                    label = { Text("Student Full Name *") },
-                    singleLine = true,
-                    modifier = Modifier
-                        .fillMaxWidth()
-                        .testTag("register_dialog_name_input")
-                )
-
-                Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                    OutlinedTextField(
-                        value = admNo,
-                        onValueChange = { admNo = it },
-                        label = { Text("Admission No. *") },
-                        singleLine = true,
-                        modifier = Modifier
-                            .weight(1f)
-                            .testTag("register_dialog_admno_input")
-                    )
-                    OutlinedTextField(
-                        value = admissionDate,
-                        onValueChange = { admissionDate = it },
-                        label = { Text("Admission Date") },
-                        placeholder = { Text("YYYY-MM-DD") },
-                        singleLine = true,
-                        modifier = Modifier.weight(1f)
-                    )
-                }
-
-                // Class picker chips
-                Text("Class *", style = MaterialTheme.typography.labelMedium, fontWeight = FontWeight.SemiBold)
-                Row(
-                    modifier = Modifier
-                        .fillMaxWidth()
-                        .horizontalScroll(rememberScrollState()),
-                    horizontalArrangement = Arrangement.spacedBy(6.dp)
-                ) {
-                    uiState.activeSchoolClassNames.forEach { cls ->
-                        FilterChip(
-                            selected = className.equals(cls, ignoreCase = true),
-                            onClick = { className = cls },
-                            label = { Text(cls) }
+            }
+            Column(verticalArrangement = Arrangement.spacedBy(spacing.xs)) {
+                GlassButton(
+                    text = if (photoBase64.isBlank()) "Choose Photo" else "Change Photo",
+                    variant = GlassButtonVariant.Secondary,
+                    onClick = {
+                        photoPickerLauncher.launch(
+                            PickVisualMediaRequest(ActivityResultContracts.PickVisualMedia.ImageOnly)
                         )
                     }
-                }
-
-                Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                    OutlinedTextField(
-                        value = section,
-                        onValueChange = { section = it.uppercase() },
-                        label = { Text("Section *") },
-                        singleLine = true,
-                        modifier = Modifier.weight(1f)
-                    )
-                    OutlinedTextField(
-                        value = rollNoText,
-                        onValueChange = { rollNoText = it.filter { ch -> ch.isDigit() } },
-                        label = { Text("Roll No. *") },
-                        keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number),
-                        singleLine = true,
-                        modifier = Modifier.weight(1f)
-                    )
-                    OutlinedTextField(
-                        value = dob,
-                        onValueChange = { dob = it },
-                        label = { Text("Date of Birth") },
-                        placeholder = { Text("DD/MM/YYYY") },
-                        singleLine = true,
-                        modifier = Modifier.weight(1.3f)
-                    )
-                }
-
-                Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                    OutlinedTextField(
-                        value = fatherName,
-                        onValueChange = { fatherName = it },
-                        label = { Text("Father Name") },
-                        singleLine = true,
-                        modifier = Modifier
-                            .weight(1f)
-                            .testTag("register_dialog_father_input")
-                    )
-                    OutlinedTextField(
-                        value = motherName,
-                        onValueChange = { motherName = it },
-                        label = { Text("Mother Name") },
-                        singleLine = true,
-                        modifier = Modifier
-                            .weight(1f)
-                            .testTag("register_dialog_mother_input")
-                    )
-                }
-
-                Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                    OutlinedTextField(
-                        value = mobile,
-                        onValueChange = { mobile = it },
-                        label = { Text("Guardian Mobile") },
-                        keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Phone),
-                        singleLine = true,
-                        modifier = Modifier
-                            .weight(1f)
-                            .testTag("register_dialog_mobile_input")
-                    )
-                    OutlinedTextField(
-                        value = secondMobile,
-                        onValueChange = { secondMobile = it },
-                        label = { Text("Second Mobile") },
-                        keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Phone),
-                        singleLine = true,
-                        modifier = Modifier
-                            .weight(1f)
-                            .testTag("register_dialog_second_mobile_input")
-                    )
-                }
-
-                OutlinedTextField(
-                    value = address,
-                    onValueChange = { address = it },
-                    label = { Text("Residential Address") },
-                    maxLines = 2,
-                    modifier = Modifier.fillMaxWidth()
                 )
-
-                OutlinedTextField(
-                    value = previousSchool,
-                    onValueChange = { previousSchool = it },
-                    label = { Text("Previous School") },
-                    singleLine = true,
-                    modifier = Modifier.fillMaxWidth()
-                )
-
-                OutlinedTextField(
-                    value = siblingGroupId,
-                    onValueChange = { siblingGroupId = it },
-                    label = { Text("Sibling Family Code (optional)") },
-                    placeholder = { Text("e.g., FAM-SHARMA or link via Siblings button") },
-                    singleLine = true,
-                    modifier = Modifier.fillMaxWidth()
-                )
-
-                HorizontalDivider()
-
-                val schoolRoutes = remember(uiState.transportRoutes, uiState.activeSchoolDocId) {
-                    uiState.transportRoutes.filter { it.schoolId == uiState.activeSchoolDocId && it.active }
-                }
-                val pickedRoute = remember(schoolRoutes, transportRouteId) {
-                    schoolRoutes.firstOrNull { it.id == transportRouteId }
-                }
-                val isOverCapacity = remember(pickedRoute, allSchoolStudents, existingStudent?.id) {
-                    val targetId = existingStudent?.id ?: -1L
-                    pickedRoute != null && TransportEngine.willExceedCapacity(
-                        route = pickedRoute,
-                        currentStudents = allSchoolStudents,
-                        additionalStudentIds = if (targetId > 0L) setOf(targetId) else setOf(-999999L)
+                if (photoBase64.isNotBlank()) {
+                    GlassButton(
+                        text = "Remove Photo",
+                        variant = GlassButtonVariant.Text,
+                        isDestructive = true,
+                        onClick = { photoBase64 = "" }
                     )
                 }
-
-                StudentRegisterTransportSection(
-                    isHindi = isHindi,
-                    usesTransport = usesTransport,
-                    onUsesTransportChange = { checked ->
-                        usesTransport = checked
-                        if (checked && transportStartMonth.isBlank()) {
-                            transportStartMonth = defaultStartMonth
-                        }
-                    },
-                    routes = schoolRoutes,
-                    allSchoolStudents = allSchoolStudents,
-                    existingStudentId = existingStudent?.id,
-                    selectedRouteId = transportRouteId,
-                    selectedStopId = transportStopId,
-                    selectedStopName = transportStopName,
-                    routeDisplayFallback = transportRouteName,
-                    onRouteDisplayFallbackChange = { transportRouteName = it },
-                    selectedTripType = transportTripType,
-                    selectedStartMonth = transportStartMonth,
-                    selectedEndMonth = transportEndMonth,
-                    chargedMonths = chargedMonths,
-                    amountText = transportAmountText,
-                    onAmountTextChange = { transportAmountText = it },
-                    feeOverridden = transportFeeOverridden,
-                    overrideRemark = transportOverrideRemark,
-                    onOverrideRemarkChange = { transportOverrideRemark = it },
-                    overCapacityAcknowledged = overCapacityAcknowledged,
-                    onOverCapacityAcknowledgedChange = { overCapacityAcknowledged = it },
-                    onSelectRoute = { rt ->
-                        transportRouteId = rt.id
-                        overCapacityAcknowledged = false
-                        val firstStop = rt.stops.firstOrNull()
-                        transportStopId = firstStop?.stopId.orEmpty()
-                        transportStopName = firstStop?.stopName.orEmpty()
-                        transportRouteName = if (!firstStop?.stopName.isNullOrBlank()) {
-                            "${rt.routeName} - ${firstStop!!.stopName}"
-                        } else rt.routeName
-                        if (!transportFeeOverridden) {
-                            val computed = rt.effectiveFeeFor(
-                                stopId = transportStopId,
-                                stopName = transportStopName,
-                                tripType = transportTripType
-                            )
-                            transportAmountText = computed.toString()
-                        }
-                    },
-                    onSelectStop = { rt, st ->
-                        transportStopId = st.stopId
-                        transportStopName = st.stopName
-                        transportRouteName = "${rt.routeName} - ${st.stopName}"
-                        if (!transportFeeOverridden) {
-                            val computed = rt.effectiveFeeFor(
-                                stopId = st.stopId,
-                                stopName = st.stopName,
-                                tripType = transportTripType
-                            )
-                            transportAmountText = computed.toString()
-                        }
-                    },
-                    onSelectTripType = { trip ->
-                        transportTripType = trip
-                        if (!transportFeeOverridden && pickedRoute != null) {
-                            val computed = pickedRoute.effectiveFeeFor(
-                                stopId = transportStopId,
-                                stopName = transportStopName,
-                                tripType = trip
-                            )
-                            transportAmountText = computed.toString()
-                        }
-                    },
-                    onSelectStartMonth = { transportStartMonth = it },
-                    onSelectEndMonth = { transportEndMonth = it },
-                    onToggleOverride = { ov ->
-                        transportFeeOverridden = ov
-                        if (!ov && pickedRoute != null) {
-                            val computed = pickedRoute.effectiveFeeFor(
-                                stopId = transportStopId,
-                                stopName = transportStopName,
-                                tripType = transportTripType
-                            )
-                            transportAmountText = computed.toString()
-                            transportOverrideRemark = ""
-                        }
-                    },
-                    onResetToRouteFee = {
-                        if (pickedRoute != null) {
-                            val computed = pickedRoute.effectiveFeeFor(
-                                stopId = transportStopId,
-                                stopName = transportStopName,
-                                tripType = transportTripType
-                            )
-                            transportAmountText = computed.toString()
-                        }
-                        transportFeeOverridden = false
-                        transportOverrideRemark = ""
-                    },
-                    canNavigateToTransport = uiState.canViewTransport,
-                    onCreateRouteShortcut = onNavigateToTransport
-                )
-            }
-        },
-        confirmButton = {
-            Button(
-                onClick = {
-                    val cleanName = name.trim()
-                    val cleanAdm = admNo.trim()
-                    if (cleanName.isBlank() || cleanAdm.isBlank()) {
-                        errorMsg = "Student Name and Admission Number are required."
-                        return@Button
-                    }
-                    val transportAmt = if (usesTransport) {
-                        transportAmountText.toIntOrNull() ?: 0
-                    } else {
-                        0
-                    }
-                    if (usesTransport && transportAmt < 0) {
-                        errorMsg = "Transport monthly amount cannot be negative."
-                        return@Button
-                    }
-                    if (usesTransport && transportFeeOverridden && transportOverrideRemark.trim().isEmpty()) {
-                        errorMsg = "Please enter an override remark (or reset to route fee)."
-                        return@Button
-                    }
-                    val schoolRoutes = uiState.transportRoutes.filter { it.schoolId == uiState.activeSchoolDocId && it.active }
-                    val pickedRoute = schoolRoutes.firstOrNull { it.id == transportRouteId }
-                    if (usesTransport && pickedRoute != null) {
-                        val targetId = existingStudent?.id ?: -999999L
-                        val wouldExceed = TransportEngine.willExceedCapacity(pickedRoute, allSchoolStudents, setOf(targetId))
-                        if (wouldExceed && !overCapacityAcknowledged) {
-                            errorMsg = "Route '${pickedRoute.routeName}' seats are full. Tick 'Confirm over-capacity assignment' to proceed."
-                            return@Button
-                        }
-                    }
-                    val clsEntity = uiState.classEntityForName(className, uiState.activeSchool.id)
-                    val studentToSave = (existingStudent ?: StudentEntity(
-                        schoolId = uiState.activeSchool.id,
-                        session = uiState.filter.session,
-                        classId = clsEntity?.id ?: 0L,
-                        className = className.trim(),
-                        section = section.trim().uppercase().ifBlank { "A" },
-                        rollNo = rollNoText.toIntOrNull()?.coerceAtLeast(1) ?: 1,
-                        name = cleanName,
-                        fatherName = fatherName.trim(),
-                        motherName = motherName.trim(),
-                        mobile = mobile.trim(),
-                        address = address.trim(),
-                        dob = dob.trim(),
-                        admNo = cleanAdm
-                    )).copy(
-                        schoolId = existingStudent?.schoolId ?: uiState.activeSchool.id,
-                        session = existingStudent?.session ?: uiState.filter.session,
-                        classId = clsEntity?.id ?: existingStudent?.classId ?: 0L,
-                        className = className.trim(),
-                        section = section.trim().uppercase().ifBlank { "A" },
-                        rollNo = rollNoText.toIntOrNull()?.coerceAtLeast(1) ?: 1,
-                        name = cleanName,
-                        fatherName = fatherName.trim(),
-                        motherName = motherName.trim(),
-                        mobile = mobile.trim(),
-                        secondMobile = secondMobile.trim(),
-                        address = address.trim(),
-                        dob = dob.trim(),
-                        admNo = cleanAdm,
-                        admissionDate = admissionDate.trim(),
-                        previousSchool = previousSchool.trim(),
-                        siblingGroupId = siblingGroupId.trim(),
-                        usesTransport = usesTransport,
-                        transportRouteId = if (usesTransport) transportRouteId.trim() else "",
-                        transportStopId = if (usesTransport) transportStopId.trim() else "",
-                        transportStopName = if (usesTransport) transportStopName.trim() else "",
-                        transportRouteName = if (usesTransport) transportRouteName.trim() else "",
-                        transportTripType = if (usesTransport) transportTripType.wireValue else TransportTripType.BOTH_WAYS.wireValue,
-                        transportMonthlyAmount = if (usesTransport) transportAmt else 0,
-                        transportStartMonth = if (usesTransport) transportStartMonth.trim().ifBlank { defaultStartMonth } else "",
-                        transportEndMonth = if (usesTransport) transportEndMonth.trim() else "",
-                        transportFeeOverridden = if (usesTransport) transportFeeOverridden else false,
-                        transportOverrideRemark = if (usesTransport && transportFeeOverridden) transportOverrideRemark.trim() else "",
-                        photoBase64 = photoBase64,
-                        isSample = false
-                    )
-                    viewModel.saveStudent(studentToSave) { ok, err ->
-                        if (ok) {
-                            onDismiss()
-                        } else {
-                            errorMsg = err
-                        }
-                    }
-                },
-                modifier = Modifier.testTag("register_dialog_save_button")
-            ) {
-                Text("Save Student")
-            }
-        },
-        dismissButton = {
-            TextButton(onClick = onDismiss) {
-                Text("Cancel")
             }
         }
-    )
+
+        CollapsibleGlassSection(
+            title = "Student & Class Details",
+            initiallyExpanded = true
+        ) {
+            GlassTextField(
+                value = name,
+                onValueChange = { name = it },
+                label = "Student Full Name *",
+                singleLine = true,
+                modifier = Modifier.testTag("register_dialog_name_input")
+            )
+
+            BoxWithConstraints(modifier = Modifier.fillMaxWidth()) {
+                val tight = AdaptiveLayoutRules.isTightLayout(maxWidth, androidx.compose.ui.platform.LocalDensity.current.fontScale)
+                if (tight) {
+                    Column(verticalArrangement = Arrangement.spacedBy(spacing.sm)) {
+                        GlassTextField(
+                            value = admNo,
+                            onValueChange = { admNo = it },
+                            label = "Admission No. *",
+                            singleLine = true,
+                            modifier = Modifier.testTag("register_dialog_admno_input")
+                        )
+                        GlassTextField(
+                            value = admissionDate,
+                            onValueChange = { admissionDate = it },
+                            label = "Admission Date",
+                            placeholder = "YYYY-MM-DD",
+                            singleLine = true
+                        )
+                    }
+                } else {
+                    Row(horizontalArrangement = Arrangement.spacedBy(spacing.sm), modifier = Modifier.fillMaxWidth()) {
+                        Box(modifier = Modifier.weight(1f)) {
+                            GlassTextField(
+                                value = admNo,
+                                onValueChange = { admNo = it },
+                                label = "Admission No. *",
+                                singleLine = true,
+                                modifier = Modifier.testTag("register_dialog_admno_input")
+                            )
+                        }
+                        Box(modifier = Modifier.weight(1f)) {
+                            GlassTextField(
+                                value = admissionDate,
+                                onValueChange = { admissionDate = it },
+                                label = "Admission Date",
+                                placeholder = "YYYY-MM-DD",
+                                singleLine = true
+                            )
+                        }
+                    }
+                }
+            }
+
+            Text("Class *", style = MaterialTheme.typography.labelMedium, fontWeight = FontWeight.SemiBold, color = colors.textPrimary)
+            FlowRow(
+                modifier = Modifier.fillMaxWidth(),
+                horizontalArrangement = Arrangement.spacedBy(spacing.xs),
+                verticalArrangement = Arrangement.spacedBy(spacing.xs)
+            ) {
+                uiState.activeSchoolClassNames.forEach { cls ->
+                    GlassChip(
+                        label = cls,
+                        selected = className.equals(cls, ignoreCase = true),
+                        onClick = { className = cls }
+                    )
+                }
+            }
+
+            BoxWithConstraints(modifier = Modifier.fillMaxWidth()) {
+                val tight = AdaptiveLayoutRules.isTightLayout(maxWidth, androidx.compose.ui.platform.LocalDensity.current.fontScale)
+                if (tight) {
+                    Column(verticalArrangement = Arrangement.spacedBy(spacing.sm)) {
+                        Row(horizontalArrangement = Arrangement.spacedBy(spacing.sm), modifier = Modifier.fillMaxWidth()) {
+                            Box(modifier = Modifier.weight(1f)) {
+                                GlassTextField(
+                                    value = section,
+                                    onValueChange = { section = it.uppercase() },
+                                    label = "Section *",
+                                    singleLine = true
+                                )
+                            }
+                            Box(modifier = Modifier.weight(1f)) {
+                                GlassTextField(
+                                    value = rollNoText,
+                                    onValueChange = { rollNoText = it.filter { ch -> ch.isDigit() } },
+                                    label = "Roll No. *",
+                                    keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number),
+                                    singleLine = true
+                                )
+                            }
+                        }
+                        GlassTextField(
+                            value = dob,
+                            onValueChange = { dob = it },
+                            label = "Date of Birth",
+                            placeholder = "DD/MM/YYYY",
+                            singleLine = true
+                        )
+                    }
+                } else {
+                    Row(horizontalArrangement = Arrangement.spacedBy(spacing.sm), modifier = Modifier.fillMaxWidth()) {
+                        Box(modifier = Modifier.weight(1f)) {
+                            GlassTextField(
+                                value = section,
+                                onValueChange = { section = it.uppercase() },
+                                label = "Section *",
+                                singleLine = true
+                            )
+                        }
+                        Box(modifier = Modifier.weight(1f)) {
+                            GlassTextField(
+                                value = rollNoText,
+                                onValueChange = { rollNoText = it.filter { ch -> ch.isDigit() } },
+                                label = "Roll No. *",
+                                keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number),
+                                singleLine = true
+                            )
+                        }
+                        Box(modifier = Modifier.weight(1.3f)) {
+                            GlassTextField(
+                                value = dob,
+                                onValueChange = { dob = it },
+                                label = "Date of Birth",
+                                placeholder = "DD/MM/YYYY",
+                                singleLine = true
+                            )
+                        }
+                    }
+                }
+            }
+        }
+
+        CollapsibleGlassSection(
+            title = "Guardian, Contact & Family",
+            initiallyExpanded = true
+        ) {
+            BoxWithConstraints(modifier = Modifier.fillMaxWidth()) {
+                val tight = AdaptiveLayoutRules.isTightLayout(maxWidth, androidx.compose.ui.platform.LocalDensity.current.fontScale)
+                if (tight) {
+                    Column(verticalArrangement = Arrangement.spacedBy(spacing.sm)) {
+                        GlassTextField(
+                            value = fatherName,
+                            onValueChange = { fatherName = it },
+                            label = "Father Name",
+                            singleLine = true,
+                            modifier = Modifier.testTag("register_dialog_father_input")
+                        )
+                        GlassTextField(
+                            value = motherName,
+                            onValueChange = { motherName = it },
+                            label = "Mother Name",
+                            singleLine = true,
+                            modifier = Modifier.testTag("register_dialog_mother_input")
+                        )
+                        GlassTextField(
+                            value = mobile,
+                            onValueChange = { mobile = it },
+                            label = "Guardian Mobile",
+                            keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Phone),
+                            singleLine = true,
+                            modifier = Modifier.testTag("register_dialog_mobile_input")
+                        )
+                        GlassTextField(
+                            value = secondMobile,
+                            onValueChange = { secondMobile = it },
+                            label = "Second Mobile",
+                            keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Phone),
+                            singleLine = true,
+                            modifier = Modifier.testTag("register_dialog_second_mobile_input")
+                        )
+                    }
+                } else {
+                    Column(verticalArrangement = Arrangement.spacedBy(spacing.sm)) {
+                        Row(horizontalArrangement = Arrangement.spacedBy(spacing.sm), modifier = Modifier.fillMaxWidth()) {
+                            Box(modifier = Modifier.weight(1f)) {
+                                GlassTextField(
+                                    value = fatherName,
+                                    onValueChange = { fatherName = it },
+                                    label = "Father Name",
+                                    singleLine = true,
+                                    modifier = Modifier.testTag("register_dialog_father_input")
+                                )
+                            }
+                            Box(modifier = Modifier.weight(1f)) {
+                                GlassTextField(
+                                    value = motherName,
+                                    onValueChange = { motherName = it },
+                                    label = "Mother Name",
+                                    singleLine = true,
+                                    modifier = Modifier.testTag("register_dialog_mother_input")
+                                )
+                            }
+                        }
+                        Row(horizontalArrangement = Arrangement.spacedBy(spacing.sm), modifier = Modifier.fillMaxWidth()) {
+                            Box(modifier = Modifier.weight(1f)) {
+                                GlassTextField(
+                                    value = mobile,
+                                    onValueChange = { mobile = it },
+                                    label = "Guardian Mobile",
+                                    keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Phone),
+                                    singleLine = true,
+                                    modifier = Modifier.testTag("register_dialog_mobile_input")
+                                )
+                            }
+                            Box(modifier = Modifier.weight(1f)) {
+                                GlassTextField(
+                                    value = secondMobile,
+                                    onValueChange = { secondMobile = it },
+                                    label = "Second Mobile",
+                                    keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Phone),
+                                    singleLine = true,
+                                    modifier = Modifier.testTag("register_dialog_second_mobile_input")
+                                )
+                            }
+                        }
+                    }
+                }
+            }
+
+            GlassTextField(
+                value = address,
+                onValueChange = { address = it },
+                label = "Residential Address",
+                singleLine = false,
+                maxLines = 2
+            )
+
+            GlassTextField(
+                value = previousSchool,
+                onValueChange = { previousSchool = it },
+                label = "Previous School",
+                singleLine = true
+            )
+
+            GlassTextField(
+                value = siblingGroupId,
+                onValueChange = { siblingGroupId = it },
+                label = "Sibling Family Code (optional)",
+                placeholder = "e.g., FAM-SHARMA or link via Siblings button",
+                singleLine = true
+            )
+        }
+
+        val schoolRoutes = remember(uiState.transportRoutes, uiState.activeSchoolDocId) {
+            uiState.transportRoutes.filter { it.schoolId == uiState.activeSchoolDocId && it.active }
+        }
+        val pickedRoute = remember(schoolRoutes, transportRouteId) {
+            schoolRoutes.firstOrNull { it.id == transportRouteId }
+        }
+
+        CollapsibleGlassSection(
+            title = "School Transport",
+            initiallyExpanded = usesTransport || focusTransportSection
+        ) {
+            StudentRegisterTransportSection(
+                isHindi = isHindi,
+                usesTransport = usesTransport,
+                onUsesTransportChange = { checked ->
+                    usesTransport = checked
+                    if (checked && transportStartMonth.isBlank()) {
+                        transportStartMonth = defaultStartMonth
+                    }
+                },
+                routes = schoolRoutes,
+                allSchoolStudents = allSchoolStudents,
+                existingStudentId = existingStudent?.id,
+                selectedRouteId = transportRouteId,
+                selectedStopId = transportStopId,
+                selectedStopName = transportStopName,
+                routeDisplayFallback = transportRouteName,
+                onRouteDisplayFallbackChange = { transportRouteName = it },
+                selectedTripType = transportTripType,
+                selectedStartMonth = transportStartMonth,
+                selectedEndMonth = transportEndMonth,
+                chargedMonths = chargedMonths,
+                amountText = transportAmountText,
+                onAmountTextChange = { transportAmountText = it },
+                feeOverridden = transportFeeOverridden,
+                overrideRemark = transportOverrideRemark,
+                onOverrideRemarkChange = { transportOverrideRemark = it },
+                overCapacityAcknowledged = overCapacityAcknowledged,
+                onOverCapacityAcknowledgedChange = { overCapacityAcknowledged = it },
+                onSelectRoute = { rt ->
+                    transportRouteId = rt.id
+                    overCapacityAcknowledged = false
+                    val firstStop = rt.stops.firstOrNull()
+                    transportStopId = firstStop?.stopId.orEmpty()
+                    transportStopName = firstStop?.stopName.orEmpty()
+                    transportRouteName = if (!firstStop?.stopName.isNullOrBlank()) {
+                        "${rt.routeName} - ${firstStop!!.stopName}"
+                    } else rt.routeName
+                    if (!transportFeeOverridden) {
+                        val computed = rt.effectiveFeeFor(
+                            stopId = transportStopId,
+                            stopName = transportStopName,
+                            tripType = transportTripType
+                        )
+                        transportAmountText = computed.toString()
+                    }
+                },
+                onSelectStop = { rt, st ->
+                    transportStopId = st.stopId
+                    transportStopName = st.stopName
+                    transportRouteName = "${rt.routeName} - ${st.stopName}"
+                    if (!transportFeeOverridden) {
+                        val computed = rt.effectiveFeeFor(
+                            stopId = st.stopId,
+                            stopName = st.stopName,
+                            tripType = transportTripType
+                        )
+                        transportAmountText = computed.toString()
+                    }
+                },
+                onSelectTripType = { trip ->
+                    transportTripType = trip
+                    if (!transportFeeOverridden && pickedRoute != null) {
+                        val computed = pickedRoute.effectiveFeeFor(
+                            stopId = transportStopId,
+                            stopName = transportStopName,
+                            tripType = trip
+                        )
+                        transportAmountText = computed.toString()
+                    }
+                },
+                onSelectStartMonth = { transportStartMonth = it },
+                onSelectEndMonth = { transportEndMonth = it },
+                onToggleOverride = { ov ->
+                    transportFeeOverridden = ov
+                    if (!ov && pickedRoute != null) {
+                        val computed = pickedRoute.effectiveFeeFor(
+                            stopId = transportStopId,
+                            stopName = transportStopName,
+                            tripType = transportTripType
+                        )
+                        transportAmountText = computed.toString()
+                        transportOverrideRemark = ""
+                    }
+                },
+                onResetToRouteFee = {
+                    if (pickedRoute != null) {
+                        val computed = pickedRoute.effectiveFeeFor(
+                            stopId = transportStopId,
+                            stopName = transportStopName,
+                            tripType = transportTripType
+                        )
+                        transportAmountText = computed.toString()
+                    }
+                    transportFeeOverridden = false
+                    transportOverrideRemark = ""
+                },
+                canNavigateToTransport = uiState.canViewTransport,
+                onCreateRouteShortcut = onNavigateToTransport
+            )
+        }
+    }
 }
 
 @OptIn(ExperimentalLayoutApi::class)
@@ -1994,21 +2045,28 @@ internal fun StudentRegisterTransportSection(
     onCreateRouteShortcut: () -> Unit,
     modifier: Modifier = Modifier
 ) {
+    val colors = AppTheme.colors
+    val spacing = AppTheme.spacing
+    val radii = AppTheme.radii
+
     Column(
         modifier = modifier
             .fillMaxWidth()
             .testTag("register_transport_section"),
-        verticalArrangement = Arrangement.spacedBy(8.dp)
+        verticalArrangement = Arrangement.spacedBy(spacing.sm)
     ) {
         Row(
-            modifier = Modifier.fillMaxWidth(),
+            modifier = Modifier
+                .fillMaxWidth()
+                .heightIn(min = 48.dp),
             verticalAlignment = Alignment.CenterVertically,
             horizontalArrangement = Arrangement.SpaceBetween
         ) {
             Column(modifier = Modifier.weight(1f)) {
                 Text(
                     text = p10Label(isHindi, "स्कूल वाहन (Transport)", "Uses School Transport"),
-                    fontWeight = FontWeight.SemiBold
+                    fontWeight = FontWeight.SemiBold,
+                    color = colors.textPrimary
                 )
                 Text(
                     text = p10Label(
@@ -2017,7 +2075,7 @@ internal fun StudentRegisterTransportSection(
                         "Adds monthly Transport fee column for this student"
                     ),
                     style = MaterialTheme.typography.bodySmall,
-                    color = MaterialTheme.colorScheme.onSurfaceVariant
+                    color = colors.textSecondary
                 )
             }
             Switch(
@@ -2029,16 +2087,17 @@ internal fun StudentRegisterTransportSection(
 
         if (usesTransport) {
             if (routes.isEmpty()) {
-                Surface(
-                    shape = RoundedCornerShape(10.dp),
-                    color = Color(0xFFFFF8E1),
+                GlassSurface(
+                    shape = RoundedCornerShape(radii.md),
+                    intensity = GlassIntensity.Subtle,
+                    tintOverride = colors.warningMoneyDueContainer,
                     modifier = Modifier
                         .fillMaxWidth()
                         .testTag("register_no_routes_banner")
                 ) {
                     Column(
-                        modifier = Modifier.padding(10.dp),
-                        verticalArrangement = Arrangement.spacedBy(6.dp)
+                        modifier = Modifier.padding(spacing.md),
+                        verticalArrangement = Arrangement.spacedBy(spacing.xs)
                     ) {
                         Text(
                             text = p10Label(
@@ -2048,18 +2107,17 @@ internal fun StudentRegisterTransportSection(
                             ),
                             style = MaterialTheme.typography.bodySmall,
                             fontWeight = FontWeight.SemiBold,
-                            color = Color(0xFFE65100)
+                            color = colors.warningMoneyDue
                         )
                         if (canNavigateToTransport) {
-                            OutlinedButton(
+                            GlassButton(
+                                text = p10Label(isHindi, "रूट बनाएं (Transport खोलें)", "Create Transport Route"),
+                                variant = GlassButtonVariant.Secondary,
                                 onClick = onCreateRouteShortcut,
                                 modifier = Modifier
                                     .fillMaxWidth()
-                                    .heightIn(min = 48.dp)
                                     .testTag("register_create_route_shortcut")
-                            ) {
-                                Text(p10Label(isHindi, "रूट बनाएं (Transport खोलें)", "Create Transport Route"))
-                            }
+                            )
                         }
                     }
                 }
@@ -2068,21 +2126,20 @@ internal fun StudentRegisterTransportSection(
                 Text(
                     text = p10Label(isHindi, "रूट चुनें *", "Select Transport Route *"),
                     style = MaterialTheme.typography.labelMedium,
-                    color = MaterialTheme.colorScheme.primary,
+                    color = colors.primaryAccent,
                     fontWeight = FontWeight.SemiBold
                 )
                 FlowRow(
                     modifier = Modifier.fillMaxWidth(),
-                    horizontalArrangement = Arrangement.spacedBy(6.dp),
-                    verticalArrangement = Arrangement.spacedBy(4.dp)
+                    horizontalArrangement = Arrangement.spacedBy(spacing.xs),
+                    verticalArrangement = Arrangement.spacedBy(spacing.xs)
                 ) {
                     routes.forEach { rt ->
                         val seatsUsed = allSchoolStudents.count { TransportEngine.studentMatchesRoute(it, rt) }
-                        FilterChip(
+                        GlassChip(
+                            label = "${rt.routeName} (₹${rt.monthlyFeeRs} • $seatsUsed/${rt.seatCapacity})",
                             selected = selectedRouteId == rt.id,
-                            onClick = { onSelectRoute(rt) },
-                            label = { Text("${rt.routeName} (₹${rt.monthlyFeeRs} • $seatsUsed/${rt.seatCapacity})") },
-                            modifier = Modifier.heightIn(min = 48.dp)
+                            onClick = { onSelectRoute(rt) }
                         )
                     }
                 }
@@ -2095,12 +2152,13 @@ internal fun StudentRegisterTransportSection(
                     }
                     val wouldExceed = TransportEngine.willExceedCapacity(pickedRoute, allSchoolStudents, targetIds)
                     if (wouldExceed) {
-                        Surface(
-                            shape = RoundedCornerShape(8.dp),
-                            color = Color(0xFFFFEBEE),
+                        GlassSurface(
+                            shape = RoundedCornerShape(radii.sm),
+                            intensity = GlassIntensity.Subtle,
+                            tintOverride = colors.negativeAmountContainer,
                             modifier = Modifier.fillMaxWidth()
                         ) {
-                            Column(modifier = Modifier.padding(8.dp)) {
+                            Column(modifier = Modifier.padding(spacing.sm)) {
                                 Text(
                                     text = p10Label(
                                         isHindi,
@@ -2108,17 +2166,21 @@ internal fun StudentRegisterTransportSection(
                                         "⚠ Seats on '${pickedRoute.routeName}' (${pickedRoute.seatCapacity}) are full."
                                     ),
                                     style = MaterialTheme.typography.bodySmall,
-                                    color = Color(0xFFB71C1C),
+                                    color = colors.negativeAmount,
                                     fontWeight = FontWeight.SemiBold
                                 )
-                                Row(verticalAlignment = Alignment.CenterVertically) {
+                                Row(
+                                    verticalAlignment = Alignment.CenterVertically,
+                                    modifier = Modifier.heightIn(min = 48.dp)
+                                ) {
                                     Checkbox(
                                         checked = overCapacityAcknowledged,
                                         onCheckedChange = onOverCapacityAcknowledgedChange
                                     )
                                     Text(
                                         text = p10Label(isHindi, "क्षमता से अधिक जोड़ने की पुष्टि करें", "Confirm over-capacity assignment"),
-                                        style = MaterialTheme.typography.labelSmall
+                                        style = MaterialTheme.typography.labelSmall,
+                                        color = colors.textPrimary
                                     )
                                 }
                             }
@@ -2129,12 +2191,13 @@ internal fun StudentRegisterTransportSection(
                         Text(
                             text = p10Label(isHindi, "स्टॉप चुनें", "Select Stop"),
                             style = MaterialTheme.typography.labelMedium,
-                            fontWeight = FontWeight.SemiBold
+                            fontWeight = FontWeight.SemiBold,
+                            color = colors.textPrimary
                         )
                         FlowRow(
                             modifier = Modifier.fillMaxWidth(),
-                            horizontalArrangement = Arrangement.spacedBy(6.dp),
-                            verticalArrangement = Arrangement.spacedBy(4.dp)
+                            horizontalArrangement = Arrangement.spacedBy(spacing.xs),
+                            verticalArrangement = Arrangement.spacedBy(spacing.xs)
                         ) {
                             pickedRoute.stops.forEach { st ->
                                 val stopFee = pickedRoute.effectiveFeeFor(
@@ -2144,58 +2207,54 @@ internal fun StudentRegisterTransportSection(
                                 )
                                 val isSel = (selectedStopId.isNotBlank() && st.stopId == selectedStopId) ||
                                     selectedStopName.equals(st.stopName, ignoreCase = true)
-                                FilterChip(
+                                GlassChip(
+                                    label = "${st.stopName} (₹$stopFee)",
                                     selected = isSel,
-                                    onClick = { onSelectStop(pickedRoute, st) },
-                                    label = { Text("${st.stopName} (₹$stopFee)") },
-                                    modifier = Modifier.heightIn(min = 48.dp)
+                                    onClick = { onSelectStop(pickedRoute, st) }
                                 )
                             }
                         }
                     }
                 }
 
-                // Trip type selector
                 Text(
                     text = p10Label(isHindi, "यात्रा प्रकार", "Trip Type"),
                     style = MaterialTheme.typography.labelMedium,
-                    fontWeight = FontWeight.SemiBold
+                    fontWeight = FontWeight.SemiBold,
+                    color = colors.textPrimary
                 )
                 FlowRow(
                     modifier = Modifier.fillMaxWidth(),
-                    horizontalArrangement = Arrangement.spacedBy(6.dp),
-                    verticalArrangement = Arrangement.spacedBy(4.dp)
+                    horizontalArrangement = Arrangement.spacedBy(spacing.xs),
+                    verticalArrangement = Arrangement.spacedBy(spacing.xs)
                 ) {
                     TransportTripType.entries.forEach { trip ->
-                        FilterChip(
+                        GlassChip(
+                            label = if (isHindi) trip.labelHi else trip.labelEn,
                             selected = selectedTripType == trip,
                             onClick = { onSelectTripType(trip) },
-                            label = { Text(if (isHindi) trip.labelHi else trip.labelEn) },
-                            modifier = Modifier
-                                .heightIn(min = 48.dp)
-                                .testTag("register_trip_${trip.wireValue}")
+                            modifier = Modifier.testTag("register_trip_${trip.wireValue}")
                         )
                     }
                 }
 
-                // Start & End Months
                 Text(
                     text = p10Label(isHindi, "शुरुआती महीना (Start Month)", "Start Month *"),
                     style = MaterialTheme.typography.labelMedium,
-                    fontWeight = FontWeight.SemiBold
+                    fontWeight = FontWeight.SemiBold,
+                    color = colors.textPrimary
                 )
                 Row(
                     modifier = Modifier
                         .fillMaxWidth()
                         .horizontalScroll(rememberScrollState()),
-                    horizontalArrangement = Arrangement.spacedBy(6.dp)
+                    horizontalArrangement = Arrangement.spacedBy(spacing.xs)
                 ) {
                     chargedMonths.forEach { m ->
-                        FilterChip(
+                        GlassChip(
+                            label = m,
                             selected = selectedStartMonth.equals(m, ignoreCase = true),
-                            onClick = { onSelectStartMonth(m) },
-                            label = { Text(m) },
-                            modifier = Modifier.heightIn(min = 48.dp)
+                            onClick = { onSelectStartMonth(m) }
                         )
                     }
                 }
@@ -2203,26 +2262,25 @@ internal fun StudentRegisterTransportSection(
                 Text(
                     text = p10Label(isHindi, "समाप्ति महीना (वैकल्पिक)", "End Month (Optional)"),
                     style = MaterialTheme.typography.labelMedium,
-                    fontWeight = FontWeight.SemiBold
+                    fontWeight = FontWeight.SemiBold,
+                    color = colors.textPrimary
                 )
                 Row(
                     modifier = Modifier
                         .fillMaxWidth()
                         .horizontalScroll(rememberScrollState()),
-                    horizontalArrangement = Arrangement.spacedBy(6.dp)
+                    horizontalArrangement = Arrangement.spacedBy(spacing.xs)
                 ) {
-                    FilterChip(
+                    GlassChip(
+                        label = p10Label(isHindi, "पूरा सत्र", "Full Session"),
                         selected = selectedEndMonth.isBlank(),
-                        onClick = { onSelectEndMonth("") },
-                        label = { Text(p10Label(isHindi, "पूरा सत्र", "Full Session")) },
-                        modifier = Modifier.heightIn(min = 48.dp)
+                        onClick = { onSelectEndMonth("") }
                     )
                     chargedMonths.forEach { m ->
-                        FilterChip(
+                        GlassChip(
+                            label = m,
                             selected = selectedEndMonth.equals(m, ignoreCase = true),
-                            onClick = { onSelectEndMonth(m) },
-                            label = { Text(m) },
-                            modifier = Modifier.heightIn(min = 48.dp)
+                            onClick = { onSelectEndMonth(m) }
                         )
                     }
                 }
@@ -2234,7 +2292,9 @@ internal fun StudentRegisterTransportSection(
                         tripType = selectedTripType
                     )
                     Row(
-                        modifier = Modifier.fillMaxWidth(),
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .heightIn(min = 48.dp),
                         verticalAlignment = Alignment.CenterVertically,
                         horizontalArrangement = Arrangement.SpaceBetween
                     ) {
@@ -2247,12 +2307,12 @@ internal fun StudentRegisterTransportSection(
                                 ),
                                 style = MaterialTheme.typography.bodySmall,
                                 fontWeight = FontWeight.SemiBold,
-                                color = MaterialTheme.colorScheme.primary
+                                color = colors.primaryAccent
                             )
                             Text(
                                 text = p10Label(isHindi, "व्यक्तिगत शुल्क बदलें (Override)", "Override Amount Manually"),
                                 style = MaterialTheme.typography.labelSmall,
-                                color = MaterialTheme.colorScheme.onSurfaceVariant
+                                color = colors.textSecondary
                             )
                         }
                         Switch(
@@ -2262,29 +2322,26 @@ internal fun StudentRegisterTransportSection(
                         )
                     }
                     if (feeOverridden) {
-                        OutlinedButton(
+                        GlassButton(
+                            text = p10Label(isHindi, "रूट फीस (₹$computedFee) पर रीसेट करें", "Reset to Route Fee (₹$computedFee)"),
+                            variant = GlassButtonVariant.Secondary,
                             onClick = onResetToRouteFee,
                             modifier = Modifier
                                 .fillMaxWidth()
-                                .heightIn(min = 48.dp)
                                 .testTag("register_transport_reset_fee_btn")
-                        ) {
-                            Text(p10Label(isHindi, "रूट फीस (₹$computedFee) पर रीसेट करें", "Reset to Route Fee (₹$computedFee)"))
-                        }
+                        )
                     }
                 }
             }
 
-            OutlinedTextField(
+            GlassTextField(
                 value = routeDisplayFallback,
                 onValueChange = onRouteDisplayFallbackChange,
-                label = { Text("Route / Stop Label") },
+                label = "Route / Stop Label",
                 singleLine = true,
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .testTag("register_dialog_route_input")
+                modifier = Modifier.testTag("register_dialog_route_input")
             )
-            OutlinedTextField(
+            GlassTextField(
                 value = amountText,
                 onValueChange = {
                     val digits = it.filter { ch -> ch.isDigit() }
@@ -2293,31 +2350,26 @@ internal fun StudentRegisterTransportSection(
                         onToggleOverride(true)
                     }
                 },
-                label = { Text("Monthly Rs. *") },
+                label = "Monthly Rs. *",
                 keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number),
                 singleLine = true,
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .testTag("register_dialog_transport_amount_input")
+                modifier = Modifier.testTag("register_dialog_transport_amount_input")
             )
-            if (feeOverridden || routes.isEmpty()) {
-                if (feeOverridden) {
-                    OutlinedTextField(
-                        value = overrideRemark,
-                        onValueChange = onOverrideRemarkChange,
-                        label = { Text("Override Remark *") },
-                        placeholder = { Text("e.g., Sibling discount / half-route concession") },
-                        singleLine = true,
-                        modifier = Modifier
-                            .fillMaxWidth()
-                            .testTag("register_transport_override_remark_input")
-                    )
-                }
+            if (feeOverridden) {
+                GlassTextField(
+                    value = overrideRemark,
+                    onValueChange = onOverrideRemarkChange,
+                    label = "Override Remark *",
+                    placeholder = "e.g., Sibling discount / half-route concession",
+                    singleLine = true,
+                    modifier = Modifier.testTag("register_transport_override_remark_input")
+                )
             }
         }
     }
 }
 
+@OptIn(ExperimentalLayoutApi::class)
 @Composable
 private fun StudentClassSectionChangeDialog(
     viewModel: SchoolViewModel,
@@ -2325,6 +2377,8 @@ private fun StudentClassSectionChangeDialog(
     availableClasses: List<String>,
     onDismiss: () -> Unit
 ) {
+    val colors = AppTheme.colors
+    val spacing = AppTheme.spacing
     var selectedClass by remember { mutableStateOf(student.className) }
     var selectedSection by remember { mutableStateOf(student.section.ifBlank { "A" }) }
     var rollNoText by remember { mutableStateOf(student.rollNo.toString()) }
@@ -2344,69 +2398,61 @@ private fun StudentClassSectionChangeDialog(
         }
     }
 
-    AlertDialog(
+    GlassDialog(
         onDismissRequest = onDismiss,
-        title = { Text("Change Class & Section • ${student.name}", fontWeight = FontWeight.Bold) },
-        text = {
-            Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
-                if (!errorMsg.isNullOrBlank()) {
-                    Text(errorMsg!!, color = MaterialTheme.colorScheme.error, style = MaterialTheme.typography.bodySmall)
-                }
-                Text("Current: Class ${student.className}-${student.section} (Roll ${student.rollNo})")
-                Text("New Class:", style = MaterialTheme.typography.labelMedium, fontWeight = FontWeight.SemiBold)
-                Row(
-                    modifier = Modifier
-                        .fillMaxWidth()
-                        .horizontalScroll(rememberScrollState()),
-                    horizontalArrangement = Arrangement.spacedBy(6.dp)
-                ) {
-                    availableClasses.forEach { cls ->
-                        FilterChip(
-                            selected = selectedClass.equals(cls, ignoreCase = true),
-                            onClick = { selectedClass = cls },
-                            label = { Text(cls) }
-                        )
-                    }
-                }
-                Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                    OutlinedTextField(
-                        value = selectedSection,
-                        onValueChange = { selectedSection = it.uppercase() },
-                        label = { Text("New Section") },
-                        singleLine = true,
-                        modifier = Modifier.weight(1f)
-                    )
-                    OutlinedTextField(
-                        value = rollNoText,
-                        onValueChange = { rollNoText = it.filter { ch -> ch.isDigit() } },
-                        label = { Text("New Roll No.") },
-                        keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number),
-                        singleLine = true,
-                        modifier = Modifier.weight(1f)
-                    )
-                }
+        title = "Change Class & Section",
+        subtitle = "${student.name} • Current: Class ${student.className}-${student.section} (Roll ${student.rollNo})",
+        confirmLabel = "Update Class / Section",
+        onConfirm = {
+            viewModel.changeStudentClassAndSection(
+                student = student,
+                newClassName = selectedClass,
+                newSection = selectedSection,
+                newRollNo = rollNoText.toIntOrNull() ?: student.rollNo
+            ) { ok, err ->
+                if (ok) onDismiss() else errorMsg = err
             }
         },
-        confirmButton = {
-            Button(
-                onClick = {
-                    viewModel.changeStudentClassAndSection(
-                        student = student,
-                        newClassName = selectedClass,
-                        newSection = selectedSection,
-                        newRollNo = rollNoText.toIntOrNull() ?: student.rollNo
-                    ) { ok, err ->
-                        if (ok) onDismiss() else errorMsg = err
-                    }
-                }
-            ) {
-                Text("Update Class / Section")
-            }
-        },
-        dismissButton = {
-            TextButton(onClick = onDismiss) { Text("Cancel") }
+        dismissLabel = "Cancel",
+        onDismiss = onDismiss
+    ) {
+        if (!errorMsg.isNullOrBlank()) {
+            Text(errorMsg!!, color = colors.negativeAmount, style = MaterialTheme.typography.bodySmall)
         }
-    )
+        Text("New Class:", style = MaterialTheme.typography.labelMedium, fontWeight = FontWeight.SemiBold, color = colors.textPrimary)
+        FlowRow(
+            modifier = Modifier.fillMaxWidth(),
+            horizontalArrangement = Arrangement.spacedBy(spacing.xs),
+            verticalArrangement = Arrangement.spacedBy(spacing.xs)
+        ) {
+            availableClasses.forEach { cls ->
+                GlassChip(
+                    label = cls,
+                    selected = selectedClass.equals(cls, ignoreCase = true),
+                    onClick = { selectedClass = cls }
+                )
+            }
+        }
+        Row(horizontalArrangement = Arrangement.spacedBy(spacing.sm), modifier = Modifier.fillMaxWidth()) {
+            Box(modifier = Modifier.weight(1f)) {
+                GlassTextField(
+                    value = selectedSection,
+                    onValueChange = { selectedSection = it.uppercase() },
+                    label = "New Section",
+                    singleLine = true
+                )
+            }
+            Box(modifier = Modifier.weight(1f)) {
+                GlassTextField(
+                    value = rollNoText,
+                    onValueChange = { rollNoText = it.filter { ch -> ch.isDigit() } },
+                    label = "New Roll No.",
+                    keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number),
+                    singleLine = true
+                )
+            }
+        }
+    }
 }
 
 @Composable
@@ -2415,6 +2461,7 @@ private fun StudentStatusChangeDialog(
     student: StudentEntity,
     onDismiss: () -> Unit
 ) {
+    val colors = AppTheme.colors
     val isCurrentlyActive = student.isActiveStatus
     var leftDate by remember {
         mutableStateOf(student.leftDate.ifBlank { Phase6DateUtils.todayIso() })
@@ -2422,73 +2469,59 @@ private fun StudentStatusChangeDialog(
     var leftReason by remember { mutableStateOf(student.leftReason) }
     var errorMsg by remember { mutableStateOf<String?>(null) }
 
-    AlertDialog(
+    GlassDialog(
         onDismissRequest = onDismiss,
-        title = {
-            Text(
-                if (isCurrentlyActive) "Mark Student as Left • ${student.name}" else "Reactivate Student • ${student.name}",
-                fontWeight = FontWeight.Bold
-            )
-        },
-        text = {
-            Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
-                if (!errorMsg.isNullOrBlank()) {
-                    Text(errorMsg!!, color = MaterialTheme.colorScheme.error, style = MaterialTheme.typography.bodySmall)
-                }
-                if (isCurrentlyActive) {
-                    Text(
-                        "Student record and past fee receipts/report cards are preserved safely.",
-                        style = MaterialTheme.typography.bodySmall,
-                        color = MaterialTheme.colorScheme.onSurfaceVariant
-                    )
-                    OutlinedTextField(
-                        value = leftDate,
-                        onValueChange = { leftDate = it },
-                        label = { Text("Date Left (YYYY-MM-DD) *") },
-                        singleLine = true,
-                        modifier = Modifier
-                            .fillMaxWidth()
-                            .testTag("register_status_left_date_input")
-                    )
-                    OutlinedTextField(
-                        value = leftReason,
-                        onValueChange = { leftReason = it },
-                        label = { Text("Reason for Leaving *") },
-                        placeholder = { Text("e.g., TC issued, family relocated, completed schooling") },
-                        modifier = Modifier
-                            .fillMaxWidth()
-                            .testTag("register_status_left_reason_input")
-                    )
-                } else {
-                    Text(
-                        "Currently marked as Left on ${student.leftDate} (${student.leftReason}). Reactivating will mark ${student.name} as Active again.",
-                        style = MaterialTheme.typography.bodyMedium
-                    )
-                }
+        title = if (isCurrentlyActive) "Mark Student as Left" else "Reactivate Student",
+        subtitle = student.name,
+        confirmLabel = if (isCurrentlyActive) "Confirm Left" else "Reactivate Student",
+        isDestructiveConfirm = isCurrentlyActive,
+        confirmTestTag = "register_status_confirm_button",
+        onConfirm = {
+            val targetStatus = if (isCurrentlyActive) StudentRegisterStatus.LEFT else StudentRegisterStatus.ACTIVE
+            viewModel.changeStudentRegisterStatus(
+                student = student,
+                newStatus = targetStatus,
+                leftDateIso = leftDate,
+                leftReason = leftReason
+            ) { ok, err ->
+                if (ok) onDismiss() else errorMsg = err
             }
         },
-        confirmButton = {
-            Button(
-                onClick = {
-                    val targetStatus = if (isCurrentlyActive) StudentRegisterStatus.LEFT else StudentRegisterStatus.ACTIVE
-                    viewModel.changeStudentRegisterStatus(
-                        student = student,
-                        newStatus = targetStatus,
-                        leftDateIso = leftDate,
-                        leftReason = leftReason
-                    ) { ok, err ->
-                        if (ok) onDismiss() else errorMsg = err
-                    }
-                },
-                modifier = Modifier.testTag("register_status_confirm_button")
-            ) {
-                Text(if (isCurrentlyActive) "Confirm Left" else "Reactivate Student")
-            }
-        },
-        dismissButton = {
-            TextButton(onClick = onDismiss) { Text("Cancel") }
+        dismissLabel = "Cancel",
+        onDismiss = onDismiss
+    ) {
+        if (!errorMsg.isNullOrBlank()) {
+            Text(errorMsg!!, color = colors.negativeAmount, style = MaterialTheme.typography.bodySmall)
         }
-    )
+        if (isCurrentlyActive) {
+            Text(
+                "Student record and past fee receipts/report cards are preserved safely.",
+                style = MaterialTheme.typography.bodySmall,
+                color = colors.textSecondary
+            )
+            GlassTextField(
+                value = leftDate,
+                onValueChange = { leftDate = it },
+                label = "Date Left (YYYY-MM-DD) *",
+                singleLine = true,
+                modifier = Modifier.testTag("register_status_left_date_input")
+            )
+            GlassTextField(
+                value = leftReason,
+                onValueChange = { leftReason = it },
+                label = "Reason for Leaving *",
+                placeholder = "e.g., TC issued, family relocated, completed schooling",
+                singleLine = false,
+                modifier = Modifier.testTag("register_status_left_reason_input")
+            )
+        } else {
+            Text(
+                "Currently marked as Left on ${student.leftDate} (${student.leftReason}). Reactivating will mark ${student.name} as Active again.",
+                style = MaterialTheme.typography.bodyMedium,
+                color = colors.textPrimary
+            )
+        }
+    }
 }
 
 @Composable
@@ -2498,6 +2531,8 @@ private fun SiblingLinkDialog(
     allSchoolStudents: List<StudentEntity>,
     onDismiss: () -> Unit
 ) {
+    val colors = AppTheme.colors
+    val spacing = AppTheme.spacing
     var search by remember { mutableStateOf(primaryStudent.fatherName.ifBlank { primaryStudent.mobile }) }
     val selectedSiblingIds = remember {
         mutableStateListOf<Long>().apply {
@@ -2525,92 +2560,80 @@ private fun SiblingLinkDialog(
             .take(30)
     }
 
-    AlertDialog(
+    GlassDialog(
         onDismissRequest = onDismiss,
-        title = { Text("Link Siblings • ${primaryStudent.name}", fontWeight = FontWeight.Bold) },
-        text = {
-            Column(
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .heightIn(max = 420.dp),
-                verticalArrangement = Arrangement.spacedBy(8.dp)
-            ) {
-                if (!errorMsg.isNullOrBlank()) {
-                    Text(errorMsg!!, color = MaterialTheme.colorScheme.error, style = MaterialTheme.typography.bodySmall)
-                }
-                OutlinedTextField(
-                    value = search,
-                    onValueChange = { search = it },
-                    label = { Text("Search by father name, mobile, student name") },
-                    singleLine = true,
-                    modifier = Modifier.fillMaxWidth()
-                )
-                LazyColumn(
+        title = "Link Siblings",
+        subtitle = primaryStudent.name,
+        confirmLabel = "Link Selected (${selectedSiblingIds.size})",
+        onConfirm = {
+            viewModel.linkStudentsAsSiblings(primaryStudent, selectedSiblingIds.toList()) { ok, err ->
+                if (ok) onDismiss() else errorMsg = err
+            }
+        },
+        dismissLabel = "Cancel",
+        onDismiss = onDismiss
+    ) {
+        if (!errorMsg.isNullOrBlank()) {
+            Text(errorMsg!!, color = colors.negativeAmount, style = MaterialTheme.typography.bodySmall)
+        }
+        GlassTextField(
+            value = search,
+            onValueChange = { search = it },
+            label = "Search by father name, mobile, student name",
+            leadingIcon = Icons.Default.Search,
+            singleLine = true
+        )
+        Column(
+            modifier = Modifier.fillMaxWidth(),
+            verticalArrangement = Arrangement.spacedBy(spacing.xs)
+        ) {
+            candidates.forEach { cand ->
+                val checked = cand.id in selectedSiblingIds
+                Row(
                     modifier = Modifier
                         .fillMaxWidth()
-                        .weight(1f, fill = false),
-                    verticalArrangement = Arrangement.spacedBy(4.dp)
+                        .heightIn(min = 48.dp)
+                        .clickable {
+                            if (checked) selectedSiblingIds.remove(cand.id) else selectedSiblingIds.add(cand.id)
+                        }
+                        .padding(vertical = spacing.xs),
+                    verticalAlignment = Alignment.CenterVertically
                 ) {
-                    items(candidates, key = { it.id }) { cand ->
-                        val checked = cand.id in selectedSiblingIds
-                        Row(
-                            modifier = Modifier
-                                .fillMaxWidth()
-                                .clickable {
-                                    if (checked) selectedSiblingIds.remove(cand.id) else selectedSiblingIds.add(cand.id)
-                                }
-                                .padding(vertical = 4.dp),
-                            verticalAlignment = Alignment.CenterVertically
-                        ) {
-                            Checkbox(
-                                checked = checked,
-                                onCheckedChange = {
-                                    if (checked) selectedSiblingIds.remove(cand.id) else selectedSiblingIds.add(cand.id)
-                                }
-                            )
-                            Column {
-                                Text(
-                                    "${cand.name} (${cand.className}-${cand.section}, Adm ${cand.admNo})",
-                                    fontWeight = FontWeight.SemiBold,
-                                    style = MaterialTheme.typography.bodyMedium
-                                )
-                                Text(
-                                    "Father: ${cand.fatherName.ifBlank { "—" }} • Mob: ${cand.mobile.ifBlank { "—" }}",
-                                    style = MaterialTheme.typography.labelSmall,
-                                    color = MaterialTheme.colorScheme.onSurfaceVariant
-                                )
-                            }
+                    Checkbox(
+                        checked = checked,
+                        onCheckedChange = {
+                            if (checked) selectedSiblingIds.remove(cand.id) else selectedSiblingIds.add(cand.id)
                         }
-                    }
-                }
-                if (primaryStudent.siblingGroupId.isNotBlank()) {
-                    TextButton(
-                        onClick = {
-                            viewModel.unlinkStudentFromSiblings(primaryStudent) { ok, err ->
-                                if (ok) onDismiss() else errorMsg = err
-                            }
-                        }
-                    ) {
-                        Text("Unlink ${primaryStudent.name} from family group")
+                    )
+                    Column(modifier = Modifier.weight(1f)) {
+                        Text(
+                            "${cand.name} (${cand.className}-${cand.section}, Adm ${cand.admNo})",
+                            fontWeight = FontWeight.SemiBold,
+                            style = MaterialTheme.typography.bodyMedium,
+                            color = colors.textPrimary
+                        )
+                        Text(
+                            "Father: ${cand.fatherName.ifBlank { "—" }} • Mob: ${cand.mobile.ifBlank { "—" }}",
+                            style = MaterialTheme.typography.labelSmall,
+                            color = colors.textSecondary
+                        )
                     }
                 }
             }
-        },
-        confirmButton = {
-            Button(
+        }
+        if (primaryStudent.siblingGroupId.isNotBlank()) {
+            GlassButton(
+                text = "Unlink ${primaryStudent.name} from family group",
+                variant = GlassButtonVariant.Text,
+                isDestructive = true,
                 onClick = {
-                    viewModel.linkStudentsAsSiblings(primaryStudent, selectedSiblingIds.toList()) { ok, err ->
+                    viewModel.unlinkStudentFromSiblings(primaryStudent) { ok, err ->
                         if (ok) onDismiss() else errorMsg = err
                     }
                 }
-            ) {
-                Text("Link Selected (${selectedSiblingIds.size})")
-            }
-        },
-        dismissButton = {
-            TextButton(onClick = onDismiss) { Text("Cancel") }
+            )
         }
-    )
+    }
 }
 
 internal fun decodeBase64Thumbnail(base64Str: String): android.graphics.Bitmap? {

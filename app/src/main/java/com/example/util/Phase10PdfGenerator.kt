@@ -12,14 +12,17 @@ import com.example.data.SchoolEntity
 import com.example.domain.CashBookDaySummary
 import com.example.domain.CashBookMonthSummary
 import com.example.domain.CertificateType
+import com.example.domain.ResolvedDocumentSignatures
 import com.example.domain.SchoolCertificateRecord
+import com.example.domain.SignatureSlot
 import java.io.File
 import java.io.FileOutputStream
 import java.util.Locale
 
 data class CertificatePdfBundle(
     val school: SchoolEntity,
-    val certificate: SchoolCertificateRecord
+    val certificate: SchoolCertificateRecord,
+    val signatures: ResolvedDocumentSignatures? = null
 )
 
 data class CashBookDayBookPdfBundle(
@@ -242,6 +245,65 @@ object Phase10PdfGenerator {
         drawHorizontalRule(canvas, right - 165f, right - 10f, sigY, COLOR_BORDER, 0.9f)
         drawScaledText(canvas, "Principal / Headmaster", right - 87.5f, sigY + 14f, makePaint(9.5f, COLOR_PRIMARY, bold = true, align = Paint.Align.CENTER))
         drawScaledText(canvas, ellipsize(school.name, 30), right - 87.5f, sigY + 27f, makePaint(8.5f, COLOR_MUTED, align = Paint.Align.CENTER))
+
+        val sigs = bundle.signatures
+        if (sigs != null && sigs.printEnabled && !c.isCancelled) {
+            val leftSlot = when {
+                sigs.hasSlotConfigured(SignatureSlot.CLASS_TEACHER) -> SignatureSlot.CLASS_TEACHER
+                sigs.hasSlotConfigured(SignatureSlot.FEE_CLERK) -> SignatureSlot.FEE_CLERK
+                sigs.hasSlotConfigured(SignatureSlot.CUSTOM) -> SignatureSlot.CUSTOM
+                else -> null
+            }
+            if (leftSlot != null) {
+                SignaturePdfDrawHelper.drawSignatureAboveLine(
+                    canvas = canvas,
+                    signatures = sigs,
+                    slot = leftSlot,
+                    anchorX = left + 80f,
+                    lineY = sigY,
+                    maxWidthPt = 104f,
+                    maxHeightPt = 32f,
+                    centerAroundX = true
+                )
+            }
+
+            val principalSlot = when {
+                sigs.hasSlotConfigured(SignatureSlot.PRINCIPAL) -> SignatureSlot.PRINCIPAL
+                sigs.hasSlotConfigured(SignatureSlot.DIRECTOR_OWNER) -> SignatureSlot.DIRECTOR_OWNER
+                else -> SignatureSlot.PRINCIPAL
+            }
+            val principalCenterX = right - 87.5f
+            SignaturePdfDrawHelper.drawSignatureAboveLine(
+                canvas = canvas,
+                signatures = sigs,
+                slot = principalSlot,
+                anchorX = principalCenterX,
+                lineY = sigY,
+                maxWidthPt = 112f,
+                maxHeightPt = 34f,
+                centerAroundX = true
+            )
+
+            val isTc = c.certificateType == CertificateType.TC
+            val sealCenterX = if (isTc) {
+                SignaturePdfDrawHelper.resolveTcSealCenterX(
+                    pageLeft = left,
+                    pageRight = right,
+                    principalCenterX = principalCenterX,
+                    position = sigs.tcSealPosition
+                )
+            } else {
+                sealRect.centerX()
+            }
+            val sealDiameter = if (isTc) sigs.tcSealSize.sizePt else 48f
+            SignaturePdfDrawHelper.drawSchoolSeal(
+                canvas = canvas,
+                signatures = sigs,
+                centerX = sealCenterX,
+                centerY = sealRect.centerY(),
+                diameterPt = sealDiameter
+            )
+        }
 
         // Footer bar
         val footerY = A4_H - 36f

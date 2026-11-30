@@ -7,62 +7,46 @@ import androidx.activity.compose.BackHandler
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.ExperimentalLayoutApi
 import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.WindowInsets
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.heightIn
+import androidx.compose.foundation.layout.navigationBars
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.layout.windowInsetsPadding
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.automirrored.filled.ArrowBack
 import androidx.compose.material.icons.automirrored.filled.Send
 import androidx.compose.material.icons.filled.Add
 import androidx.compose.material.icons.filled.Block
-import androidx.compose.material.icons.filled.CalendarMonth
-import androidx.compose.material.icons.filled.Check
-import androidx.compose.material.icons.filled.CheckCircle
 import androidx.compose.material.icons.filled.ContentCopy
 import androidx.compose.material.icons.filled.Edit
-import androidx.compose.material.icons.filled.Groups
-import androidx.compose.material.icons.filled.NotificationsActive
 import androidx.compose.material.icons.filled.PictureAsPdf
 import androidx.compose.material.icons.filled.RateReview
 import androidx.compose.material.icons.filled.Save
 import androidx.compose.material.icons.filled.Settings
-import androidx.compose.material.icons.filled.Share
+import androidx.compose.material.icons.filled.Translate
 import androidx.compose.material.icons.filled.WarningAmber
-import androidx.compose.material3.AlertDialog
-import androidx.compose.material3.Button
-import androidx.compose.material3.ButtonDefaults
-import androidx.compose.material3.Card
-import androidx.compose.material3.CardDefaults
 import androidx.compose.material3.Checkbox
-import androidx.compose.material3.ExperimentalMaterial3Api
-import androidx.compose.material3.FilterChip
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
-import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.OutlinedButton
-import androidx.compose.material3.OutlinedTextField
-import androidx.compose.material3.Scaffold
-import androidx.compose.material3.SecondaryScrollableTabRow
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Switch
-import androidx.compose.material3.Tab
 import androidx.compose.material3.Text
-import androidx.compose.material3.TextButton
-import androidx.compose.material3.minimumInteractiveComponentSize
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
@@ -74,13 +58,13 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalClipboardManager
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.text.AnnotatedString
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
-import com.example.data.StudentEntity
 import com.example.domain.AuthorDisplayHelper
 import com.example.domain.DefaultRemarkCategory
 import com.example.domain.ParentMeetingRecord
@@ -91,12 +75,25 @@ import com.example.domain.PtmStudentCallEntry
 import com.example.domain.SchoolRemarkCategoryConfig
 import com.example.domain.StudentRemarkRecord
 import com.example.domain.StudentRemarkStatus
-import com.example.ui.theme.AbsentAmber
-import com.example.ui.theme.AbsentAmberContainer
-import com.example.ui.theme.FailRed
-import com.example.ui.theme.FailRedContainer
-import com.example.ui.theme.PassGreen
-import com.example.ui.theme.PassGreenContainer
+import com.example.ui.designsystem.AdaptiveActionItem
+import com.example.ui.designsystem.AdaptiveActionRow
+import com.example.ui.designsystem.AdaptiveLayoutRules
+import com.example.ui.designsystem.AdaptiveTitleText
+import com.example.ui.designsystem.CollapsibleGlassSection
+import com.example.ui.designsystem.EmptyState
+import com.example.ui.designsystem.GlassBackdropCanvas
+import com.example.ui.designsystem.GlassButton
+import com.example.ui.designsystem.GlassButtonVariant
+import com.example.ui.designsystem.GlassCard
+import com.example.ui.designsystem.GlassChip
+import com.example.ui.designsystem.GlassDialog
+import com.example.ui.designsystem.GlassScrollableTabStrip
+import com.example.ui.designsystem.GlassSurface
+import com.example.ui.designsystem.GlassTextField
+import com.example.ui.designsystem.GlassTopBar
+import com.example.ui.designsystem.KeyNumberSummaryCard
+import com.example.ui.designsystem.SummaryDetailMetric
+import com.example.ui.theme.AppTheme
 import java.text.SimpleDateFormat
 import java.util.Date
 import java.util.Locale
@@ -111,7 +108,7 @@ private enum class RemarksAndPtmTab(val en: String, val hi: String) {
     PTM("Parent Meetings (PTM)", "अभिभावक बैठक (PTM)")
 }
 
-@OptIn(ExperimentalLayoutApi::class, ExperimentalMaterial3Api::class)
+@OptIn(ExperimentalLayoutApi::class)
 @Composable
 fun Phase19RemarksAndPtmScreen(
     viewModel: SchoolViewModel,
@@ -125,49 +122,64 @@ fun Phase19RemarksAndPtmScreen(
     val context = LocalContext.current
     val clipboard = LocalClipboardManager.current
     val hi = uiState.phase10HindiLabels
+    val colors = AppTheme.colors
+    val spacing = AppTheme.spacing
 
     if (!uiState.canOpenStudentRemarksModule) {
-        Scaffold { inner ->
+        GlassBackdropCanvas(modifier = Modifier.fillMaxSize()) {
             Column(
                 modifier = Modifier
                     .fillMaxSize()
-                    .padding(inner)
-                    .padding(24.dp),
-                verticalArrangement = Arrangement.Center,
-                horizontalAlignment = Alignment.CenterHorizontally
+                    .windowInsetsPadding(WindowInsets.navigationBars)
             ) {
-                Icon(
-                    imageVector = Icons.Default.WarningAmber,
-                    contentDescription = null,
-                    tint = MaterialTheme.colorScheme.error,
-                    modifier = Modifier.size(48.dp)
+                GlassTopBar(
+                    title = p10Label(hi, "छात्र टिप्पणियाँ व PTM", "Student Remarks & PTM"),
+                    onNavigationClick = onBack,
+                    backTestTag = "phase19_remarks_back_btn"
                 )
-                Spacer(Modifier.height(12.dp))
-                Text(
-                    text = p10Label(
-                        hi,
-                        "छात्र टिप्पणियाँ (Student Remarks) देखने की अनुमति नहीं है",
-                        "No access to Student Remarks & Parent Meetings"
-                    ),
-                    style = MaterialTheme.typography.titleMedium,
-                    fontWeight = FontWeight.Bold
-                )
-                Spacer(Modifier.height(6.dp))
-                Text(
-                    text = p10Label(
-                        hi,
-                        "टिप्पणियाँ संवेदनशील होती हैं। केवल कक्षा शिक्षक (Class Teacher), स्कूल स्वामी (Owner) और एडमिन या जिन्हें अनुमति दी गई है वे ही इन्हें देख सकते हैं।",
-                        "Remarks are sensitive: by default only the student's Class Teacher, Owner, and Admins can read remarks unless explicitly granted."
-                    ),
-                    style = MaterialTheme.typography.bodyMedium,
-                    color = MaterialTheme.colorScheme.onSurfaceVariant
-                )
-                Spacer(Modifier.height(16.dp))
-                Button(
-                    onClick = onBack,
-                    modifier = Modifier.heightIn(min = 48.dp)
+                Box(
+                    modifier = Modifier
+                        .fillMaxSize()
+                        .padding(spacing.xl),
+                    contentAlignment = Alignment.Center
                 ) {
-                    Text(p10Label(hi, "वापस जाएँ", "Go Back"))
+                    GlassCard(modifier = Modifier.fillMaxWidth()) {
+                        Column(
+                            modifier = Modifier.fillMaxWidth(),
+                            horizontalAlignment = Alignment.CenterHorizontally,
+                            verticalArrangement = Arrangement.spacedBy(spacing.sm)
+                        ) {
+                            Icon(
+                                imageVector = Icons.Default.WarningAmber,
+                                contentDescription = null,
+                                tint = colors.negativeAmount,
+                                modifier = Modifier.size(48.dp)
+                            )
+                            AdaptiveTitleText(
+                                text = p10Label(
+                                    hi,
+                                    "छात्र टिप्पणियाँ (Student Remarks) देखने की अनुमति नहीं है",
+                                    "No access to Student Remarks & Parent Meetings"
+                                ),
+                                style = MaterialTheme.typography.titleMedium,
+                                color = colors.textPrimary
+                            )
+                            Text(
+                                text = p10Label(
+                                    hi,
+                                    "टिप्पणियाँ संवेदनशील होती हैं। केवल कक्षा शिक्षक (Class Teacher), स्कूल स्वामी (Owner) और एडमिन या जिन्हें अनुमति दी गई है वे ही इन्हें देख सकते हैं।",
+                                    "Remarks are sensitive: by default only the student's Class Teacher, Owner, and Admins can read remarks unless explicitly granted."
+                                ),
+                                style = MaterialTheme.typography.bodyMedium,
+                                color = colors.textSecondary
+                            )
+                            GlassButton(
+                                text = p10Label(hi, "वापस जाएँ", "Go Back"),
+                                onClick = onBack,
+                                variant = GlassButtonVariant.Primary
+                            )
+                        }
+                    }
                 }
             }
         }
@@ -188,7 +200,6 @@ fun Phase19RemarksAndPtmScreen(
         categoryConfig.effectiveCategories
     }
 
-    // Classes visible to the current actor for remarks
     val allSchoolClasses = remember(uiState.schoolClasses, activeSchoolLongId) {
         val raw = uiState.classesForSchool(activeSchoolLongId).map { it.name.trim() }.filter { it.isNotBlank() }.distinct()
         raw.ifEmpty { listOf("1st", "2nd", "3rd", "4th", "5th", "6th", "7th", "8th", "9th", "10th") }
@@ -213,7 +224,6 @@ fun Phase19RemarksAndPtmScreen(
         }
     }
 
-    // Visible remarks strictly filtered through Phase19AccessEvaluator
     val visibleRemarks = remember(
         uiState.studentRemarks,
         activeSchoolDocId,
@@ -242,332 +252,239 @@ fun Phase19RemarksAndPtmScreen(
     var remarkPendingFollowUpDone by remember { mutableStateOf<StudentRemarkRecord?>(null) }
     var followUpDoneNoteText by remember { mutableStateOf("") }
 
-    Scaffold(
-        topBar = {
-            Surface(
-                tonalElevation = 2.dp,
-                shadowElevation = 2.dp
-            ) {
-                Column(modifier = Modifier.fillMaxWidth()) {
-                    Row(
-                        modifier = Modifier
-                            .fillMaxWidth()
-                            .padding(horizontal = 8.dp, vertical = 6.dp),
-                        verticalAlignment = Alignment.CenterVertically
-                    ) {
-                        IconButton(
-                            onClick = onBack,
-                            modifier = Modifier
-                                .minimumInteractiveComponentSize()
-                                .testTag("phase19_remarks_back_btn")
-                        ) {
-                            Icon(
-                                imageVector = Icons.AutoMirrored.Filled.ArrowBack,
-                                contentDescription = p10Label(hi, "वापस", "Back")
-                            )
-                        }
-                        Column(modifier = Modifier.weight(1f)) {
-                            Text(
-                                text = p10Label(
-                                    hi,
-                                    "छात्र टिप्पणियाँ व अभिभावक बैठक (PTM)",
-                                    "Student Remarks & Parent Meetings"
-                                ),
-                                style = MaterialTheme.typography.titleMedium,
-                                fontWeight = FontWeight.Bold,
-                                maxLines = 1,
-                                overflow = TextOverflow.Ellipsis
-                            )
-                            Text(
-                                text = "$schoolName • $session",
-                                style = MaterialTheme.typography.labelSmall,
-                                color = MaterialTheme.colorScheme.onSurfaceVariant,
-                                maxLines = 1,
-                                overflow = TextOverflow.Ellipsis
-                            )
-                        }
-                        if (uiState.isAdmin) {
-                            IconButton(
+    GlassBackdropCanvas(modifier = Modifier.fillMaxSize()) {
+        Column(modifier = Modifier.fillMaxSize()) {
+            GlassTopBar(
+                title = p10Label(
+                    hi,
+                    "छात्र टिप्पणियाँ व अभिभावक बैठक",
+                    "Student Remarks & PTM"
+                ),
+                subtitle = "$schoolName • $session",
+                onNavigationClick = onBack,
+                backTestTag = "phase19_remarks_back_btn",
+                adaptiveActions = buildList {
+                    if (uiState.isAdmin) {
+                        add(
+                            AdaptiveActionItem(
+                                id = "remark_cat_settings",
+                                label = p10Label(hi, "श्रेणी सेटिंग्स", "Categories"),
+                                icon = Icons.Default.Settings,
                                 onClick = { showCategoryConfigDialog = true },
-                                modifier = Modifier
-                                    .minimumInteractiveComponentSize()
-                                    .testTag("remarks_category_settings_btn")
-                            ) {
-                                Icon(
-                                    imageVector = Icons.Default.Settings,
-                                    contentDescription = p10Label(hi, "श्रेणी सेटिंग्स", "Remark Category Settings")
-                                )
-                            }
-                        }
-                        TextButton(
-                            onClick = { viewModel.setPhase10HindiLabels(!hi) },
-                            modifier = Modifier
-                                .heightIn(min = 48.dp)
-                                .testTag("phase19_remarks_lang_toggle")
-                        ) {
-                            Text(
-                                text = if (hi) "EN" else "हिंदी",
-                                fontWeight = FontWeight.Bold
+                                testTag = "remarks_category_settings_btn"
                             )
-                        }
-                    }
-
-                    SecondaryScrollableTabRow(selectedTabIndex = selectedTab) {
-                        RemarksAndPtmTab.entries.forEachIndexed { idx, tab ->
-                            val badgeSuffix = when (tab) {
-                                RemarksAndPtmTab.FOLLOW_UPS -> if (dueFollowUps.isNotEmpty()) " (${dueFollowUps.size})" else ""
-                                else -> ""
-                            }
-                            Tab(
-                                selected = selectedTab == idx,
-                                onClick = { selectedTab = idx },
-                                modifier = Modifier
-                                    .heightIn(min = 48.dp)
-                                    .testTag("remarks_tab_${tab.name.lowercase()}"),
-                                text = {
-                                    Text(
-                                        text = (if (hi) tab.hi else tab.en) + badgeSuffix,
-                                        fontWeight = if (selectedTab == idx) FontWeight.Bold else FontWeight.Normal
-                                    )
-                                }
-                            )
-                        }
-                    }
-                }
-            }
-        }
-    ) { innerPadding ->
-        when (RemarksAndPtmTab.entries[selectedTab]) {
-            RemarksAndPtmTab.REMARKS -> {
-                StudentRemarksMainTab(
-                    viewModel = viewModel,
-                    uiState = uiState,
-                    hi = hi,
-                    activeSchoolDocId = activeSchoolDocId,
-                    activeSchoolLongId = activeSchoolLongId,
-                    session = session,
-                    todayIso = todayIso,
-                    visibleClasses = visibleClasses,
-                    allCategories = allCategories,
-                    categoryConfig = categoryConfig,
-                    visibleRemarks = visibleRemarks,
-                    onRequestCancelRemark = { remark ->
-                        remarkPendingCancel = remark
-                        cancelReasonText = ""
-                    },
-                    onRequestFollowUpToggle = { remark ->
-                        remarkPendingFollowUpDone = remark
-                        followUpDoneNoteText = remark.followUpCompletedNote
-                    },
-                    onOpenCategorySettings = { showCategoryConfigDialog = true },
-                    modifier = Modifier
-                        .fillMaxSize()
-                        .padding(innerPadding)
-                )
-            }
-
-            RemarksAndPtmTab.FOLLOW_UPS -> {
-                FollowUpsDueTab(
-                    hi = hi,
-                    todayIso = todayIso,
-                    dueFollowUps = dueFollowUps,
-                    deletedUserUids = uiState.deletedUserUids,
-                    canEditRemark = { remark ->
-                        viewModel.canEditStudentRemarksForClassSection(
-                            activeSchoolDocId,
-                            remark.className,
-                            remark.section
                         )
-                    },
-                    onMarkDoneClick = { remark ->
-                        remarkPendingFollowUpDone = remark
-                        followUpDoneNoteText = remark.followUpCompletedNote
-                    },
-                    onCancelClick = { remark ->
-                        remarkPendingCancel = remark
-                        cancelReasonText = ""
-                    },
-                    modifier = Modifier
-                        .fillMaxSize()
-                        .padding(innerPadding)
-                )
-            }
+                    }
+                    add(
+                        AdaptiveActionItem(
+                            id = "remark_lang_toggle",
+                            label = if (hi) "EN" else "हिंदी",
+                            icon = Icons.Default.Translate,
+                            onClick = { viewModel.setPhase10HindiLabels(!hi) },
+                            testTag = "phase19_remarks_lang_toggle"
+                        )
+                    )
+                }
+            )
 
-            RemarksAndPtmTab.PTM -> {
-                ParentMeetingsPtmTab(
-                    viewModel = viewModel,
-                    uiState = uiState,
-                    hi = hi,
-                    activeSchoolDocId = activeSchoolDocId,
-                    activeSchoolLongId = activeSchoolLongId,
-                    schoolName = schoolName,
-                    session = session,
-                    todayIso = todayIso,
-                    visibleClasses = visibleClasses,
-                    clipboard = clipboard,
-                    modifier = Modifier
-                        .fillMaxSize()
-                        .padding(innerPadding)
-                )
+            GlassScrollableTabStrip(
+                selectedTabIndex = selectedTab,
+                tabs = RemarksAndPtmTab.entries.map { tab ->
+                    val badgeSuffix = if (tab == RemarksAndPtmTab.FOLLOW_UPS && dueFollowUps.isNotEmpty()) {
+                        " (${dueFollowUps.size})"
+                    } else ""
+                    ((if (hi) tab.hi else tab.en) + badgeSuffix) to "remarks_tab_${tab.name.lowercase()}"
+                },
+                onSelectTab = { selectedTab = it }
+            )
+
+            when (RemarksAndPtmTab.entries[selectedTab]) {
+                RemarksAndPtmTab.REMARKS -> {
+                    StudentRemarksMainTab(
+                        viewModel = viewModel,
+                        uiState = uiState,
+                        hi = hi,
+                        activeSchoolDocId = activeSchoolDocId,
+                        activeSchoolLongId = activeSchoolLongId,
+                        session = session,
+                        todayIso = todayIso,
+                        visibleClasses = visibleClasses,
+                        allCategories = allCategories,
+                        categoryConfig = categoryConfig,
+                        visibleRemarks = visibleRemarks,
+                        onRequestCancelRemark = { remark ->
+                            remarkPendingCancel = remark
+                            cancelReasonText = ""
+                        },
+                        onRequestFollowUpToggle = { remark ->
+                            remarkPendingFollowUpDone = remark
+                            followUpDoneNoteText = remark.followUpCompletedNote
+                        },
+                        onOpenCategorySettings = { showCategoryConfigDialog = true },
+                        modifier = Modifier
+                            .weight(1f)
+                            .fillMaxWidth()
+                    )
+                }
+
+                RemarksAndPtmTab.FOLLOW_UPS -> {
+                    FollowUpsDueTab(
+                        hi = hi,
+                        todayIso = todayIso,
+                        dueFollowUps = dueFollowUps,
+                        deletedUserUids = uiState.deletedUserUids,
+                        canEditRemark = { remark ->
+                            viewModel.canEditStudentRemarksForClassSection(
+                                activeSchoolDocId,
+                                remark.className,
+                                remark.section
+                            )
+                        },
+                        onMarkDoneClick = { remark ->
+                            remarkPendingFollowUpDone = remark
+                            followUpDoneNoteText = remark.followUpCompletedNote
+                        },
+                        onCancelClick = { remark ->
+                            remarkPendingCancel = remark
+                            cancelReasonText = ""
+                        },
+                        modifier = Modifier
+                            .weight(1f)
+                            .fillMaxWidth()
+                    )
+                }
+
+                RemarksAndPtmTab.PTM -> {
+                    ParentMeetingsPtmTab(
+                        viewModel = viewModel,
+                        uiState = uiState,
+                        hi = hi,
+                        activeSchoolDocId = activeSchoolDocId,
+                        activeSchoolLongId = activeSchoolLongId,
+                        schoolName = schoolName,
+                        session = session,
+                        todayIso = todayIso,
+                        visibleClasses = visibleClasses,
+                        clipboard = clipboard,
+                        modifier = Modifier
+                            .weight(1f)
+                            .fillMaxWidth()
+                    )
+                }
             }
         }
     }
 
     // Cancel Remark Dialog (Mandatory reason, no silent deletion)
     remarkPendingCancel?.let { remark ->
-        AlertDialog(
+        val resolvedRemarkStu = entityLookup.resolveStudent(
+            studentIdOrKey = remark.studentId,
+            storedName = remark.studentName,
+            storedClassName = remark.className,
+            storedSection = remark.section,
+            storedRollNo = remark.rollNo,
+            storedAdmNo = remark.studentAdmNo
+        )
+        GlassDialog(
             onDismissRequest = { remarkPendingCancel = null },
-            title = {
-                Text(
-                    p10Label(
-                        hi,
-                        "टिप्पणी रद्द करें (ऑडिट लॉग में सुरक्षित)",
-                        "Cancel Remark (Kept in Audit Log)"
-                    )
-                )
-            },
-            text = {
-                Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
-                    Text(
-                        text = p10Label(
-                            hi,
-                            "टिप्पणियाँ चुपचाप हटाई नहीं जा सकतीं। रद्द करने का कारण लिखें — यह ऑडिट लॉग में दर्ज रहेगा।",
-                            "Remarks cannot be silently deleted. Enter a cancellation reason — it will remain in the audit log."
-                        ),
-                        style = MaterialTheme.typography.bodySmall,
-                        color = MaterialTheme.colorScheme.onSurfaceVariant
-                    )
-                    val resolvedRemarkStu = entityLookup.resolveStudent(
-                        studentIdOrKey = remark.studentId,
-                        storedName = remark.studentName,
-                        storedClassName = remark.className,
-                        storedSection = remark.section,
-                        storedRollNo = remark.rollNo,
-                        storedAdmNo = remark.studentAdmNo
-                    )
-                    Text(
-                        text = "${resolvedRemarkStu.displayNameWithStatus} (${resolvedRemarkStu.className}-${resolvedRemarkStu.section}) • ${remark.category}: \"${remark.note}\"",
-                        style = MaterialTheme.typography.bodyMedium,
-                        fontWeight = FontWeight.SemiBold
-                    )
-                    OutlinedTextField(
-                        value = cancelReasonText,
-                        onValueChange = { cancelReasonText = it },
-                        label = {
-                            Text(p10Label(hi, "रद्द करने का कारण (अनिवार्य)", "Reason for cancellation (required)"))
-                        },
-                        placeholder = {
-                            Text(p10Label(hi, "उदा. गलत छात्र चुना गया / सुधार किया गया", "e.g. Entered on wrong student / resolved"))
-                        },
-                        modifier = Modifier
-                            .fillMaxWidth()
-                            .testTag("remark_cancel_reason_input")
-                    )
-                }
-            },
-            confirmButton = {
-                Button(
-                    onClick = {
-                        viewModel.cancelStudentRemark(remark, cancelReasonText) { ok, msg ->
-                            Toast.makeText(context, msg, Toast.LENGTH_SHORT).show()
-                            if (ok) {
-                                remarkPendingCancel = null
-                            }
-                        }
-                    },
-                    enabled = cancelReasonText.trim().length >= 3,
-                    colors = ButtonDefaults.buttonColors(containerColor = MaterialTheme.colorScheme.error),
-                    modifier = Modifier
-                        .heightIn(min = 48.dp)
-                        .testTag("remark_confirm_cancel_btn")
-                ) {
-                    Text(p10Label(hi, "कारण सहित रद्द करें", "Cancel with Reason"))
-                }
-            },
-            dismissButton = {
-                TextButton(
-                    onClick = { remarkPendingCancel = null },
-                    modifier = Modifier.heightIn(min = 48.dp)
-                ) {
-                    Text(p10Label(hi, "वापस", "Close"))
+            title = p10Label(
+                hi,
+                "टिप्पणी रद्द करें (ऑडिट लॉग में सुरक्षित)",
+                "Cancel Remark (Kept in Audit Log)"
+            ),
+            confirmLabel = p10Label(hi, "कारण सहित रद्द करें", "Cancel with Reason"),
+            confirmEnabled = cancelReasonText.trim().length >= 3,
+            isDestructiveConfirm = true,
+            confirmTestTag = "remark_confirm_cancel_btn",
+            dismissLabel = p10Label(hi, "वापस", "Close"),
+            onConfirm = {
+                viewModel.cancelStudentRemark(remark, cancelReasonText) { ok, msg ->
+                    Toast.makeText(context, msg, Toast.LENGTH_SHORT).show()
+                    if (ok) {
+                        remarkPendingCancel = null
+                    }
                 }
             }
-        )
+        ) {
+            Text(
+                text = p10Label(
+                    hi,
+                    "टिप्पणियाँ चुपचाप हटाई नहीं जा सकतीं। रद्द करने का कारण लिखें — यह ऑडिट लॉग में दर्ज रहेगा।",
+                    "Remarks cannot be silently deleted. Enter a cancellation reason — it will remain in the audit log."
+                ),
+                style = MaterialTheme.typography.bodySmall,
+                color = colors.textSecondary
+            )
+            Text(
+                text = "${resolvedRemarkStu.displayNameWithStatus} (${resolvedRemarkStu.className}-${resolvedRemarkStu.section}) • ${remark.category}: \"${remark.note}\"",
+                style = MaterialTheme.typography.bodyMedium,
+                fontWeight = FontWeight.SemiBold,
+                color = colors.textPrimary
+            )
+            GlassTextField(
+                value = cancelReasonText,
+                onValueChange = { cancelReasonText = it },
+                label = p10Label(hi, "रद्द करने का कारण (अनिवार्य)", "Reason for cancellation (required)"),
+                placeholder = p10Label(hi, "उदा. गलत छात्र चुना गया / सुधार किया गया", "e.g. Entered on wrong student / resolved"),
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .testTag("remark_cancel_reason_input")
+            )
+        }
     }
 
     // Follow-up Done Dialog
     remarkPendingFollowUpDone?.let { remark ->
         val nextDone = !remark.followUpCompleted
-        AlertDialog(
+        val resolvedFollowUpStu = entityLookup.resolveStudent(
+            studentIdOrKey = remark.studentId,
+            storedName = remark.studentName,
+            storedClassName = remark.className,
+            storedSection = remark.section,
+            storedRollNo = remark.rollNo,
+            storedAdmNo = remark.studentAdmNo
+        )
+        GlassDialog(
             onDismissRequest = { remarkPendingFollowUpDone = null },
-            title = {
-                Text(
-                    if (nextDone) {
-                        p10Label(hi, "फॉलो-अप पूर्ण चिह्नित करें", "Mark Follow-up Completed")
-                    } else {
-                        p10Label(hi, "फॉलो-अप पुनः खोलें", "Reopen Follow-up")
-                    }
-                )
+            title = if (nextDone) {
+                p10Label(hi, "फॉलो-अप पूर्ण चिह्नित करें", "Mark Follow-up Completed")
+            } else {
+                p10Label(hi, "फॉलो-अप पुनः खोलें", "Reopen Follow-up")
             },
-            text = {
-                Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                    val resolvedFollowUpStu = entityLookup.resolveStudent(
-                        studentIdOrKey = remark.studentId,
-                        storedName = remark.studentName,
-                        storedClassName = remark.className,
-                        storedSection = remark.section,
-                        storedRollNo = remark.rollNo,
-                        storedAdmNo = remark.studentAdmNo
-                    )
-                    Text(
-                        text = "${resolvedFollowUpStu.displayNameWithStatus} (${resolvedFollowUpStu.className}-${resolvedFollowUpStu.section}) • ${remark.category}",
-                        style = MaterialTheme.typography.titleSmall,
-                        fontWeight = FontWeight.Bold
-                    )
-                    Text(
-                        text = remark.note,
-                        style = MaterialTheme.typography.bodySmall
-                    )
-                    OutlinedTextField(
-                        value = followUpDoneNoteText,
-                        onValueChange = { followUpDoneNoteText = it },
-                        label = {
-                            Text(p10Label(hi, "फॉलो-अप नोट (वैकल्पिक)", "Follow-up outcome note (optional)"))
-                        },
-                        modifier = Modifier
-                            .fillMaxWidth()
-                            .testTag("remark_followup_note_input")
-                    )
-                }
-            },
-            confirmButton = {
-                Button(
-                    onClick = {
-                        viewModel.toggleRemarkFollowUpCompleted(
-                            remark = remark,
-                            completed = nextDone,
-                            completionNote = followUpDoneNoteText
-                        ) { _, msg ->
-                            Toast.makeText(context, msg, Toast.LENGTH_SHORT).show()
-                            remarkPendingFollowUpDone = null
-                        }
-                    },
-                    modifier = Modifier
-                        .heightIn(min = 48.dp)
-                        .testTag("remark_followup_confirm_btn")
-                ) {
-                    Text(p10Label(hi, "सहेजें", "Save"))
-                }
-            },
-            dismissButton = {
-                TextButton(
-                    onClick = { remarkPendingFollowUpDone = null },
-                    modifier = Modifier.heightIn(min = 48.dp)
-                ) {
-                    Text(p10Label(hi, "बंद करें", "Close"))
+            confirmLabel = p10Label(hi, "सहेजें", "Save"),
+            confirmTestTag = "remark_followup_confirm_btn",
+            dismissLabel = p10Label(hi, "बंद करें", "Close"),
+            onConfirm = {
+                viewModel.toggleRemarkFollowUpCompleted(
+                    remark = remark,
+                    completed = nextDone,
+                    completionNote = followUpDoneNoteText
+                ) { _, msg ->
+                    Toast.makeText(context, msg, Toast.LENGTH_SHORT).show()
+                    remarkPendingFollowUpDone = null
                 }
             }
-        )
+        ) {
+            Text(
+                text = "${resolvedFollowUpStu.displayNameWithStatus} (${resolvedFollowUpStu.className}-${resolvedFollowUpStu.section}) • ${remark.category}",
+                style = MaterialTheme.typography.titleSmall,
+                fontWeight = FontWeight.Bold,
+                color = colors.textPrimary
+            )
+            Text(
+                text = remark.note,
+                style = MaterialTheme.typography.bodySmall,
+                color = colors.textSecondary
+            )
+            GlassTextField(
+                value = followUpDoneNoteText,
+                onValueChange = { followUpDoneNoteText = it },
+                label = p10Label(hi, "फॉलो-अप नोट (वैकल्पिक)", "Follow-up outcome note (optional)"),
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .testTag("remark_followup_note_input")
+            )
+        }
     }
 
     // Editable Category List & Summary Visibility Dialog (Owner / Admin)
@@ -582,101 +499,82 @@ fun Phase19RemarksAndPtmScreen(
         var hidePdfFromNonAdmins by remember(categoryConfig) {
             mutableStateOf(categoryConfig.hideSummaryPdfFromNonAdmins)
         }
-        AlertDialog(
+        GlassDialog(
             onDismissRequest = { showCategoryConfigDialog = false },
-            title = {
-                Text(p10Label(hi, "टिप्पणी श्रेणियाँ व PDF गोपनीयता", "Remark Categories & PDF Privacy"))
-            },
-            text = {
-                Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
+            title = p10Label(hi, "टिप्पणी श्रेणियाँ व PDF गोपनीयता", "Remark Categories & PDF Privacy"),
+            confirmLabel = p10Label(hi, "सहेजें", "Save"),
+            confirmTestTag = "remark_save_categories_btn",
+            dismissLabel = p10Label(hi, "रद्द करें", "Cancel"),
+            onConfirm = {
+                val extras = customCatText.split(",")
+                    .map { it.trim() }
+                    .filter { it.isNotBlank() }
+                val merged = (DefaultRemarkCategory.defaultCategoryNames + extras).distinct()
+                viewModel.saveSchoolRemarkCategoryConfig(
+                    categoryConfig.copy(
+                        schoolId = activeSchoolDocId,
+                        categories = merged,
+                        hideSummaryPdfFromNonAdmins = hidePdfFromNonAdmins
+                    )
+                ) { _, msg ->
+                    Toast.makeText(context, msg, Toast.LENGTH_SHORT).show()
+                    showCategoryConfigDialog = false
+                }
+            }
+        ) {
+            Text(
+                text = p10Label(
+                    hi,
+                    "डिफ़ॉल्ट श्रेणियाँ: ${DefaultRemarkCategory.defaultCategoryNames.joinToString(", ")}",
+                    "Default categories: ${DefaultRemarkCategory.defaultCategoryNames.joinToString(", ")}"
+                ),
+                style = MaterialTheme.typography.bodySmall,
+                color = colors.textSecondary
+            )
+            GlassTextField(
+                value = customCatText,
+                onValueChange = { customCatText = it },
+                label = p10Label(hi, "अतिरिक्त श्रेणियाँ (कॉमा से अलग करें)", "Custom Categories (comma-separated)"),
+                placeholder = p10Label(hi, "उदा. खेलकूद, यूनिफॉर्म, पुस्तकालय", "e.g. Sports, Uniform, Library"),
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .testTag("remark_custom_categories_input")
+            )
+            Row(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .heightIn(min = 48.dp)
+                    .clickable { hidePdfFromNonAdmins = !hidePdfFromNonAdmins },
+                verticalAlignment = Alignment.CenterVertically,
+                horizontalArrangement = Arrangement.SpaceBetween
+            ) {
+                Column(modifier = Modifier.weight(1f)) {
                     Text(
                         text = p10Label(
                             hi,
-                            "डिफ़ॉल्ट श्रेणियाँ: ${DefaultRemarkCategory.defaultCategoryNames.joinToString(", ")}",
-                            "Default categories: ${DefaultRemarkCategory.defaultCategoryNames.joinToString(", ")}"
+                            "गैर-एडमिन से A4 टिप्पणी सारांश PDF छुपाएँ",
+                            "Hide A4 Remark Summary PDF from non-admins"
                         ),
-                        style = MaterialTheme.typography.bodySmall,
-                        color = MaterialTheme.colorScheme.onSurfaceVariant
+                        style = MaterialTheme.typography.bodyMedium,
+                        fontWeight = FontWeight.SemiBold,
+                        color = colors.textPrimary
                     )
-                    OutlinedTextField(
-                        value = customCatText,
-                        onValueChange = { customCatText = it },
-                        label = {
-                            Text(p10Label(hi, "अतिरिक्त श्रेणियाँ (कॉमा से अलग करें)", "Custom Categories (comma-separated)"))
-                        },
-                        placeholder = {
-                            Text(p10Label(hi, "उदा. खेलकूद, यूनिफॉर्म, पुस्तकालय", "e.g. Sports, Uniform, Library"))
-                        },
-                        modifier = Modifier
-                            .fillMaxWidth()
-                            .testTag("remark_custom_categories_input")
+                    Text(
+                        text = p10Label(
+                            hi,
+                            "केवल स्कूल स्वामी (Owner) और एडमिन ही A4 सारांश PDF प्रिंट कर सकते हैं।",
+                            "Only Owner and Admins can print the A4 student remark summary."
+                        ),
+                        style = MaterialTheme.typography.labelSmall,
+                        color = colors.textSecondary
                     )
-                    Row(
-                        modifier = Modifier.fillMaxWidth(),
-                        verticalAlignment = Alignment.CenterVertically,
-                        horizontalArrangement = Arrangement.SpaceBetween
-                    ) {
-                        Column(modifier = Modifier.weight(1f)) {
-                            Text(
-                                text = p10Label(
-                                    hi,
-                                    "गैर-एडमिन से A4 टिप्पणी सारांश PDF छुपाएँ",
-                                    "Hide A4 Remark Summary PDF from non-admins"
-                                ),
-                                style = MaterialTheme.typography.bodyMedium,
-                                fontWeight = FontWeight.SemiBold
-                            )
-                            Text(
-                                text = p10Label(
-                                    hi,
-                                    "केवल स्कूल स्वामी (Owner) और एडमिन ही A4 सारांश PDF प्रिंट कर सकते हैं।",
-                                    "Only Owner and Admins can print the A4 student remark summary."
-                                ),
-                                style = MaterialTheme.typography.labelSmall,
-                                color = MaterialTheme.colorScheme.onSurfaceVariant
-                            )
-                        }
-                        Switch(
-                            checked = hidePdfFromNonAdmins,
-                            onCheckedChange = { hidePdfFromNonAdmins = it }
-                        )
-                    }
                 }
-            },
-            confirmButton = {
-                Button(
-                    onClick = {
-                        val extras = customCatText.split(",")
-                            .map { it.trim() }
-                            .filter { it.isNotBlank() }
-                        val merged = (DefaultRemarkCategory.defaultCategoryNames + extras).distinct()
-                        viewModel.saveSchoolRemarkCategoryConfig(
-                            categoryConfig.copy(
-                                schoolId = activeSchoolDocId,
-                                categories = merged,
-                                hideSummaryPdfFromNonAdmins = hidePdfFromNonAdmins
-                            )
-                        ) { _, msg ->
-                            Toast.makeText(context, msg, Toast.LENGTH_SHORT).show()
-                            showCategoryConfigDialog = false
-                        }
-                    },
-                    modifier = Modifier
-                        .heightIn(min = 48.dp)
-                        .testTag("remark_save_categories_btn")
-                ) {
-                    Text(p10Label(hi, "सहेजें", "Save"))
-                }
-            },
-            dismissButton = {
-                TextButton(
-                    onClick = { showCategoryConfigDialog = false },
-                    modifier = Modifier.heightIn(min = 48.dp)
-                ) {
-                    Text(p10Label(hi, "रद्द करें", "Cancel"))
-                }
+                Switch(
+                    checked = hidePdfFromNonAdmins,
+                    onCheckedChange = { hidePdfFromNonAdmins = it }
+                )
             }
-        )
+        }
     }
 
     // Shared PDF Preview Dialog
@@ -694,7 +592,7 @@ fun Phase19RemarksAndPtmScreen(
 // TAB 1: STUDENT REMARKS & HISTORY
 // =============================================================================
 
-@OptIn(ExperimentalLayoutApi::class, ExperimentalMaterial3Api::class)
+@OptIn(ExperimentalLayoutApi::class)
 @Composable
 private fun StudentRemarksMainTab(
     viewModel: SchoolViewModel,
@@ -714,9 +612,10 @@ private fun StudentRemarksMainTab(
     modifier: Modifier = Modifier
 ) {
     val context = LocalContext.current
+    val colors = AppTheme.colors
+    val spacing = AppTheme.spacing
     val entityLookup = rememberEntityLookup(uiState, schoolDocId = activeSchoolDocId, session = session)
 
-    // Quick Add Remark Form State
     var addClass by remember(visibleClasses) {
         mutableStateOf(visibleClasses.firstOrNull().orEmpty())
     }
@@ -779,7 +678,6 @@ private fun StudentRemarksMainTab(
         viewModel.canEditStudentRemarksForClassSection(activeSchoolDocId, addClass, addSection)
     }
 
-    // Filter State
     var filterClass by remember { mutableStateOf("ALL") }
     var filterCategory by remember { mutableStateOf("ALL") }
     var filterStudentOnly by remember { mutableStateOf(false) }
@@ -819,26 +717,24 @@ private fun StudentRemarksMainTab(
     }
 
     LazyColumn(
-        modifier = modifier,
-        contentPadding = PaddingValues(16.dp),
-        verticalArrangement = Arrangement.spacedBy(12.dp)
+        modifier = modifier.windowInsetsPadding(WindowInsets.navigationBars),
+        contentPadding = PaddingValues(horizontal = spacing.lg, vertical = spacing.md),
+        verticalArrangement = Arrangement.spacedBy(spacing.md)
     ) {
         // 1. Sensitive Remarks Access Banner
         item {
-            Surface(
-                color = MaterialTheme.colorScheme.secondaryContainer.copy(alpha = 0.65f),
-                shape = RoundedCornerShape(10.dp),
-                modifier = Modifier.fillMaxWidth()
+            GlassCard(
+                modifier = Modifier.fillMaxWidth(),
+                tintOverride = colors.secondaryContainer.copy(alpha = 0.72f)
             ) {
                 Row(
-                    modifier = Modifier.padding(12.dp),
                     verticalAlignment = Alignment.CenterVertically,
-                    horizontalArrangement = Arrangement.spacedBy(10.dp)
+                    horizontalArrangement = Arrangement.spacedBy(spacing.sm)
                 ) {
                     Icon(
                         imageVector = Icons.Default.RateReview,
                         contentDescription = null,
-                        tint = MaterialTheme.colorScheme.onSecondaryContainer
+                        tint = colors.onSecondaryContainer
                     )
                     Text(
                         text = p10Label(
@@ -847,7 +743,7 @@ private fun StudentRemarksMainTab(
                             "Privacy Rule: By default only the student's Class Teacher, Owner, and Admins can read/write remarks. Remarks cannot be silently deleted — cancelling requires a reason and stays in the audit log."
                         ),
                         style = MaterialTheme.typography.bodySmall,
-                        color = MaterialTheme.colorScheme.onSecondaryContainer
+                        color = colors.onSecondaryContainer
                     )
                 }
             }
@@ -855,418 +751,397 @@ private fun StudentRemarksMainTab(
 
         // 2. Quick Add Student Remark Card
         item {
-            Card(
-                modifier = Modifier.fillMaxWidth(),
-                colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surface)
-            ) {
-                Column(
-                    modifier = Modifier
-                        .fillMaxWidth()
-                        .padding(14.dp),
-                    verticalArrangement = Arrangement.spacedBy(10.dp)
+            GlassCard(modifier = Modifier.fillMaxWidth()) {
+                Row(
+                    modifier = Modifier.fillMaxWidth(),
+                    verticalAlignment = Alignment.CenterVertically,
+                    horizontalArrangement = Arrangement.SpaceBetween
                 ) {
-                    Row(
-                        modifier = Modifier.fillMaxWidth(),
-                        verticalAlignment = Alignment.CenterVertically,
-                        horizontalArrangement = Arrangement.SpaceBetween
+                    AdaptiveTitleText(
+                        text = p10Label(hi, "नई छात्र टिप्पणी जोड़ें", "Add Student Remark"),
+                        style = MaterialTheme.typography.titleSmall,
+                        color = colors.textPrimary,
+                        modifier = Modifier.weight(1f)
+                    )
+                    if (uiState.isAdmin) {
+                        GlassButton(
+                            text = p10Label(hi, "श्रेणियाँ बदलें", "Categories"),
+                            onClick = onOpenCategorySettings,
+                            variant = GlassButtonVariant.Text,
+                            leadingIcon = Icons.Default.Edit
+                        )
+                    }
+                }
+
+                Text(
+                    text = p10Label(hi, "कक्षा चुनें:", "Select Class:"),
+                    style = MaterialTheme.typography.labelMedium,
+                    fontWeight = FontWeight.SemiBold,
+                    color = colors.textPrimary
+                )
+                FlowRow(
+                    horizontalArrangement = Arrangement.spacedBy(spacing.xs),
+                    verticalArrangement = Arrangement.spacedBy(spacing.xs)
+                ) {
+                    visibleClasses.forEach { cls ->
+                        GlassChip(
+                            label = cls,
+                            selected = addClass.equals(cls, ignoreCase = true),
+                            onClick = { addClass = cls },
+                            modifier = Modifier.testTag("remark_class_chip_$cls")
+                        )
+                    }
+                }
+
+                if (sectionsForAddClass.size > 1) {
+                    FlowRow(
+                        horizontalArrangement = Arrangement.spacedBy(spacing.xs),
+                        verticalArrangement = Arrangement.spacedBy(spacing.xs)
                     ) {
                         Text(
-                            text = p10Label(hi, "नई छात्र टिप्पणी जोड़ें", "Add Student Remark in a Few Taps"),
-                            style = MaterialTheme.typography.titleSmall,
-                            fontWeight = FontWeight.Bold
+                            text = p10Label(hi, "सेक्शन:", "Section:"),
+                            style = MaterialTheme.typography.labelMedium,
+                            fontWeight = FontWeight.SemiBold,
+                            color = colors.textPrimary,
+                            modifier = Modifier.align(Alignment.CenterVertically)
                         )
-                        if (uiState.isAdmin) {
-                            TextButton(
-                                onClick = onOpenCategorySettings,
-                                modifier = Modifier.heightIn(min = 48.dp)
-                            ) {
-                                Icon(
-                                    imageVector = Icons.Default.Edit,
-                                    contentDescription = null,
-                                    modifier = Modifier.size(16.dp)
-                                )
-                                Spacer(Modifier.width(4.dp))
-                                Text(p10Label(hi, "श्रेणियाँ बदलें", "Edit Categories"))
-                            }
-                        }
-                    }
-
-                    // Class Picker Chips
-                    Text(
-                        text = p10Label(hi, "कक्षा चुनें:", "Select Class:"),
-                        style = MaterialTheme.typography.labelMedium,
-                        fontWeight = FontWeight.SemiBold
-                    )
-                    FlowRow(
-                        horizontalArrangement = Arrangement.spacedBy(6.dp),
-                        verticalArrangement = Arrangement.spacedBy(4.dp)
-                    ) {
-                        visibleClasses.forEach { cls ->
-                            FilterChip(
-                                selected = addClass.equals(cls, ignoreCase = true),
-                                onClick = { addClass = cls },
-                                label = { Text(cls) },
-                                modifier = Modifier
-                                    .heightIn(min = 48.dp)
-                                    .testTag("remark_class_chip_$cls")
+                        sectionsForAddClass.forEach { sec ->
+                            GlassChip(
+                                label = sec,
+                                selected = addSection.equals(sec, ignoreCase = true),
+                                onClick = { addSection = sec }
                             )
                         }
                     }
+                }
 
-                    // Section Picker Chips
-                    if (sectionsForAddClass.size > 1) {
-                        Row(
-                            verticalAlignment = Alignment.CenterVertically,
-                            horizontalArrangement = Arrangement.spacedBy(6.dp)
-                        ) {
-                            Text(
-                                text = p10Label(hi, "सेक्शन:", "Section:"),
-                                style = MaterialTheme.typography.labelMedium,
-                                fontWeight = FontWeight.SemiBold
-                            )
-                            sectionsForAddClass.forEach { sec ->
-                                FilterChip(
-                                    selected = addSection.equals(sec, ignoreCase = true),
-                                    onClick = { addSection = sec },
-                                    label = { Text(sec) },
-                                    modifier = Modifier.heightIn(min = 48.dp)
-                                )
-                            }
-                        }
-                    }
-
-                    // Student Picker Chips
+                Text(
+                    text = p10Label(
+                        hi,
+                        "छात्र चुनें (${studentsForAddClassSection.size}):",
+                        "Select Student (${studentsForAddClassSection.size}):"
+                    ),
+                    style = MaterialTheme.typography.labelMedium,
+                    fontWeight = FontWeight.SemiBold,
+                    color = colors.textPrimary
+                )
+                if (studentsForAddClassSection.isEmpty()) {
                     Text(
                         text = p10Label(
                             hi,
-                            "छात्र चुनें (${studentsForAddClassSection.size}):",
-                            "Select Student (${studentsForAddClassSection.size}):"
+                            "इस कक्षा में कोई सक्रिय छात्र नहीं मिला।",
+                            "No active students found in this class-section."
                         ),
-                        style = MaterialTheme.typography.labelMedium,
-                        fontWeight = FontWeight.SemiBold
+                        style = MaterialTheme.typography.bodySmall,
+                        color = colors.textSecondary
                     )
-                    if (studentsForAddClassSection.isEmpty()) {
-                        Text(
-                            text = p10Label(
-                                hi,
-                                "इस कक्षा में कोई सक्रिय छात्र नहीं मिला।",
-                                "No active students found in this class-section."
-                            ),
-                            style = MaterialTheme.typography.bodySmall,
-                            color = MaterialTheme.colorScheme.onSurfaceVariant
-                        )
-                    } else {
-                        FlowRow(
-                            horizontalArrangement = Arrangement.spacedBy(6.dp),
-                            verticalArrangement = Arrangement.spacedBy(4.dp)
-                        ) {
-                            studentsForAddClassSection.forEach { st ->
-                                val isSel = selectedStudent?.id == st.id
-                                FilterChip(
-                                    selected = isSel,
-                                    onClick = { selectedStudentId = st.id },
-                                    label = {
-                                        val rollPrefix = if (st.rollNo > 0) "#${st.rollNo} " else ""
-                                        Text("$rollPrefix${st.name}")
-                                    },
-                                    modifier = Modifier
-                                        .heightIn(min = 48.dp)
-                                        .testTag("remark_student_chip_${st.id}")
-                                )
-                            }
-                        }
-                    }
-
-                    // Category Chips
-                    Text(
-                        text = p10Label(hi, "श्रेणी (Category):", "Category:"),
-                        style = MaterialTheme.typography.labelMedium,
-                        fontWeight = FontWeight.SemiBold
-                    )
+                } else {
                     FlowRow(
-                        horizontalArrangement = Arrangement.spacedBy(6.dp),
-                        verticalArrangement = Arrangement.spacedBy(4.dp)
+                        horizontalArrangement = Arrangement.spacedBy(spacing.xs),
+                        verticalArrangement = Arrangement.spacedBy(spacing.xs)
                     ) {
-                        allCategories.forEach { cat ->
-                            val hiLabel = DefaultRemarkCategory.entries.firstOrNull {
-                                it.labelEn.equals(cat, ignoreCase = true)
-                            }?.labelHi ?: cat
-                            FilterChip(
-                                selected = selectedCategory.equals(cat, ignoreCase = true),
-                                onClick = { selectedCategory = cat },
-                                label = { Text(if (hi) hiLabel else cat) },
-                                modifier = Modifier
-                                    .heightIn(min = 48.dp)
-                                    .testTag("remark_cat_chip_${cat.lowercase(Locale.US)}")
+                        studentsForAddClassSection.forEach { st ->
+                            val isSel = selectedStudent?.id == st.id
+                            val rollPrefix = if (st.rollNo > 0) "#${st.rollNo} " else ""
+                            GlassChip(
+                                label = "$rollPrefix${st.name}",
+                                selected = isSel,
+                                onClick = { selectedStudentId = st.id },
+                                modifier = Modifier.testTag("remark_student_chip_${st.id}")
                             )
                         }
                     }
+                }
 
-                    // Date & Optional Follow-up Date
-                    Row(
-                        modifier = Modifier.fillMaxWidth(),
-                        horizontalArrangement = Arrangement.spacedBy(8.dp)
-                    ) {
-                        OutlinedTextField(
-                            value = remarkDateIso,
-                            onValueChange = { remarkDateIso = it },
-                            label = { Text(p10Label(hi, "तारीख (YYYY-MM-DD)", "Date (YYYY-MM-DD)")) },
-                            singleLine = true,
-                            modifier = Modifier
-                                .weight(1f)
-                                .testTag("remark_date_input")
-                        )
-                        OutlinedTextField(
-                            value = followUpDateIso,
-                            onValueChange = { followUpDateIso = it },
-                            label = {
-                                Text(p10Label(hi, "फॉलो-अप तारीख (वैकल्पिक)", "Follow-up Date (Optional)"))
-                            },
-                            placeholder = { Text("YYYY-MM-DD") },
-                            singleLine = true,
-                            modifier = Modifier
-                                .weight(1f)
-                                .testTag("remark_followup_date_input")
+                Text(
+                    text = p10Label(hi, "श्रेणी (Category):", "Category:"),
+                    style = MaterialTheme.typography.labelMedium,
+                    fontWeight = FontWeight.SemiBold,
+                    color = colors.textPrimary
+                )
+                FlowRow(
+                    horizontalArrangement = Arrangement.spacedBy(spacing.xs),
+                    verticalArrangement = Arrangement.spacedBy(spacing.xs)
+                ) {
+                    allCategories.forEach { cat ->
+                        val hiLabel = DefaultRemarkCategory.entries.firstOrNull {
+                            it.labelEn.equals(cat, ignoreCase = true)
+                        }?.labelHi ?: cat
+                        GlassChip(
+                            label = if (hi) hiLabel else cat,
+                            selected = selectedCategory.equals(cat, ignoreCase = true),
+                            onClick = { selectedCategory = cat },
+                            modifier = Modifier.testTag("remark_cat_chip_${cat.lowercase(Locale.US)}")
                         )
                     }
+                }
 
-                    // Short Note Input
-                    OutlinedTextField(
-                        value = remarkNote,
-                        onValueChange = { remarkNote = it },
-                        label = {
-                            Text(p10Label(hi, "संक्षिप्त टिप्पणी (Short Note)", "Short Note"))
-                        },
-                        placeholder = {
-                            Text(
-                                p10Label(
-                                    hi,
-                                    "उदा. गणित टेस्ट में उत्कृष्ट प्रदर्शन / गृहकार्य अधूरा",
-                                    "e.g. Excellent improvement in Maths / Homework incomplete twice"
-                                )
+                BoxWithConstraints(modifier = Modifier.fillMaxWidth()) {
+                    val tight = AdaptiveLayoutRules.isTightLayout(maxWidth, LocalDensity.current.fontScale)
+                    if (tight) {
+                        Column(verticalArrangement = Arrangement.spacedBy(spacing.sm)) {
+                            GlassTextField(
+                                value = remarkDateIso,
+                                onValueChange = { remarkDateIso = it },
+                                label = p10Label(hi, "तारीख (YYYY-MM-DD)", "Date (YYYY-MM-DD)"),
+                                singleLine = true,
+                                modifier = Modifier
+                                    .fillMaxWidth()
+                                    .testTag("remark_date_input")
                             )
+                            GlassTextField(
+                                value = followUpDateIso,
+                                onValueChange = { followUpDateIso = it },
+                                label = p10Label(hi, "फॉलो-अप तारीख (वैकल्पिक)", "Follow-up Date (Optional)"),
+                                placeholder = "YYYY-MM-DD",
+                                singleLine = true,
+                                modifier = Modifier
+                                    .fillMaxWidth()
+                                    .testTag("remark_followup_date_input")
+                            )
+                        }
+                    } else {
+                        Row(
+                            modifier = Modifier.fillMaxWidth(),
+                            horizontalArrangement = Arrangement.spacedBy(spacing.sm)
+                        ) {
+                            GlassTextField(
+                                value = remarkDateIso,
+                                onValueChange = { remarkDateIso = it },
+                                label = p10Label(hi, "तारीख (YYYY-MM-DD)", "Date (YYYY-MM-DD)"),
+                                singleLine = true,
+                                modifier = Modifier
+                                    .weight(1f)
+                                    .testTag("remark_date_input")
+                            )
+                            GlassTextField(
+                                value = followUpDateIso,
+                                onValueChange = { followUpDateIso = it },
+                                label = p10Label(hi, "फॉलो-अप तारीख (वैकल्पिक)", "Follow-up Date (Optional)"),
+                                placeholder = "YYYY-MM-DD",
+                                singleLine = true,
+                                modifier = Modifier
+                                    .weight(1f)
+                                    .testTag("remark_followup_date_input")
+                            )
+                        }
+                    }
+                }
+
+                GlassTextField(
+                    value = remarkNote,
+                    onValueChange = { remarkNote = it },
+                    label = p10Label(hi, "संक्षिप्त टिप्पणी (Short Note)", "Short Note"),
+                    placeholder = p10Label(
+                        hi,
+                        "उदा. गणित टेस्ट में उत्कृष्ट प्रदर्शन / गृहकार्य अधूरा",
+                        "e.g. Excellent improvement in Maths / Homework incomplete twice"
+                    ),
+                    singleLine = false,
+                    maxLines = 4,
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .testTag("remark_note_input")
+                )
+
+                if (canEditSelectedClassSection) {
+                    GlassButton(
+                        text = p10Label(
+                            hi,
+                            "टिप्पणी सहेजें (${selectedStudent?.name ?: ""})",
+                            "Save Remark (${selectedStudent?.name ?: ""})"
+                        ),
+                        onClick = {
+                            val st = selectedStudent
+                            if (st == null) {
+                                Toast.makeText(
+                                    context,
+                                    p10Label(hi, "कृपया छात्र चुनें", "Please select a student"),
+                                    Toast.LENGTH_SHORT
+                                ).show()
+                                return@GlassButton
+                            }
+                            viewModel.addStudentRemark(
+                                schoolDocId = activeSchoolDocId,
+                                session = session,
+                                student = st,
+                                dateIso = remarkDateIso,
+                                category = selectedCategory,
+                                note = remarkNote,
+                                followUpDateIso = followUpDateIso
+                            ) { ok, msg ->
+                                Toast.makeText(context, msg, Toast.LENGTH_SHORT).show()
+                                if (ok) {
+                                    remarkNote = ""
+                                    followUpDateIso = ""
+                                }
+                            }
                         },
+                        enabled = selectedStudent != null && remarkNote.trim().isNotBlank(),
+                        leadingIcon = Icons.Default.Save,
                         modifier = Modifier
                             .fillMaxWidth()
-                            .testTag("remark_note_input")
+                            .testTag("remark_save_btn")
                     )
-
-                    if (canEditSelectedClassSection) {
-                        Button(
-                            onClick = {
-                                val st = selectedStudent
-                                if (st == null) {
-                                    Toast.makeText(
-                                        context,
-                                        p10Label(hi, "कृपया छात्र चुनें", "Please select a student"),
-                                        Toast.LENGTH_SHORT
-                                    ).show()
-                                    return@Button
-                                }
-                                viewModel.addStudentRemark(
-                                    schoolDocId = activeSchoolDocId,
-                                    session = session,
-                                    student = st,
-                                    dateIso = remarkDateIso,
-                                    category = selectedCategory,
-                                    note = remarkNote,
-                                    followUpDateIso = followUpDateIso
-                                ) { ok, msg ->
-                                    Toast.makeText(context, msg, Toast.LENGTH_SHORT).show()
-                                    if (ok) {
-                                        remarkNote = ""
-                                        followUpDateIso = ""
-                                    }
-                                }
-                            },
-                            enabled = selectedStudent != null && remarkNote.trim().isNotBlank(),
-                            modifier = Modifier
-                                .fillMaxWidth()
-                                .heightIn(min = 48.dp)
-                                .testTag("remark_save_btn")
-                        ) {
-                            Icon(imageVector = Icons.Default.Save, contentDescription = null)
-                            Spacer(Modifier.width(8.dp))
-                            Text(
-                                p10Label(
-                                    hi,
-                                    "टिप्पणी सहेजें (${selectedStudent?.name ?: ""})",
-                                    "Save Remark (${selectedStudent?.name ?: ""})"
-                                )
-                            )
-                        }
-                    } else {
-                        Text(
-                            text = p10Label(
-                                hi,
-                                "केवल देखने की अनुमति (View Only) — टिप्पणी जोड़ने के लिए कक्षा शिक्षक या संपादन अनुमति आवश्यक है।",
-                                "View Only — Class Teacher or Student Remarks edit permission is required to add remarks."
-                            ),
-                            style = MaterialTheme.typography.bodySmall,
-                            color = MaterialTheme.colorScheme.onSurfaceVariant
-                        )
-                    }
+                } else {
+                    Text(
+                        text = p10Label(
+                            hi,
+                            "केवल देखने की अनुमति (View Only) — टिप्पणी जोड़ने के लिए कक्षा शिक्षक या संपादन अनुमति आवश्यक है।",
+                            "View Only — Class Teacher or Student Remarks edit permission is required to add remarks."
+                        ),
+                        style = MaterialTheme.typography.bodySmall,
+                        color = colors.textSecondary
+                    )
                 }
             }
         }
 
-        // 3. Filters, Category Counts & Owner/Admin Printable A4 Summary Button
+        // 3. Filters, Category Counts & Printable A4 Summary
         item {
-            Card(modifier = Modifier.fillMaxWidth()) {
-                Column(
-                    modifier = Modifier
-                        .fillMaxWidth()
-                        .padding(14.dp),
-                    verticalArrangement = Arrangement.spacedBy(10.dp)
+            CollapsibleGlassSection(
+                title = p10Label(
+                    hi,
+                    "फ़िल्टर व श्रेणी गणना (${filteredRemarks.size})",
+                    "Filters & Category Counts (${filteredRemarks.size})"
+                ),
+                subtitle = if (filterClass == "ALL" && filterCategory == "ALL") {
+                    p10Label(hi, "सभी कक्षाएँ और श्रेणियाँ", "All classes and categories")
+                } else {
+                    "$filterClass • $filterCategory"
+                },
+                initiallyExpanded = true
+            ) {
+                if (uiState.canPrintStudentRemarkSummaryPdf) {
+                    GlassButton(
+                        text = p10Label(hi, "A4 सारांश PDF (एडमिन)", "A4 Summary PDF (Admin)"),
+                        onClick = {
+                            viewModel.previewStudentRemarkSummaryPdf(
+                                schoolDocId = activeSchoolDocId,
+                                session = session,
+                                student = if (filterStudentOnly) selectedStudent else null,
+                                classFilterLabel = if (filterClass == "ALL") "All Classes" else filterClass,
+                                remarks = filteredRemarks,
+                                configuredCategories = allCategories
+                            )
+                        },
+                        variant = GlassButtonVariant.Secondary,
+                        leadingIcon = Icons.Default.PictureAsPdf,
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .testTag("remark_print_a4_summary_btn")
+                    )
+                } else if (!categoryConfig.hideSummaryPdfFromNonAdmins) {
+                    Text(
+                        text = p10Label(
+                            hi,
+                            "A4 सारांश PDF केवल स्वामी/एडमिन के लिए",
+                            "A4 Summary PDF: Owner/Admin only"
+                        ),
+                        style = MaterialTheme.typography.labelSmall,
+                        color = colors.textSecondary
+                    )
+                }
+
+                FlowRow(
+                    horizontalArrangement = Arrangement.spacedBy(spacing.xs),
+                    verticalArrangement = Arrangement.spacedBy(spacing.xs)
                 ) {
-                    Row(
-                        modifier = Modifier.fillMaxWidth(),
-                        verticalAlignment = Alignment.CenterVertically,
-                        horizontalArrangement = Arrangement.SpaceBetween
-                    ) {
-                        Text(
-                            text = p10Label(
-                                hi,
-                                "फ़िल्टर व श्रेणी गणना (${filteredRemarks.size})",
-                                "Filters & Category Counts (${filteredRemarks.size})"
-                            ),
-                            style = MaterialTheme.typography.titleSmall,
-                            fontWeight = FontWeight.Bold
+                    GlassChip(
+                        label = p10Label(hi, "सभी कक्षाएँ", "All Classes"),
+                        selected = filterClass == "ALL",
+                        onClick = { filterClass = "ALL" }
+                    )
+                    visibleClasses.forEach { cls ->
+                        GlassChip(
+                            label = cls,
+                            selected = filterClass.equals(cls, ignoreCase = true),
+                            onClick = { filterClass = cls }
                         )
+                    }
+                }
 
-                        // Printable A4 Student Remark Summary ONLY for Owner and Admins
-                        if (uiState.canPrintStudentRemarkSummaryPdf) {
-                            OutlinedButton(
-                                onClick = {
-                                    viewModel.previewStudentRemarkSummaryPdf(
-                                        schoolDocId = activeSchoolDocId,
-                                        session = session,
-                                        student = if (filterStudentOnly) selectedStudent else null,
-                                        classFilterLabel = if (filterClass == "ALL") "All Classes" else filterClass,
-                                        remarks = filteredRemarks,
-                                        configuredCategories = allCategories
-                                    )
-                                },
-                                modifier = Modifier
-                                    .heightIn(min = 48.dp)
-                                    .testTag("remark_print_a4_summary_btn")
-                            ) {
-                                Icon(
-                                    imageVector = Icons.Default.PictureAsPdf,
-                                    contentDescription = null,
-                                    modifier = Modifier.size(18.dp)
-                                )
-                                Spacer(Modifier.width(6.dp))
-                                Text(p10Label(hi, "A4 सारांश PDF (एडमिन)", "A4 Summary PDF (Admin)"))
-                            }
-                        } else if (!categoryConfig.hideSummaryPdfFromNonAdmins) {
-                            Text(
-                                text = p10Label(
-                                    hi,
-                                    "A4 सारांश PDF केवल स्वामी/एडमिन के लिए",
-                                    "A4 Summary PDF: Owner/Admin only"
-                                ),
-                                style = MaterialTheme.typography.labelSmall,
-                                color = MaterialTheme.colorScheme.onSurfaceVariant
+                FlowRow(
+                    horizontalArrangement = Arrangement.spacedBy(spacing.xs),
+                    verticalArrangement = Arrangement.spacedBy(spacing.xs)
+                ) {
+                    val totalActive = filteredRemarks.count { it.isActive }
+                    GlassChip(
+                        label = p10Label(hi, "सभी श्रेणियाँ ($totalActive)", "All ($totalActive)"),
+                        selected = filterCategory == "ALL",
+                        onClick = { filterCategory = "ALL" }
+                    )
+                    allCategories.forEach { cat ->
+                        val cnt = categoryCounts[cat] ?: 0
+                        GlassChip(
+                            label = "$cat ($cnt)",
+                            selected = filterCategory.equals(cat, ignoreCase = true),
+                            onClick = { filterCategory = cat }
+                        )
+                    }
+                }
+
+                BoxWithConstraints(modifier = Modifier.fillMaxWidth()) {
+                    val tight = AdaptiveLayoutRules.isTightLayout(maxWidth, LocalDensity.current.fontScale)
+                    if (tight) {
+                        Column(verticalArrangement = Arrangement.spacedBy(spacing.sm)) {
+                            GlassTextField(
+                                value = filterFromDateIso,
+                                onValueChange = { filterFromDateIso = it },
+                                label = p10Label(hi, "से (YYYY-MM-DD)", "From Date"),
+                                singleLine = true,
+                                modifier = Modifier.fillMaxWidth()
+                            )
+                            GlassTextField(
+                                value = filterToDateIso,
+                                onValueChange = { filterToDateIso = it },
+                                label = p10Label(hi, "तक (YYYY-MM-DD)", "To Date"),
+                                singleLine = true,
+                                modifier = Modifier.fillMaxWidth()
+                            )
+                        }
+                    } else {
+                        Row(
+                            modifier = Modifier.fillMaxWidth(),
+                            horizontalArrangement = Arrangement.spacedBy(spacing.sm)
+                        ) {
+                            GlassTextField(
+                                value = filterFromDateIso,
+                                onValueChange = { filterFromDateIso = it },
+                                label = p10Label(hi, "से (YYYY-MM-DD)", "From Date"),
+                                singleLine = true,
+                                modifier = Modifier.weight(1f)
+                            )
+                            GlassTextField(
+                                value = filterToDateIso,
+                                onValueChange = { filterToDateIso = it },
+                                label = p10Label(hi, "तक (YYYY-MM-DD)", "To Date"),
+                                singleLine = true,
+                                modifier = Modifier.weight(1f)
                             )
                         }
                     }
+                }
 
-                    // Filter by Class
-                    FlowRow(
-                        horizontalArrangement = Arrangement.spacedBy(6.dp),
-                        verticalArrangement = Arrangement.spacedBy(4.dp)
-                    ) {
-                        FilterChip(
-                            selected = filterClass == "ALL",
-                            onClick = { filterClass = "ALL" },
-                            label = { Text(p10Label(hi, "सभी कक्षाएँ", "All Classes")) },
-                            modifier = Modifier.heightIn(min = 48.dp)
-                        )
-                        visibleClasses.forEach { cls ->
-                            FilterChip(
-                                selected = filterClass.equals(cls, ignoreCase = true),
-                                onClick = { filterClass = cls },
-                                label = { Text(cls) },
-                                modifier = Modifier.heightIn(min = 48.dp)
-                            )
-                        }
-                    }
-
-                    // Filter by Category + Counts per Category
-                    FlowRow(
-                        horizontalArrangement = Arrangement.spacedBy(6.dp),
-                        verticalArrangement = Arrangement.spacedBy(4.dp)
-                    ) {
-                        val totalActive = filteredRemarks.count { it.isActive }
-                        FilterChip(
-                            selected = filterCategory == "ALL",
-                            onClick = { filterCategory = "ALL" },
-                            label = {
-                                Text(p10Label(hi, "सभी श्रेणियाँ ($totalActive)", "All Categories ($totalActive)"))
-                            },
-                            modifier = Modifier.heightIn(min = 48.dp)
-                        )
-                        allCategories.forEach { cat ->
-                            val cnt = categoryCounts[cat] ?: 0
-                            FilterChip(
-                                selected = filterCategory.equals(cat, ignoreCase = true),
-                                onClick = { filterCategory = cat },
-                                label = { Text("$cat ($cnt)") },
-                                modifier = Modifier.heightIn(min = 48.dp)
-                            )
-                        }
-                    }
-
-                    // Filter by selected student & date range & show cancelled
-                    Row(
-                        modifier = Modifier.fillMaxWidth(),
-                        horizontalArrangement = Arrangement.spacedBy(8.dp)
-                    ) {
-                        OutlinedTextField(
-                            value = filterFromDateIso,
-                            onValueChange = { filterFromDateIso = it },
-                            label = { Text(p10Label(hi, "से (YYYY-MM-DD)", "From Date")) },
-                            singleLine = true,
-                            modifier = Modifier.weight(1f)
-                        )
-                        OutlinedTextField(
-                            value = filterToDateIso,
-                            onValueChange = { filterToDateIso = it },
-                            label = { Text(p10Label(hi, "तक (YYYY-MM-DD)", "To Date")) },
-                            singleLine = true,
-                            modifier = Modifier.weight(1f)
-                        )
-                    }
-
-                    Row(
-                        modifier = Modifier.fillMaxWidth(),
-                        verticalAlignment = Alignment.CenterVertically,
-                        horizontalArrangement = Arrangement.SpaceBetween
-                    ) {
-                        FilterChip(
-                            selected = filterStudentOnly,
-                            onClick = { filterStudentOnly = !filterStudentOnly },
-                            label = {
-                                Text(
-                                    p10Label(
-                                        hi,
-                                        "केवल चयनित छात्र (${selectedStudent?.name ?: "-"})",
-                                        "Selected Student Only (${selectedStudent?.name ?: "-"})"
-                                    )
-                                )
-                            },
-                            modifier = Modifier.heightIn(min = 48.dp)
-                        )
-                        FilterChip(
-                            selected = showCancelledInAudit,
-                            onClick = { showCancelledInAudit = !showCancelledInAudit },
-                            label = {
-                                Text(p10Label(hi, "रद्द टिप्पणियाँ (ऑडिट)", "Show Cancelled (Audit)"))
-                            },
-                            modifier = Modifier.heightIn(min = 48.dp)
-                        )
-                    }
+                FlowRow(
+                    modifier = Modifier.fillMaxWidth(),
+                    horizontalArrangement = Arrangement.spacedBy(spacing.xs),
+                    verticalArrangement = Arrangement.spacedBy(spacing.xs)
+                ) {
+                    GlassChip(
+                        label = p10Label(
+                            hi,
+                            "केवल चयनित छात्र (${selectedStudent?.name ?: "-"})",
+                            "Selected Student (${selectedStudent?.name ?: "-"})"
+                        ),
+                        selected = filterStudentOnly,
+                        onClick = { filterStudentOnly = !filterStudentOnly }
+                    )
+                    GlassChip(
+                        label = p10Label(hi, "रद्द टिप्पणियाँ (ऑडिट)", "Show Cancelled (Audit)"),
+                        selected = showCancelledInAudit,
+                        onClick = { showCancelledInAudit = !showCancelledInAudit }
+                    )
                 }
             }
         }
@@ -1274,18 +1149,15 @@ private fun StudentRemarksMainTab(
         // 4. Remark List Cards
         if (filteredRemarks.isEmpty()) {
             item {
-                Card(modifier = Modifier.fillMaxWidth()) {
-                    Text(
-                        text = p10Label(
-                            hi,
-                            "चयनित फ़िल्टर के लिए कोई छात्र टिप्पणी नहीं मिली।",
-                            "No student remarks found for the selected filters."
-                        ),
-                        style = MaterialTheme.typography.bodyMedium,
-                        color = MaterialTheme.colorScheme.onSurfaceVariant,
-                        modifier = Modifier.padding(18.dp)
-                    )
-                }
+                EmptyState(
+                    title = p10Label(hi, "कोई टिप्पणी नहीं", "No remarks found"),
+                    message = p10Label(
+                        hi,
+                        "चयनित फ़िल्टर के लिए कोई छात्र टिप्पणी नहीं मिली।",
+                        "No student remarks found for the selected filters."
+                    ),
+                    icon = Icons.Default.RateReview
+                )
             }
         } else {
             items(filteredRemarks, key = { it.id }) { remark ->
@@ -1329,190 +1201,180 @@ internal fun RemarkHistoryItemCard(
     onCancelClick: () -> Unit,
     onToggleFollowUpClick: () -> Unit
 ) {
+    val colors = AppTheme.colors
+    val spacing = AppTheme.spacing
     val isCancelled = remark.status == StudentRemarkStatus.CANCELLED
     val isPraise = remark.category.equals(DefaultRemarkCategory.PRAISE.labelEn, ignoreCase = true)
     val badgeBg = when {
-        isCancelled -> FailRedContainer
-        isPraise -> PassGreenContainer
-        else -> AbsentAmberContainer
+        isCancelled -> colors.negativeAmountContainer
+        isPraise -> colors.positiveAmountContainer
+        else -> colors.warningMoneyDueContainer
     }
     val badgeFg = when {
-        isCancelled -> FailRed
-        isPraise -> PassGreen
-        else -> AbsentAmber
+        isCancelled -> colors.negativeAmount
+        isPraise -> colors.positiveAmount
+        else -> colors.warningMoneyDue
     }
     val timeFmt = remember { SimpleDateFormat("dd MMM yyyy, hh:mm a", Locale.US) }
     val createdLabel = remember(remark.createdAtMs) {
         if (remark.createdAtMs > 0L) timeFmt.format(Date(remark.createdAtMs)) else remark.dateIso
     }
 
-    Card(
+    GlassCard(
         modifier = Modifier
             .fillMaxWidth()
             .testTag("remark_item_card_${remark.id}"),
-        border = if (isCancelled) BorderStroke(1.dp, FailRed.copy(alpha = 0.5f)) else null
+        borderOverride = if (isCancelled) BorderStroke(1.dp, colors.negativeAmount.copy(alpha = 0.5f)) else null
     ) {
-        Column(
-            modifier = Modifier
-                .fillMaxWidth()
-                .padding(14.dp),
-            verticalArrangement = Arrangement.spacedBy(8.dp)
+        Row(
+            modifier = Modifier.fillMaxWidth(),
+            verticalAlignment = Alignment.CenterVertically,
+            horizontalArrangement = Arrangement.SpaceBetween
         ) {
-            Row(
-                modifier = Modifier.fillMaxWidth(),
-                verticalAlignment = Alignment.CenterVertically,
-                horizontalArrangement = Arrangement.SpaceBetween
-            ) {
-                Column(modifier = Modifier.weight(1f)) {
-                    Text(
-                        text = "$resolvedStudentDisplayName ($resolvedClassName-$resolvedSection)",
-                        style = MaterialTheme.typography.titleSmall,
-                        fontWeight = FontWeight.Bold
-                    )
-                    Text(
-                        text = "${p10Label(hi, "दिनांक", "Date")}: ${remark.dateIso}",
-                        style = MaterialTheme.typography.labelSmall,
-                        color = MaterialTheme.colorScheme.onSurfaceVariant
-                    )
-                }
-                Surface(
-                    color = badgeBg,
-                    shape = RoundedCornerShape(6.dp)
-                ) {
-                    Text(
-                        text = if (isCancelled) "${remark.category} • CANCELLED" else remark.category,
-                        style = MaterialTheme.typography.labelSmall,
-                        fontWeight = FontWeight.Bold,
-                        color = badgeFg,
-                        modifier = Modifier.padding(horizontal = 8.dp, vertical = 4.dp)
-                    )
-                }
+            Column(modifier = Modifier.weight(1f)) {
+                Text(
+                    text = "$resolvedStudentDisplayName ($resolvedClassName-$resolvedSection)",
+                    style = MaterialTheme.typography.titleSmall,
+                    fontWeight = FontWeight.Bold,
+                    color = colors.textPrimary
+                )
+                Text(
+                    text = "${p10Label(hi, "दिनांक", "Date")}: ${remark.dateIso}",
+                    style = MaterialTheme.typography.labelSmall,
+                    color = colors.textSecondary
+                )
             }
+            Spacer(Modifier.width(spacing.sm))
+            Surface(
+                color = badgeBg,
+                shape = RoundedCornerShape(6.dp)
+            ) {
+                Text(
+                    text = if (isCancelled) "${remark.category} • CANCELLED" else remark.category,
+                    style = MaterialTheme.typography.labelSmall,
+                    fontWeight = FontWeight.Bold,
+                    color = badgeFg,
+                    modifier = Modifier.padding(horizontal = 8.dp, vertical = 4.dp)
+                )
+            }
+        }
 
-            Text(
-                text = remark.note,
-                style = MaterialTheme.typography.bodyMedium
-            )
+        Text(
+            text = remark.note,
+            style = MaterialTheme.typography.bodyMedium,
+            color = colors.textPrimary
+        )
 
-            if (remark.followUpDateIso.isNotBlank()) {
-                Surface(
-                    color = if (remark.followUpCompleted) PassGreenContainer else AbsentAmberContainer,
-                    shape = RoundedCornerShape(6.dp)
+        if (remark.followUpDateIso.isNotBlank()) {
+            GlassSurface(
+                shape = RoundedCornerShape(8.dp),
+                tintOverride = if (remark.followUpCompleted) colors.positiveAmountContainer else colors.warningMoneyDueContainer,
+                modifier = Modifier.fillMaxWidth()
+            ) {
+                Row(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .padding(horizontal = 10.dp, vertical = 6.dp),
+                    verticalAlignment = Alignment.CenterVertically,
+                    horizontalArrangement = Arrangement.SpaceBetween
                 ) {
-                    Row(
-                        modifier = Modifier
-                            .fillMaxWidth()
-                            .padding(horizontal = 10.dp, vertical = 6.dp),
-                        verticalAlignment = Alignment.CenterVertically,
-                        horizontalArrangement = Arrangement.SpaceBetween
-                    ) {
-                        Column(modifier = Modifier.weight(1f)) {
+                    Column(modifier = Modifier.weight(1f)) {
+                        Text(
+                            text = if (remark.followUpCompleted) {
+                                p10Label(
+                                    hi,
+                                    "फॉलो-अप पूर्ण (${remark.followUpDateIso})",
+                                    "Follow-up Completed (${remark.followUpDateIso})"
+                                )
+                            } else {
+                                p10Label(
+                                    hi,
+                                    "फॉलो-अप देय: ${remark.followUpDateIso}",
+                                    "Follow-up Due: ${remark.followUpDateIso}"
+                                )
+                            },
+                            style = MaterialTheme.typography.labelMedium,
+                            fontWeight = FontWeight.Bold,
+                            color = if (remark.followUpCompleted) colors.positiveAmount else colors.warningMoneyDue
+                        )
+                        if (remark.followUpCompletedNote.isNotBlank()) {
                             Text(
-                                text = if (remark.followUpCompleted) {
-                                    p10Label(
-                                        hi,
-                                        "फॉलो-अप पूर्ण (${remark.followUpDateIso})",
-                                        "Follow-up Completed (${remark.followUpDateIso})"
-                                    )
-                                } else {
-                                    p10Label(
-                                        hi,
-                                        "फॉलो-अप देय: ${remark.followUpDateIso}",
-                                        "Follow-up Due: ${remark.followUpDateIso}"
-                                    )
-                                },
-                                style = MaterialTheme.typography.labelMedium,
-                                fontWeight = FontWeight.Bold,
-                                color = if (remark.followUpCompleted) PassGreen else AbsentAmber
+                                text = remark.followUpCompletedNote,
+                                style = MaterialTheme.typography.bodySmall,
+                                color = colors.textPrimary
                             )
-                            if (remark.followUpCompletedNote.isNotBlank()) {
-                                Text(
-                                    text = remark.followUpCompletedNote,
-                                    style = MaterialTheme.typography.bodySmall
-                                )
-                            }
                         }
-                        if (canEdit && !isCancelled) {
-                            TextButton(
-                                onClick = onToggleFollowUpClick,
-                                modifier = Modifier.heightIn(min = 48.dp)
-                            ) {
-                                Text(
-                                    if (remark.followUpCompleted) {
-                                        p10Label(hi, "पुनः खोलें", "Reopen")
-                                    } else {
-                                        p10Label(hi, "पूर्ण करें", "Mark Done")
-                                    }
-                                )
-                            }
-                        }
+                    }
+                    if (canEdit && !isCancelled) {
+                        GlassButton(
+                            text = if (remark.followUpCompleted) {
+                                p10Label(hi, "पुनः खोलें", "Reopen")
+                            } else {
+                                p10Label(hi, "पूर्ण करें", "Mark Done")
+                            },
+                            onClick = onToggleFollowUpClick,
+                            variant = GlassButtonVariant.Text
+                        )
                     }
                 }
             }
+        }
 
-            if (isCancelled) {
-                Surface(
-                    color = FailRedContainer.copy(alpha = 0.6f),
-                    shape = RoundedCornerShape(6.dp),
-                    modifier = Modifier.fillMaxWidth()
-                ) {
-                    val cancelledAtStr = if (remark.cancelledAtMs > 0L) {
-                        timeFmt.format(Date(remark.cancelledAtMs))
-                    } else ""
-                    Text(
-                        text = p10Label(
-                            hi,
-                            "ऑडिट लॉग (रद्द): कारण = \"${remark.cancelledReason}\" • द्वारा: ${remark.cancelledByName} ($cancelledAtStr)",
-                            "Audit Log (Cancelled): Reason = \"${remark.cancelledReason}\" • By: ${remark.cancelledByName} ($cancelledAtStr)"
-                        ),
-                        style = MaterialTheme.typography.labelSmall,
-                        color = FailRed,
-                        modifier = Modifier.padding(8.dp)
-                    )
-                }
-            }
-
-            HorizontalDivider()
-
-            Row(
-                modifier = Modifier.fillMaxWidth(),
-                verticalAlignment = Alignment.CenterVertically,
-                horizontalArrangement = Arrangement.SpaceBetween
+        if (isCancelled) {
+            GlassSurface(
+                shape = RoundedCornerShape(8.dp),
+                tintOverride = colors.negativeAmountContainer.copy(alpha = 0.7f),
+                modifier = Modifier.fillMaxWidth()
             ) {
-                val authorStr = AuthorDisplayHelper.resolveAuthorName(
-                    authorUid = remark.authorUid,
-                    storedName = remark.authorName,
-                    deletedUserUids = deletedUserUids,
-                    fallback = "Teacher"
-                )
+                val cancelledAtStr = if (remark.cancelledAtMs > 0L) {
+                    timeFmt.format(Date(remark.cancelledAtMs))
+                } else ""
                 Text(
                     text = p10Label(
                         hi,
-                        "लेखक: $authorStr • $createdLabel",
-                        "By: $authorStr • $createdLabel"
+                        "ऑडिट लॉग (रद्द): कारण = \"${remark.cancelledReason}\" • द्वारा: ${remark.cancelledByName} ($cancelledAtStr)",
+                        "Audit Log (Cancelled): Reason = \"${remark.cancelledReason}\" • By: ${remark.cancelledByName} ($cancelledAtStr)"
                     ),
                     style = MaterialTheme.typography.labelSmall,
-                    color = MaterialTheme.colorScheme.onSurfaceVariant,
-                    modifier = Modifier.weight(1f)
+                    color = colors.negativeAmount,
+                    modifier = Modifier.padding(8.dp)
                 )
+            }
+        }
 
-                if (canEdit && !isCancelled) {
-                    TextButton(
-                        onClick = onCancelClick,
-                        colors = ButtonDefaults.textButtonColors(contentColor = MaterialTheme.colorScheme.error),
-                        modifier = Modifier
-                            .heightIn(min = 48.dp)
-                            .testTag("remark_cancel_btn_${remark.id}")
-                    ) {
-                        Icon(
-                            imageVector = Icons.Default.Block,
-                            contentDescription = null,
-                            modifier = Modifier.size(16.dp)
-                        )
-                        Spacer(Modifier.width(4.dp))
-                        Text(p10Label(hi, "रद्द करें (ऑडिट)", "Cancel (Audit)"))
-                    }
-                }
+        HorizontalDivider(color = colors.glassSubtleBorder)
+
+        Row(
+            modifier = Modifier.fillMaxWidth(),
+            verticalAlignment = Alignment.CenterVertically,
+            horizontalArrangement = Arrangement.SpaceBetween
+        ) {
+            val authorStr = AuthorDisplayHelper.resolveAuthorName(
+                authorUid = remark.authorUid,
+                storedName = remark.authorName,
+                deletedUserUids = deletedUserUids,
+                fallback = "Teacher"
+            )
+            Text(
+                text = p10Label(
+                    hi,
+                    "लेखक: $authorStr • $createdLabel",
+                    "By: $authorStr • $createdLabel"
+                ),
+                style = MaterialTheme.typography.labelSmall,
+                color = colors.textSecondary,
+                modifier = Modifier.weight(1f)
+            )
+
+            if (canEdit && !isCancelled) {
+                GlassButton(
+                    text = p10Label(hi, "रद्द करें (ऑडिट)", "Cancel (Audit)"),
+                    onClick = onCancelClick,
+                    variant = GlassButtonVariant.Secondary,
+                    isDestructive = true,
+                    leadingIcon = Icons.Default.Block,
+                    modifier = Modifier.testTag("remark_cancel_btn_${remark.id}")
+                )
             }
         }
     }
@@ -1533,6 +1395,7 @@ private fun FollowUpsDueTab(
     onCancelClick: (StudentRemarkRecord) -> Unit,
     modifier: Modifier = Modifier
 ) {
+    val spacing = AppTheme.spacing
     var showOnlyDueUpToToday by remember { mutableStateOf(false) }
     val shownList = remember(dueFollowUps, showOnlyDueUpToToday, todayIso) {
         if (showOnlyDueUpToToday) {
@@ -1543,65 +1406,36 @@ private fun FollowUpsDueTab(
     }
 
     LazyColumn(
-        modifier = modifier,
-        contentPadding = PaddingValues(16.dp),
-        verticalArrangement = Arrangement.spacedBy(12.dp)
+        modifier = modifier.windowInsetsPadding(WindowInsets.navigationBars),
+        contentPadding = PaddingValues(horizontal = spacing.lg, vertical = spacing.md),
+        verticalArrangement = Arrangement.spacedBy(spacing.md)
     ) {
         item {
-            Card(modifier = Modifier.fillMaxWidth()) {
-                Row(
-                    modifier = Modifier
-                        .fillMaxWidth()
-                        .padding(14.dp),
-                    verticalAlignment = Alignment.CenterVertically,
-                    horizontalArrangement = Arrangement.SpaceBetween
-                ) {
-                    Column(modifier = Modifier.weight(1f)) {
-                        Text(
-                            text = p10Label(
-                                hi,
-                                "बकाया फॉलो-अप सूची (${shownList.size})",
-                                "Follow-ups Due List (${shownList.size})"
-                            ),
-                            style = MaterialTheme.typography.titleSmall,
-                            fontWeight = FontWeight.Bold
-                        )
-                        Text(
-                            text = p10Label(
-                                hi,
-                                "आज की तारीख: $todayIso",
-                                "Today: $todayIso"
-                            ),
-                            style = MaterialTheme.typography.labelSmall,
-                            color = MaterialTheme.colorScheme.onSurfaceVariant
-                        )
-                    }
-                    FilterChip(
+            KeyNumberSummaryCard(
+                title = p10Label(hi, "बकाया फॉलो-अप सूची", "Follow-ups Due"),
+                keyValue = "${shownList.size}",
+                subtitle = p10Label(hi, "आज की तारीख: $todayIso", "Today: $todayIso"),
+                trailingAction = {
+                    GlassChip(
+                        label = p10Label(hi, "केवल आज तक", "Due Today"),
                         selected = showOnlyDueUpToToday,
-                        onClick = { showOnlyDueUpToToday = !showOnlyDueUpToToday },
-                        label = {
-                            Text(p10Label(hi, "केवल आज तक देय", "Due Today / Overdue Only"))
-                        },
-                        modifier = Modifier.heightIn(min = 48.dp)
+                        onClick = { showOnlyDueUpToToday = !showOnlyDueUpToToday }
                     )
                 }
-            }
+            )
         }
 
         if (shownList.isEmpty()) {
             item {
-                Card(modifier = Modifier.fillMaxWidth()) {
-                    Text(
-                        text = p10Label(
-                            hi,
-                            "कोई बकाया फॉलो-अप नहीं है।",
-                            "No pending follow-ups due."
-                        ),
-                        style = MaterialTheme.typography.bodyMedium,
-                        color = MaterialTheme.colorScheme.onSurfaceVariant,
-                        modifier = Modifier.padding(18.dp)
-                    )
-                }
+                EmptyState(
+                    title = p10Label(hi, "कोई बकाया फॉलो-अप नहीं", "No pending follow-ups"),
+                    message = p10Label(
+                        hi,
+                        "कोई बकाया फॉलो-अप नहीं है।",
+                        "No pending follow-ups due."
+                    ),
+                    icon = Icons.Default.RateReview
+                )
             }
         } else {
             items(shownList, key = { it.id }) { remark ->
@@ -1622,7 +1456,7 @@ private fun FollowUpsDueTab(
 // TAB 3: PARENT MEETINGS (PTM)
 // =============================================================================
 
-@OptIn(ExperimentalLayoutApi::class, ExperimentalMaterial3Api::class)
+@OptIn(ExperimentalLayoutApi::class)
 @Composable
 private fun ParentMeetingsPtmTab(
     viewModel: SchoolViewModel,
@@ -1638,6 +1472,8 @@ private fun ParentMeetingsPtmTab(
     modifier: Modifier = Modifier
 ) {
     val context = LocalContext.current
+    val colors = AppTheme.colors
+    val spacing = AppTheme.spacing
 
     val schoolMeetings = remember(uiState.parentMeetings, activeSchoolDocId, session) {
         uiState.parentMeetings
@@ -1652,7 +1488,6 @@ private fun ParentMeetingsPtmTab(
         schoolMeetings.firstOrNull { it.id == selectedMeetingId } ?: schoolMeetings.firstOrNull()
     }
 
-    // Create / Edit PTM form state
     var showCreatePtmCard by remember { mutableStateOf(schoolMeetings.isEmpty()) }
     var ptmDateIso by remember { mutableStateOf(todayIso) }
     var ptmTimeLabel by remember { mutableStateOf("10:00 AM - 01:00 PM") }
@@ -1664,7 +1499,6 @@ private fun ParentMeetingsPtmTab(
     var ptmSection by remember { mutableStateOf("A") }
     var ptmAgendaNote by remember { mutableStateOf("") }
 
-    // Smart suggestions for the selected PTM class-section
     val ptmSuggestions = remember(
         activeSchoolDocId,
         session,
@@ -1706,350 +1540,61 @@ private fun ParentMeetingsPtmTab(
     var entryBeingEdited by remember { mutableStateOf<Pair<ParentMeetingRecord, PtmStudentCallEntry>?>(null) }
 
     LazyColumn(
-        modifier = modifier,
-        contentPadding = PaddingValues(16.dp),
-        verticalArrangement = Arrangement.spacedBy(12.dp)
+        modifier = modifier.windowInsetsPadding(WindowInsets.navigationBars),
+        contentPadding = PaddingValues(horizontal = spacing.lg, vertical = spacing.md),
+        verticalArrangement = Arrangement.spacedBy(spacing.md)
     ) {
-        // Header & Toggle New PTM
         item {
-            Card(modifier = Modifier.fillMaxWidth()) {
-                Column(
-                    modifier = Modifier
-                        .fillMaxWidth()
-                        .padding(14.dp),
-                    verticalArrangement = Arrangement.spacedBy(10.dp)
-                ) {
-                    Row(
-                        modifier = Modifier.fillMaxWidth(),
-                        verticalAlignment = Alignment.CenterVertically,
-                        horizontalArrangement = Arrangement.SpaceBetween
-                    ) {
-                        Column(modifier = Modifier.weight(1f)) {
-                            Text(
-                                text = p10Label(
-                                    hi,
-                                    "अभिभावक बैठकें (PTM) (${schoolMeetings.size})",
-                                    "Parent-Teacher Meetings (${schoolMeetings.size})"
-                                ),
-                                style = MaterialTheme.typography.titleSmall,
-                                fontWeight = FontWeight.Bold
-                            )
-                            Text(
-                                text = p10Label(
-                                    hi,
-                                    "कमजोर छात्रों व कम उपस्थिति वाले छात्रों के सुझावों के साथ बैठक बनाएँ",
-                                    "Create meetings with smart suggestions from Result Analysis & low attendance"
-                                ),
-                                style = MaterialTheme.typography.bodySmall,
-                                color = MaterialTheme.colorScheme.onSurfaceVariant
-                            )
-                        }
-                        Button(
-                            onClick = { showCreatePtmCard = !showCreatePtmCard },
-                            modifier = Modifier
-                                .heightIn(min = 48.dp)
-                                .testTag("ptm_toggle_create_btn")
-                        ) {
-                            Icon(imageVector = Icons.Default.Add, contentDescription = null)
-                            Spacer(Modifier.width(4.dp))
-                            Text(
-                                if (showCreatePtmCard) {
-                                    p10Label(hi, "फॉर्म छुपाएँ", "Hide Form")
-                                } else {
-                                    p10Label(hi, "नई PTM बनाएँ", "New PTM")
-                                }
-                            )
-                        }
-                    }
-
-                    if (schoolMeetings.isNotEmpty()) {
-                        FlowRow(
-                            horizontalArrangement = Arrangement.spacedBy(6.dp),
-                            verticalArrangement = Arrangement.spacedBy(4.dp)
-                        ) {
-                            schoolMeetings.forEach { mtg ->
-                                val scopeStr = if (mtg.className == "ALL") "School" else "${mtg.className}-${mtg.section}"
-                                FilterChip(
-                                    selected = activeMeeting?.id == mtg.id,
-                                    onClick = { selectedMeetingId = mtg.id },
-                                    label = { Text("${mtg.dateIso} • $scopeStr (${mtg.entries.size})") },
-                                    modifier = Modifier.heightIn(min = 48.dp)
-                                )
-                            }
-                        }
-                    }
-                }
-            }
-        }
-
-        // Create PTM Card with Smart Suggestions
-        if (showCreatePtmCard) {
-            item {
-                Card(
+            GlassCard(modifier = Modifier.fillMaxWidth()) {
+                Row(
                     modifier = Modifier.fillMaxWidth(),
-                    colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surface)
+                    verticalAlignment = Alignment.CenterVertically,
+                    horizontalArrangement = Arrangement.SpaceBetween
                 ) {
-                    Column(
-                        modifier = Modifier
-                            .fillMaxWidth()
-                            .padding(14.dp),
-                        verticalArrangement = Arrangement.spacedBy(10.dp)
-                    ) {
-                        Text(
-                            text = p10Label(hi, "नई अभिभावक बैठक (PTM) बनाएँ", "Schedule Parent Meeting (PTM)"),
+                    Column(modifier = Modifier.weight(1f)) {
+                        AdaptiveTitleText(
+                            text = p10Label(
+                                hi,
+                                "अभिभावक बैठकें (PTM) (${schoolMeetings.size})",
+                                "Parent-Teacher Meetings (${schoolMeetings.size})"
+                            ),
                             style = MaterialTheme.typography.titleSmall,
-                            fontWeight = FontWeight.Bold
+                            color = colors.textPrimary
                         )
-
-                        Row(
-                            modifier = Modifier.fillMaxWidth(),
-                            horizontalArrangement = Arrangement.spacedBy(8.dp)
-                        ) {
-                            OutlinedTextField(
-                                value = ptmDateIso,
-                                onValueChange = { ptmDateIso = it },
-                                label = { Text(p10Label(hi, "तारीख (YYYY-MM-DD)", "Meeting Date")) },
-                                singleLine = true,
-                                modifier = Modifier
-                                    .weight(1f)
-                                    .testTag("ptm_date_input")
-                            )
-                            OutlinedTextField(
-                                value = ptmTimeLabel,
-                                onValueChange = { ptmTimeLabel = it },
-                                label = { Text(p10Label(hi, "समय", "Time")) },
-                                singleLine = true,
-                                modifier = Modifier
-                                    .weight(1f)
-                                    .testTag("ptm_time_input")
-                            )
-                        }
-
-                        OutlinedTextField(
-                            value = ptmTitle,
-                            onValueChange = { ptmTitle = it },
-                            label = { Text(p10Label(hi, "बैठक का शीर्षक", "Meeting Title")) },
-                            singleLine = true,
-                            modifier = Modifier
-                                .fillMaxWidth()
-                                .testTag("ptm_title_input")
-                        )
-
-                        // Pick Class or Whole School
-                        Text(
-                            text = p10Label(hi, "कक्षा या पूरा स्कूल चुनें:", "Select Class or Whole School:"),
-                            style = MaterialTheme.typography.labelMedium,
-                            fontWeight = FontWeight.SemiBold
-                        )
-                        FlowRow(
-                            horizontalArrangement = Arrangement.spacedBy(6.dp),
-                            verticalArrangement = Arrangement.spacedBy(4.dp)
-                        ) {
-                            if (uiState.isAdmin) {
-                                FilterChip(
-                                    selected = ptmClass == "ALL",
-                                    onClick = {
-                                        ptmClass = "ALL"
-                                        ptmSection = "ALL"
-                                    },
-                                    label = { Text(p10Label(hi, "पूरा स्कूल", "Whole School")) },
-                                    modifier = Modifier.heightIn(min = 48.dp)
-                                )
-                            }
-                            visibleClasses.forEach { cls ->
-                                FilterChip(
-                                    selected = ptmClass.equals(cls, ignoreCase = true),
-                                    onClick = {
-                                        ptmClass = cls
-                                        if (ptmSection == "ALL") ptmSection = "A"
-                                    },
-                                    label = { Text(cls) },
-                                    modifier = Modifier.heightIn(min = 48.dp)
-                                )
-                            }
-                        }
-
-                        // Smart Suggestions Banner & Quick Select Buttons
-                        Surface(
-                            color = AbsentAmberContainer.copy(alpha = 0.65f),
-                            shape = RoundedCornerShape(8.dp),
-                            modifier = Modifier.fillMaxWidth()
-                        ) {
-                            Column(
-                                modifier = Modifier.padding(12.dp),
-                                verticalArrangement = Arrangement.spacedBy(6.dp)
-                            ) {
-                                Text(
-                                    text = p10Label(
-                                        hi,
-                                        "स्मार्ट सुझाव (${ptmSuggestions.size}): परीक्षा परिणाम विश्लेषण (Weak Students), कम उपस्थिति (<75%) और टिप्पणियों से",
-                                        "Smart Suggestions (${ptmSuggestions.size}): Weak students from Result Analysis, low attendance (<75%), & remarks"
-                                    ),
-                                    style = MaterialTheme.typography.labelMedium,
-                                    fontWeight = FontWeight.Bold,
-                                    color = AbsentAmber
-                                )
-                                if (ptmSuggestions.isNotEmpty()) {
-                                    ptmSuggestions.forEach { sug ->
-                                        val isChecked = sug.studentId in selectedStudentIdsForNewPtm
-                                        Row(
-                                            modifier = Modifier
-                                                .fillMaxWidth()
-                                                .clickable {
-                                                    selectedStudentIdsForNewPtm = if (isChecked) {
-                                                        selectedStudentIdsForNewPtm - sug.studentId
-                                                    } else {
-                                                        selectedStudentIdsForNewPtm + sug.studentId
-                                                    }
-                                                }
-                                                .padding(vertical = 2.dp),
-                                            verticalAlignment = Alignment.CenterVertically
-                                        ) {
-                                            Checkbox(
-                                                checked = isChecked,
-                                                onCheckedChange = { checked ->
-                                                    selectedStudentIdsForNewPtm = if (checked) {
-                                                        selectedStudentIdsForNewPtm + sug.studentId
-                                                    } else {
-                                                        selectedStudentIdsForNewPtm - sug.studentId
-                                                    }
-                                                }
-                                            )
-                                            Column(modifier = Modifier.weight(1f)) {
-                                                Text(
-                                                    text = "${sug.studentName} (${sug.className}-${sug.section})",
-                                                    style = MaterialTheme.typography.bodySmall,
-                                                    fontWeight = FontWeight.Bold
-                                                )
-                                                Text(
-                                                    text = sug.reasons.joinToString(" • "),
-                                                    style = MaterialTheme.typography.labelSmall,
-                                                    color = FailRed
-                                                )
-                                            }
-                                        }
-                                    }
-                                }
-                                Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                                    TextButton(
-                                        onClick = {
-                                            selectedStudentIdsForNewPtm = ptmSuggestions.map { it.studentId }.toSet()
-                                        },
-                                        modifier = Modifier.heightIn(min = 48.dp)
-                                    ) {
-                                        Text(p10Label(hi, "सभी सुझाए गए चुनें", "Select Suggested (${ptmSuggestions.size})"))
-                                    }
-                                    TextButton(
-                                        onClick = {
-                                            selectedStudentIdsForNewPtm = classStudentsForPtm.map { uiState.resolveStudentDocKey(it) }.toSet()
-                                        },
-                                        modifier = Modifier.heightIn(min = 48.dp)
-                                    ) {
-                                        Text(p10Label(hi, "पूरी कक्षा चुनें", "Select All (${classStudentsForPtm.size})"))
-                                    }
-                                }
-                            }
-                        }
-
-                        // Additional Students Picker
                         Text(
                             text = p10Label(
                                 hi,
-                                "बुलाए जाने वाले छात्र (${selectedStudentIdsForNewPtm.size} चयनित):",
-                                "Students to be Called (${selectedStudentIdsForNewPtm.size} selected):"
+                                "कमजोर छात्रों व कम उपस्थिति वाले छात्रों के सुझावों के साथ बैठक बनाएँ",
+                                "Create meetings with smart suggestions from Result Analysis & low attendance"
                             ),
-                            style = MaterialTheme.typography.labelMedium,
-                            fontWeight = FontWeight.SemiBold
+                            style = MaterialTheme.typography.bodySmall,
+                            color = colors.textSecondary
                         )
-                        FlowRow(
-                            horizontalArrangement = Arrangement.spacedBy(6.dp),
-                            verticalArrangement = Arrangement.spacedBy(4.dp)
-                        ) {
-                            classStudentsForPtm.forEach { st ->
-                                val stDocKey = uiState.resolveStudentDocKey(st)
-                                val isSel = stDocKey in selectedStudentIdsForNewPtm
-                                FilterChip(
-                                    selected = isSel,
-                                    onClick = {
-                                        selectedStudentIdsForNewPtm = if (isSel) {
-                                            selectedStudentIdsForNewPtm - stDocKey
-                                        } else {
-                                            selectedStudentIdsForNewPtm + stDocKey
-                                        }
-                                    },
-                                    label = { Text("${st.name} (${st.className}-${st.section})") },
-                                    modifier = Modifier.heightIn(min = 48.dp)
-                                )
-                            }
-                        }
+                    }
+                    Spacer(Modifier.width(spacing.sm))
+                    GlassButton(
+                        text = if (showCreatePtmCard) {
+                            p10Label(hi, "फॉर्म छुपाएँ", "Hide Form")
+                        } else {
+                            p10Label(hi, "नई PTM बनाएँ", "New PTM")
+                        },
+                        onClick = { showCreatePtmCard = !showCreatePtmCard },
+                        leadingIcon = Icons.Default.Add,
+                        modifier = Modifier.testTag("ptm_toggle_create_btn")
+                    )
+                }
 
-                        Button(
-                            onClick = {
-                                val chosenStudents = classStudentsForPtm.filter { uiState.resolveStudentDocKey(it) in selectedStudentIdsForNewPtm }
-                                if (chosenStudents.isEmpty()) {
-                                    Toast.makeText(
-                                        context,
-                                        p10Label(hi, "कृपया कम से कम एक छात्र चुनें", "Please pick at least one student to call"),
-                                        Toast.LENGTH_SHORT
-                                    ).show()
-                                    return@Button
-                                }
-                                val sugByStudent = ptmSuggestions.associateBy { it.studentId }
-                                val entries = chosenStudents.map { st ->
-                                    val docId = uiState.resolveStudentDocKey(st)
-                                    val sug = sugByStudent[docId]
-                                    PtmStudentCallEntry(
-                                        studentId = docId,
-                                        studentAdmNo = st.admNo.trim(),
-                                        studentName = st.name.trim(),
-                                        className = st.className.trim(),
-                                        section = st.section.trim().uppercase(Locale.US).ifBlank { "A" },
-                                        rollNo = st.rollNo.coerceAtLeast(0),
-                                        guardianName = st.fatherName.ifBlank { st.motherName }.trim(),
-                                        mobile = st.mobile.ifBlank { st.secondMobile }.trim(),
-                                        suggestionReason = sug?.reasons?.joinToString("; ").orEmpty(),
-                                        status = PtmCallStatus.CALLED
-                                    )
-                                }
-                                val secCode = if (ptmClass == "ALL") "ALL" else ptmSection
-                                val mtgId = "ptm_${activeSchoolDocId}_${session}_${ptmDateIso}_${ptmClass}_${secCode}"
-                                    .replace(Regex("[^A-Za-z0-9_-]"), "_")
-                                val newMeeting = ParentMeetingRecord(
-                                    id = mtgId,
-                                    schoolId = activeSchoolDocId,
-                                    session = session,
-                                    title = ptmTitle.ifBlank { "Parent-Teacher Meeting (PTM)" },
-                                    dateIso = ptmDateIso,
-                                    timeLabel = ptmTimeLabel,
-                                    className = ptmClass,
-                                    section = secCode,
-                                    agenda = ptmAgendaNote,
-                                    entries = entries,
-                                    createdByUid = viewModel.currentUserId.ifBlank { uiState.currentMember?.uid.orEmpty() }.ifBlank { "local_user" },
-                                    createdByName = uiState.currentMember?.name?.ifBlank { "Teacher" } ?: "Teacher"
-                                )
-                                viewModel.saveParentMeeting(newMeeting) { ok, msg ->
-                                    Toast.makeText(context, msg, Toast.LENGTH_SHORT).show()
-                                    if (ok) {
-                                        selectedMeetingId = newMeeting.id
-                                        showCreatePtmCard = false
-                                    }
-                                }
-                            },
-                            enabled = selectedStudentIdsForNewPtm.isNotEmpty(),
-                            modifier = Modifier
-                                .fillMaxWidth()
-                                .heightIn(min = 48.dp)
-                                .testTag("ptm_save_meeting_btn")
-                        ) {
-                            Icon(imageVector = Icons.Default.Save, contentDescription = null)
-                            Spacer(Modifier.width(8.dp))
-                            Text(
-                                p10Label(
-                                    hi,
-                                    "PTM सहेजें (${selectedStudentIdsForNewPtm.size} छात्र)",
-                                    "Save PTM (${selectedStudentIdsForNewPtm.size} Students Called)"
-                                )
+                if (schoolMeetings.isNotEmpty()) {
+                    FlowRow(
+                        horizontalArrangement = Arrangement.spacedBy(spacing.xs),
+                        verticalArrangement = Arrangement.spacedBy(spacing.xs)
+                    ) {
+                        schoolMeetings.forEach { mtg ->
+                            val scopeStr = if (mtg.className == "ALL") "School" else "${mtg.className}-${mtg.section}"
+                            GlassChip(
+                                label = "${mtg.dateIso} • $scopeStr (${mtg.entries.size})",
+                                selected = activeMeeting?.id == mtg.id,
+                                onClick = { selectedMeetingId = mtg.id }
                             )
                         }
                     }
@@ -2057,125 +1602,324 @@ private fun ParentMeetingsPtmTab(
             }
         }
 
-        // Active PTM Tracking & Summary PDF
-        if (activeMeeting != null) {
+        if (showCreatePtmCard) {
             item {
-                Card(modifier = Modifier.fillMaxWidth()) {
-                    Column(
-                        modifier = Modifier
-                            .fillMaxWidth()
-                            .padding(14.dp),
-                        verticalArrangement = Arrangement.spacedBy(10.dp)
-                    ) {
-                        Row(
-                            modifier = Modifier.fillMaxWidth(),
-                            verticalAlignment = Alignment.CenterVertically,
-                            horizontalArrangement = Arrangement.SpaceBetween
-                        ) {
-                            Column(modifier = Modifier.weight(1f)) {
-                                Text(
-                                    text = "${activeMeeting.title} • ${activeMeeting.dateIso}",
-                                    style = MaterialTheme.typography.titleSmall,
-                                    fontWeight = FontWeight.Bold
-                                )
-                                val scopeText = if (activeMeeting.className == "ALL") {
-                                    p10Label(hi, "पूरा स्कूल", "Whole School")
-                                } else {
-                                    "${activeMeeting.className}-${activeMeeting.section}"
-                                }
-                                Text(
-                                    text = "$scopeText • ${activeMeeting.timeLabel}",
-                                    style = MaterialTheme.typography.labelSmall,
-                                    color = MaterialTheme.colorScheme.onSurfaceVariant
-                                )
-                            }
-                            Button(
-                                onClick = { viewModel.previewPtmSummaryPdf(activeMeeting) },
-                                modifier = Modifier
-                                    .heightIn(min = 48.dp)
-                                    .testTag("ptm_summary_pdf_btn")
-                            ) {
-                                Icon(
-                                    imageVector = Icons.Default.PictureAsPdf,
-                                    contentDescription = null,
-                                    modifier = Modifier.size(18.dp)
-                                )
-                                Spacer(Modifier.width(6.dp))
-                                Text(p10Label(hi, "A4 PTM सारांश PDF", "A4 PTM Summary PDF"))
-                            }
-                        }
+                GlassCard(modifier = Modifier.fillMaxWidth()) {
+                    AdaptiveTitleText(
+                        text = p10Label(hi, "नई अभिभावक बैठक (PTM) बनाएँ", "Schedule Parent Meeting (PTM)"),
+                        style = MaterialTheme.typography.titleSmall,
+                        color = colors.textPrimary
+                    )
 
-                        // Counts Bar: Called, Attended, Not Attended
-                        Row(
-                            modifier = Modifier.fillMaxWidth(),
-                            horizontalArrangement = Arrangement.spacedBy(8.dp)
-                        ) {
-                            Surface(
-                                color = AbsentAmberContainer,
-                                shape = RoundedCornerShape(8.dp),
-                                modifier = Modifier.weight(1f)
-                            ) {
-                                Column(
-                                    modifier = Modifier.padding(10.dp),
-                                    horizontalAlignment = Alignment.CenterHorizontally
-                                ) {
-                                    Text(
-                                        text = "${activeMeeting.entries.size}",
-                                        style = MaterialTheme.typography.titleMedium,
-                                        fontWeight = FontWeight.Bold,
-                                        color = AbsentAmber
-                                    )
-                                    Text(
-                                        text = p10Label(hi, "कुल बुलाए गए", "Total Called"),
-                                        style = MaterialTheme.typography.labelSmall
-                                    )
-                                }
+                    BoxWithConstraints(modifier = Modifier.fillMaxWidth()) {
+                        val tight = AdaptiveLayoutRules.isTightLayout(maxWidth, LocalDensity.current.fontScale)
+                        if (tight) {
+                            Column(verticalArrangement = Arrangement.spacedBy(spacing.sm)) {
+                                GlassTextField(
+                                    value = ptmDateIso,
+                                    onValueChange = { ptmDateIso = it },
+                                    label = p10Label(hi, "तारीख (YYYY-MM-DD)", "Meeting Date"),
+                                    singleLine = true,
+                                    modifier = Modifier
+                                        .fillMaxWidth()
+                                        .testTag("ptm_date_input")
+                                )
+                                GlassTextField(
+                                    value = ptmTimeLabel,
+                                    onValueChange = { ptmTimeLabel = it },
+                                    label = p10Label(hi, "समय", "Time"),
+                                    singleLine = true,
+                                    modifier = Modifier
+                                        .fillMaxWidth()
+                                        .testTag("ptm_time_input")
+                                )
                             }
-                            Surface(
-                                color = PassGreenContainer,
-                                shape = RoundedCornerShape(8.dp),
-                                modifier = Modifier.weight(1f)
+                        } else {
+                            Row(
+                                modifier = Modifier.fillMaxWidth(),
+                                horizontalArrangement = Arrangement.spacedBy(spacing.sm)
                             ) {
-                                Column(
-                                    modifier = Modifier.padding(10.dp),
-                                    horizontalAlignment = Alignment.CenterHorizontally
-                                ) {
-                                    Text(
-                                        text = "${activeMeeting.attendedCount}",
-                                        style = MaterialTheme.typography.titleMedium,
-                                        fontWeight = FontWeight.Bold,
-                                        color = PassGreen
-                                    )
-                                    Text(
-                                        text = p10Label(hi, "उपस्थित (Attended)", "Attended"),
-                                        style = MaterialTheme.typography.labelSmall
-                                    )
-                                }
-                            }
-                            Surface(
-                                color = FailRedContainer,
-                                shape = RoundedCornerShape(8.dp),
-                                modifier = Modifier.weight(1f)
-                            ) {
-                                Column(
-                                    modifier = Modifier.padding(10.dp),
-                                    horizontalAlignment = Alignment.CenterHorizontally
-                                ) {
-                                    Text(
-                                        text = "${activeMeeting.notAttendedCount}",
-                                        style = MaterialTheme.typography.titleMedium,
-                                        fontWeight = FontWeight.Bold,
-                                        color = FailRed
-                                    )
-                                    Text(
-                                        text = p10Label(hi, "अनुपस्थित", "Not Attended"),
-                                        style = MaterialTheme.typography.labelSmall
-                                    )
-                                }
+                                GlassTextField(
+                                    value = ptmDateIso,
+                                    onValueChange = { ptmDateIso = it },
+                                    label = p10Label(hi, "तारीख (YYYY-MM-DD)", "Meeting Date"),
+                                    singleLine = true,
+                                    modifier = Modifier
+                                        .weight(1f)
+                                        .testTag("ptm_date_input")
+                                )
+                                GlassTextField(
+                                    value = ptmTimeLabel,
+                                    onValueChange = { ptmTimeLabel = it },
+                                    label = p10Label(hi, "समय", "Time"),
+                                    singleLine = true,
+                                    modifier = Modifier
+                                        .weight(1f)
+                                        .testTag("ptm_time_input")
+                                )
                             }
                         }
                     }
+
+                    GlassTextField(
+                        value = ptmTitle,
+                        onValueChange = { ptmTitle = it },
+                        label = p10Label(hi, "बैठक का शीर्षक", "Meeting Title"),
+                        singleLine = true,
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .testTag("ptm_title_input")
+                    )
+
+                    Text(
+                        text = p10Label(hi, "कक्षा या पूरा स्कूल चुनें:", "Select Class or Whole School:"),
+                        style = MaterialTheme.typography.labelMedium,
+                        fontWeight = FontWeight.SemiBold,
+                        color = colors.textPrimary
+                    )
+                    FlowRow(
+                        horizontalArrangement = Arrangement.spacedBy(spacing.xs),
+                        verticalArrangement = Arrangement.spacedBy(spacing.xs)
+                    ) {
+                        if (uiState.isAdmin) {
+                            GlassChip(
+                                label = p10Label(hi, "पूरा स्कूल", "Whole School"),
+                                selected = ptmClass == "ALL",
+                                onClick = {
+                                    ptmClass = "ALL"
+                                    ptmSection = "ALL"
+                                }
+                            )
+                        }
+                        visibleClasses.forEach { cls ->
+                            GlassChip(
+                                label = cls,
+                                selected = ptmClass.equals(cls, ignoreCase = true),
+                                onClick = {
+                                    ptmClass = cls
+                                    if (ptmSection == "ALL") ptmSection = "A"
+                                }
+                            )
+                        }
+                    }
+
+                    GlassSurface(
+                        shape = RoundedCornerShape(10.dp),
+                        tintOverride = colors.warningMoneyDueContainer.copy(alpha = 0.72f),
+                        modifier = Modifier.fillMaxWidth()
+                    ) {
+                        Column(
+                            modifier = Modifier.padding(spacing.md),
+                            verticalArrangement = Arrangement.spacedBy(spacing.xs)
+                        ) {
+                            Text(
+                                text = p10Label(
+                                    hi,
+                                    "स्मार्ट सुझाव (${ptmSuggestions.size}): परीक्षा परिणाम विश्लेषण (Weak Students), कम उपस्थिति (<75%) और टिप्पणियों से",
+                                    "Smart Suggestions (${ptmSuggestions.size}): Weak students from Result Analysis, low attendance (<75%), & remarks"
+                                ),
+                                style = MaterialTheme.typography.labelMedium,
+                                fontWeight = FontWeight.Bold,
+                                color = colors.warningMoneyDue
+                            )
+                            if (ptmSuggestions.isNotEmpty()) {
+                                ptmSuggestions.forEach { sug ->
+                                    val isChecked = sug.studentId in selectedStudentIdsForNewPtm
+                                    Row(
+                                        modifier = Modifier
+                                            .fillMaxWidth()
+                                            .heightIn(min = 48.dp)
+                                            .clickable {
+                                                selectedStudentIdsForNewPtm = if (isChecked) {
+                                                    selectedStudentIdsForNewPtm - sug.studentId
+                                                } else {
+                                                    selectedStudentIdsForNewPtm + sug.studentId
+                                                }
+                                            }
+                                            .padding(vertical = 2.dp),
+                                        verticalAlignment = Alignment.CenterVertically
+                                    ) {
+                                        Checkbox(
+                                            checked = isChecked,
+                                            onCheckedChange = { checked ->
+                                                selectedStudentIdsForNewPtm = if (checked) {
+                                                    selectedStudentIdsForNewPtm + sug.studentId
+                                                } else {
+                                                    selectedStudentIdsForNewPtm - sug.studentId
+                                                }
+                                            }
+                                        )
+                                        Column(modifier = Modifier.weight(1f)) {
+                                            Text(
+                                                text = "${sug.studentName} (${sug.className}-${sug.section})",
+                                                style = MaterialTheme.typography.bodySmall,
+                                                fontWeight = FontWeight.Bold,
+                                                color = colors.textPrimary
+                                            )
+                                            Text(
+                                                text = sug.reasons.joinToString(" • "),
+                                                style = MaterialTheme.typography.labelSmall,
+                                                color = colors.negativeAmount
+                                            )
+                                        }
+                                    }
+                                }
+                            }
+                            AdaptiveActionRow(
+                                actions = listOf(
+                                    AdaptiveActionItem(
+                                        id = "ptm_sel_suggested",
+                                        label = p10Label(hi, "सभी सुझाए गए चुनें", "Select Suggested (${ptmSuggestions.size})"),
+                                        onClick = {
+                                            selectedStudentIdsForNewPtm = ptmSuggestions.map { it.studentId }.toSet()
+                                        }
+                                    ),
+                                    AdaptiveActionItem(
+                                        id = "ptm_sel_all",
+                                        label = p10Label(hi, "पूरी कक्षा चुनें", "Select All (${classStudentsForPtm.size})"),
+                                        onClick = {
+                                            selectedStudentIdsForNewPtm = classStudentsForPtm.map { uiState.resolveStudentDocKey(it) }.toSet()
+                                        }
+                                    )
+                                ),
+                                collapseToOverflowWhenTight = false
+                            )
+                        }
+                    }
+
+                    Text(
+                        text = p10Label(
+                            hi,
+                            "बुलाए जाने वाले छात्र (${selectedStudentIdsForNewPtm.size} चयनित):",
+                            "Students to be Called (${selectedStudentIdsForNewPtm.size} selected):"
+                        ),
+                        style = MaterialTheme.typography.labelMedium,
+                        fontWeight = FontWeight.SemiBold,
+                        color = colors.textPrimary
+                    )
+                    FlowRow(
+                        horizontalArrangement = Arrangement.spacedBy(spacing.xs),
+                        verticalArrangement = Arrangement.spacedBy(spacing.xs)
+                    ) {
+                        classStudentsForPtm.forEach { st ->
+                            val stDocKey = uiState.resolveStudentDocKey(st)
+                            val isSel = stDocKey in selectedStudentIdsForNewPtm
+                            GlassChip(
+                                label = "${st.name} (${st.className}-${st.section})",
+                                selected = isSel,
+                                onClick = {
+                                    selectedStudentIdsForNewPtm = if (isSel) {
+                                        selectedStudentIdsForNewPtm - stDocKey
+                                    } else {
+                                        selectedStudentIdsForNewPtm + stDocKey
+                                    }
+                                }
+                            )
+                        }
+                    }
+
+                    GlassButton(
+                        text = p10Label(
+                            hi,
+                            "PTM सहेजें (${selectedStudentIdsForNewPtm.size} छात्र)",
+                            "Save PTM (${selectedStudentIdsForNewPtm.size} Students Called)"
+                        ),
+                        onClick = {
+                            val chosenStudents = classStudentsForPtm.filter { uiState.resolveStudentDocKey(it) in selectedStudentIdsForNewPtm }
+                            if (chosenStudents.isEmpty()) {
+                                Toast.makeText(
+                                    context,
+                                    p10Label(hi, "कृपया कम से कम एक छात्र चुनें", "Please pick at least one student to call"),
+                                    Toast.LENGTH_SHORT
+                                ).show()
+                                return@GlassButton
+                            }
+                            val sugByStudent = ptmSuggestions.associateBy { it.studentId }
+                            val entries = chosenStudents.map { st ->
+                                val docId = uiState.resolveStudentDocKey(st)
+                                val sug = sugByStudent[docId]
+                                PtmStudentCallEntry(
+                                    studentId = docId,
+                                    studentAdmNo = st.admNo.trim(),
+                                    studentName = st.name.trim(),
+                                    className = st.className.trim(),
+                                    section = st.section.trim().uppercase(Locale.US).ifBlank { "A" },
+                                    rollNo = st.rollNo.coerceAtLeast(0),
+                                    guardianName = st.fatherName.ifBlank { st.motherName }.trim(),
+                                    mobile = st.mobile.ifBlank { st.secondMobile }.trim(),
+                                    suggestionReason = sug?.reasons?.joinToString("; ").orEmpty(),
+                                    status = PtmCallStatus.CALLED
+                                )
+                            }
+                            val secCode = if (ptmClass == "ALL") "ALL" else ptmSection
+                            val mtgId = "ptm_${activeSchoolDocId}_${session}_${ptmDateIso}_${ptmClass}_${secCode}"
+                                .replace(Regex("[^A-Za-z0-9_-]"), "_")
+                            val newMeeting = ParentMeetingRecord(
+                                id = mtgId,
+                                schoolId = activeSchoolDocId,
+                                session = session,
+                                title = ptmTitle.ifBlank { "Parent-Teacher Meeting (PTM)" },
+                                dateIso = ptmDateIso,
+                                timeLabel = ptmTimeLabel,
+                                className = ptmClass,
+                                section = secCode,
+                                agenda = ptmAgendaNote,
+                                entries = entries,
+                                createdByUid = viewModel.currentUserId.ifBlank { uiState.currentMember?.uid.orEmpty() }.ifBlank { "local_user" },
+                                createdByName = uiState.currentMember?.name?.ifBlank { "Teacher" } ?: "Teacher"
+                            )
+                            viewModel.saveParentMeeting(newMeeting) { ok, msg ->
+                                Toast.makeText(context, msg, Toast.LENGTH_SHORT).show()
+                                if (ok) {
+                                    selectedMeetingId = newMeeting.id
+                                    showCreatePtmCard = false
+                                }
+                            }
+                        },
+                        enabled = selectedStudentIdsForNewPtm.isNotEmpty(),
+                        leadingIcon = Icons.Default.Save,
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .testTag("ptm_save_meeting_btn")
+                    )
                 }
+            }
+        }
+
+        if (activeMeeting != null) {
+            item {
+                val scopeText = if (activeMeeting.className == "ALL") {
+                    p10Label(hi, "पूरा स्कूल", "Whole School")
+                } else {
+                    "${activeMeeting.className}-${activeMeeting.section}"
+                }
+                KeyNumberSummaryCard(
+                    title = "${activeMeeting.title} • ${activeMeeting.dateIso}",
+                    keyValue = "${activeMeeting.entries.size}",
+                    keyLabel = p10Label(hi, "कुल बुलाए गए", "Called"),
+                    subtitle = "$scopeText • ${activeMeeting.timeLabel}",
+                    details = listOf(
+                        SummaryDetailMetric(
+                            label = p10Label(hi, "उपस्थित", "Attended"),
+                            value = "${activeMeeting.attendedCount}",
+                            accentColor = colors.positiveAmount
+                        ),
+                        SummaryDetailMetric(
+                            label = p10Label(hi, "अनुपस्थित", "Not Attended"),
+                            value = "${activeMeeting.notAttendedCount}",
+                            accentColor = colors.negativeAmount
+                        )
+                    ),
+                    trailingAction = {
+                        GlassButton(
+                            text = p10Label(hi, "A4 PTM सारांश", "A4 PDF"),
+                            onClick = { viewModel.previewPtmSummaryPdf(activeMeeting) },
+                            variant = GlassButtonVariant.Secondary,
+                            leadingIcon = Icons.Default.PictureAsPdf,
+                            modifier = Modifier.testTag("ptm_summary_pdf_btn")
+                        )
+                    }
+                )
             }
 
             items(activeMeeting.entries, key = { "${activeMeeting.id}_${it.studentId}" }) { entry ->
@@ -2208,114 +1952,91 @@ private fun ParentMeetingsPtmTab(
                     )
                 }
 
-                Card(
+                GlassCard(
                     modifier = Modifier
                         .fillMaxWidth()
                         .testTag("ptm_entry_card_${entry.studentId}")
                 ) {
-                    Column(
-                        modifier = Modifier
-                            .fillMaxWidth()
-                            .padding(14.dp),
-                        verticalArrangement = Arrangement.spacedBy(8.dp)
+                    Column(verticalArrangement = Arrangement.spacedBy(2.dp)) {
+                        Text(
+                            text = "${resolvedStu.displayNameWithStatus} (${resolvedStu.className}-${resolvedStu.section})",
+                            style = MaterialTheme.typography.titleSmall,
+                            fontWeight = FontWeight.Bold,
+                            color = colors.textPrimary
+                        )
+                        if (entry.suggestionReason.isNotBlank()) {
+                            Text(
+                                text = "${p10Label(hi, "कारण", "Reason")}: ${entry.suggestionReason}",
+                                style = MaterialTheme.typography.labelSmall,
+                                color = colors.negativeAmount
+                            )
+                        }
+                    }
+
+                    FlowRow(
+                        horizontalArrangement = Arrangement.spacedBy(spacing.xs),
+                        verticalArrangement = Arrangement.spacedBy(spacing.xs)
                     ) {
-                        Row(
-                            modifier = Modifier.fillMaxWidth(),
-                            verticalAlignment = Alignment.CenterVertically,
-                            horizontalArrangement = Arrangement.SpaceBetween
+                        PtmCallStatus.entries.forEach { st ->
+                            GlassChip(
+                                label = if (hi) st.labelHi else st.labelEn,
+                                selected = entry.status == st,
+                                onClick = {
+                                    viewModel.updatePtmStudentOutcome(
+                                        meeting = activeMeeting,
+                                        studentId = entry.studentId,
+                                        status = st,
+                                        discussionNote = entry.discussionNote,
+                                        decision = entry.decision
+                                    )
+                                },
+                                modifier = Modifier.testTag("ptm_status_chip_${entry.studentId}_${st.name.lowercase()}")
+                            )
+                        }
+                    }
+
+                    if (entry.discussionNote.isNotBlank() || entry.decision.isNotBlank()) {
+                        GlassSurface(
+                            shape = RoundedCornerShape(8.dp),
+                            modifier = Modifier.fillMaxWidth()
                         ) {
-                            Column(modifier = Modifier.weight(1f)) {
-                                Text(
-                                    text = "${resolvedStu.displayNameWithStatus} (${resolvedStu.className}-${resolvedStu.section})",
-                                    style = MaterialTheme.typography.titleSmall,
-                                    fontWeight = FontWeight.Bold
-                                )
-                                if (entry.suggestionReason.isNotBlank()) {
+                            Column(
+                                modifier = Modifier.padding(10.dp),
+                                verticalArrangement = Arrangement.spacedBy(4.dp)
+                            ) {
+                                if (entry.discussionNote.isNotBlank()) {
                                     Text(
-                                        text = "${p10Label(hi, "कारण", "Reason")}: ${entry.suggestionReason}",
-                                        style = MaterialTheme.typography.labelSmall,
-                                        color = FailRed
+                                        text = "${p10Label(hi, "चर्चा", "Discussed")}: ${entry.discussionNote}",
+                                        style = MaterialTheme.typography.bodySmall,
+                                        color = colors.textPrimary
+                                    )
+                                }
+                                if (entry.decision.isNotBlank()) {
+                                    Text(
+                                        text = "${p10Label(hi, "निर्णय", "Decision")}: ${entry.decision}",
+                                        style = MaterialTheme.typography.bodySmall,
+                                        fontWeight = FontWeight.Bold,
+                                        color = colors.textPrimary
                                     )
                                 }
                             }
                         }
+                    }
 
-                        // Status Toggle Chips: Called, Attended, Not Attended
-                        FlowRow(
-                            horizontalArrangement = Arrangement.spacedBy(6.dp),
-                            verticalArrangement = Arrangement.spacedBy(4.dp)
-                        ) {
-                            PtmCallStatus.entries.forEach { st ->
-                                val isSel = entry.status == st
-                                FilterChip(
-                                    selected = isSel,
-                                    onClick = {
-                                        viewModel.updatePtmStudentOutcome(
-                                            meeting = activeMeeting,
-                                            studentId = entry.studentId,
-                                            status = st,
-                                            discussionNote = entry.discussionNote,
-                                            decision = entry.decision
-                                        )
-                                    },
-                                    label = { Text(if (hi) st.labelHi else st.labelEn) },
-                                    modifier = Modifier
-                                        .heightIn(min = 48.dp)
-                                        .testTag("ptm_status_chip_${entry.studentId}_${st.name.lowercase()}")
-                                )
-                            }
-                        }
-
-                        if (entry.discussionNote.isNotBlank() || entry.decision.isNotBlank()) {
-                            Surface(
-                                color = MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.6f),
-                                shape = RoundedCornerShape(6.dp),
-                                modifier = Modifier.fillMaxWidth()
-                            ) {
-                                Column(
-                                    modifier = Modifier.padding(10.dp),
-                                    verticalArrangement = Arrangement.spacedBy(4.dp)
-                                ) {
-                                    if (entry.discussionNote.isNotBlank()) {
-                                        Text(
-                                            text = "${p10Label(hi, "चर्चा", "Discussed")}: ${entry.discussionNote}",
-                                            style = MaterialTheme.typography.bodySmall
-                                        )
-                                    }
-                                    if (entry.decision.isNotBlank()) {
-                                        Text(
-                                            text = "${p10Label(hi, "निर्णय", "Decision")}: ${entry.decision}",
-                                            style = MaterialTheme.typography.bodySmall,
-                                            fontWeight = FontWeight.Bold
-                                        )
-                                    }
-                                }
-                            }
-                        }
-
-                        // Actions: Edit Discussion/Decision, One-tap WhatsApp Invitation, Copy
-                        Row(
-                            modifier = Modifier.fillMaxWidth(),
-                            horizontalArrangement = Arrangement.spacedBy(6.dp),
-                            verticalAlignment = Alignment.CenterVertically
-                        ) {
-                            OutlinedButton(
-                                onClick = { entryBeingEdited = activeMeeting to entry },
-                                modifier = Modifier
-                                    .weight(1f)
-                                    .heightIn(min = 48.dp)
-                                    .testTag("ptm_edit_outcome_btn_${entry.studentId}")
-                            ) {
-                                Icon(
-                                    imageVector = Icons.Default.Edit,
-                                    contentDescription = null,
-                                    modifier = Modifier.size(16.dp)
-                                )
-                                Spacer(Modifier.width(4.dp))
-                                Text(p10Label(hi, "चर्चा व निर्णय लिखें", "Note & Decision"))
-                            }
-
-                            OutlinedButton(
+                    AdaptiveActionRow(
+                        actions = listOf(
+                            AdaptiveActionItem(
+                                id = "ptm_edit_${entry.studentId}",
+                                label = p10Label(hi, "चर्चा व निर्णय", "Note & Decision"),
+                                icon = Icons.Default.Edit,
+                                testTag = "ptm_edit_outcome_btn_${entry.studentId}",
+                                onClick = { entryBeingEdited = activeMeeting to entry }
+                            ),
+                            AdaptiveActionItem(
+                                id = "ptm_wa_${entry.studentId}",
+                                label = p10Label(hi, "WhatsApp आमंत्रण", "WhatsApp Invite"),
+                                icon = Icons.AutoMirrored.Filled.Send,
+                                testTag = "ptm_whatsapp_invite_btn_${entry.studentId}",
                                 onClick = {
                                     val waUri = Phase19RemarksPtmAndGateEngine.buildPtmWhatsAppUrl(
                                         rawMobile = resolvedStu.mobile,
@@ -2341,21 +2062,12 @@ private fun ParentMeetingsPtmTab(
                                             Toast.LENGTH_SHORT
                                         ).show()
                                     }
-                                },
-                                modifier = Modifier
-                                    .heightIn(min = 48.dp)
-                                    .testTag("ptm_whatsapp_invite_btn_${entry.studentId}")
-                            ) {
-                                Icon(
-                                    imageVector = Icons.AutoMirrored.Filled.Send,
-                                    contentDescription = null,
-                                    modifier = Modifier.size(16.dp)
-                                )
-                                Spacer(Modifier.width(4.dp))
-                                Text(p10Label(hi, "WhatsApp आमंत्रण", "WhatsApp Invite"))
-                            }
-
-                            IconButton(
+                                }
+                            ),
+                            AdaptiveActionItem(
+                                id = "ptm_copy_${entry.studentId}",
+                                label = p10Label(hi, "कॉपी करें", "Copy"),
+                                icon = Icons.Default.ContentCopy,
                                 onClick = {
                                     clipboard.setText(AnnotatedString(inviteText))
                                     Toast.makeText(
@@ -2363,16 +2075,11 @@ private fun ParentMeetingsPtmTab(
                                         p10Label(hi, "आमंत्रण कॉपी किया गया", "Invitation text copied"),
                                         Toast.LENGTH_SHORT
                                     ).show()
-                                },
-                                modifier = Modifier.minimumInteractiveComponentSize()
-                            ) {
-                                Icon(
-                                    imageVector = Icons.Default.ContentCopy,
-                                    contentDescription = p10Label(hi, "कॉपी करें", "Copy Invite")
-                                )
-                            }
-                        }
-                    }
+                                }
+                            )
+                        ),
+                        collapseToOverflowWhenTight = false
+                    )
                 }
             }
         }
@@ -2392,76 +2099,55 @@ private fun ParentMeetingsPtmTab(
         var discussionText by remember(entry) { mutableStateOf(entry.discussionNote) }
         var decisionText by remember(entry) { mutableStateOf(entry.decision) }
 
-        AlertDialog(
+        GlassDialog(
             onDismissRequest = { entryBeingEdited = null },
-            title = {
-                Text("${resolvedStu.displayNameWithStatus} (${resolvedStu.className}-${resolvedStu.section})")
-            },
-            text = {
-                Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
-                    FlowRow(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
-                        PtmCallStatus.entries.forEach { st ->
-                            FilterChip(
-                                selected = status == st,
-                                onClick = { status = st },
-                                label = { Text(if (hi) st.labelHi else st.labelEn) },
-                                modifier = Modifier.heightIn(min = 48.dp)
-                            )
-                        }
-                    }
-                    OutlinedTextField(
-                        value = discussionText,
-                        onValueChange = { discussionText = it },
-                        label = { Text(p10Label(hi, "क्या चर्चा हुई (Discussion Note)", "What was discussed")) },
-                        placeholder = {
-                            Text(p10Label(hi, "उदा. गणित और उपस्थिति पर चर्चा", "e.g. Discussed Maths practice & regular attendance"))
-                        },
-                        modifier = Modifier
-                            .fillMaxWidth()
-                            .testTag("ptm_discussion_input")
-                    )
-                    OutlinedTextField(
-                        value = decisionText,
-                        onValueChange = { decisionText = it },
-                        label = { Text(p10Label(hi, "निर्णय / आगे का कदम (Decision)", "Decision / Next Step")) },
-                        placeholder = {
-                            Text(p10Label(hi, "उदा. रोज़ 1 घंटा अतिरिक्त अभ्यास व साप्ताहिक जाँच", "e.g. Daily 1 hr revision signed by parent"))
-                        },
-                        modifier = Modifier
-                            .fillMaxWidth()
-                            .testTag("ptm_decision_input")
-                    )
-                }
-            },
-            confirmButton = {
-                Button(
-                    onClick = {
-                        viewModel.updatePtmStudentOutcome(
-                            meeting = meeting,
-                            studentId = entry.studentId,
-                            status = status,
-                            discussionNote = discussionText,
-                            decision = decisionText
-                        ) { _, msg ->
-                            Toast.makeText(context, msg, Toast.LENGTH_SHORT).show()
-                            entryBeingEdited = null
-                        }
-                    },
-                    modifier = Modifier
-                        .heightIn(min = 48.dp)
-                        .testTag("ptm_save_outcome_btn")
-                ) {
-                    Text(p10Label(hi, "सहेजें", "Save"))
-                }
-            },
-            dismissButton = {
-                TextButton(
-                    onClick = { entryBeingEdited = null },
-                    modifier = Modifier.heightIn(min = 48.dp)
-                ) {
-                    Text(p10Label(hi, "रद्द करें", "Cancel"))
+            title = "${resolvedStu.displayNameWithStatus} (${resolvedStu.className}-${resolvedStu.section})",
+            confirmLabel = p10Label(hi, "सहेजें", "Save"),
+            confirmTestTag = "ptm_save_outcome_btn",
+            dismissLabel = p10Label(hi, "रद्द करें", "Cancel"),
+            onConfirm = {
+                viewModel.updatePtmStudentOutcome(
+                    meeting = meeting,
+                    studentId = entry.studentId,
+                    status = status,
+                    discussionNote = discussionText,
+                    decision = decisionText
+                ) { _, msg ->
+                    Toast.makeText(context, msg, Toast.LENGTH_SHORT).show()
+                    entryBeingEdited = null
                 }
             }
-        )
+        ) {
+            FlowRow(
+                horizontalArrangement = Arrangement.spacedBy(spacing.xs),
+                verticalArrangement = Arrangement.spacedBy(spacing.xs)
+            ) {
+                PtmCallStatus.entries.forEach { st ->
+                    GlassChip(
+                        label = if (hi) st.labelHi else st.labelEn,
+                        selected = status == st,
+                        onClick = { status = st }
+                    )
+                }
+            }
+            GlassTextField(
+                value = discussionText,
+                onValueChange = { discussionText = it },
+                label = p10Label(hi, "क्या चर्चा हुई (Discussion Note)", "What was discussed"),
+                placeholder = p10Label(hi, "उदा. गणित और उपस्थिति पर चर्चा", "e.g. Discussed Maths practice & regular attendance"),
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .testTag("ptm_discussion_input")
+            )
+            GlassTextField(
+                value = decisionText,
+                onValueChange = { decisionText = it },
+                label = p10Label(hi, "निर्णय / आगे का कदम (Decision)", "Decision / Next Step"),
+                placeholder = p10Label(hi, "उदा. रोज़ 1 घंटा अतिरिक्त अभ्यास व साप्ताहिक जाँच", "e.g. Daily 1 hr revision signed by parent"),
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .testTag("ptm_decision_input")
+            )
+        }
     }
 }

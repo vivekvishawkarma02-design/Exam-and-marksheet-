@@ -49,23 +49,13 @@ import androidx.compose.material.icons.filled.Share
 import androidx.compose.material.icons.filled.SwapHoriz
 import androidx.compose.material.icons.filled.UploadFile
 import androidx.compose.material.icons.filled.WarningAmber
-import androidx.compose.material3.AlertDialog
-import androidx.compose.material3.Button
-import androidx.compose.material3.ButtonDefaults
-import androidx.compose.material3.Card
-import androidx.compose.material3.CardDefaults
-import androidx.compose.material3.FilterChip
-import androidx.compose.material3.FilterChipDefaults
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.OutlinedButton
-import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Switch
 import androidx.compose.material3.Text
-import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableLongStateOf
@@ -131,6 +121,8 @@ fun SettingsGroupDetailScreen(
     onBack: () -> Unit,
     onExecuteAction: (SettingsJumpAction) -> Unit = {},
     onManageSchools: () -> Unit = { onExecuteAction(SettingsJumpAction.OPEN_SCHOOLS) },
+    initialOpenSignaturesAndSeal: Boolean = false,
+    onInitialSignaturesConsumed: () -> Unit = {},
     localMigrationSummary: LocalMigrationSummary = LocalMigrationSummary(),
     onOpenLocalMigration: () -> Unit = {},
     onSwitchOrganisation: () -> Unit = {},
@@ -143,6 +135,26 @@ fun SettingsGroupDetailScreen(
     onDeleteAccountClick: () -> Unit = {},
     modifier: Modifier = Modifier
 ) {
+    var showingSignaturesAndSeal by remember(group, initialOpenSignaturesAndSeal) {
+        mutableStateOf(group == SettingsGroupId.SCHOOL_PROFILE && initialOpenSignaturesAndSeal)
+    }
+
+    if (group == SettingsGroupId.SCHOOL_PROFILE && showingSignaturesAndSeal) {
+        PhaseS1SignaturesScreen(
+            uiState = uiState,
+            viewModel = viewModel,
+            onBack = {
+                showingSignaturesAndSeal = false
+                if (initialOpenSignaturesAndSeal) {
+                    onInitialSignaturesConsumed()
+                    onBack()
+                }
+            },
+            modifier = modifier
+        )
+        return
+    }
+
     BackHandler(onBack = onBack)
     val hi = uiState.phase10HindiLabels
     val canEditGroup = group.canEdit(uiState)
@@ -186,7 +198,10 @@ fun SettingsGroupDetailScreen(
                 when (group) {
                     SettingsGroupId.SCHOOL_PROFILE -> SettingsSchoolProfileGroupContent(
                         uiState = uiState,
-                        onManageSchools = onManageSchools
+                        onManageSchools = onManageSchools,
+                        onOpenSignaturesAndSeal = {
+                            showingSignaturesAndSeal = true
+                        }
                     )
                     SettingsGroupId.ACADEMIC_YEAR -> SettingsAcademicYearGroupContent(
                         uiState = uiState,
@@ -321,11 +336,15 @@ internal fun ScatteredConfigLinkList(
 @Composable
 private fun SettingsSchoolProfileGroupContent(
     uiState: SchoolUiState,
-    onManageSchools: () -> Unit
+    onManageSchools: () -> Unit,
+    onOpenSignaturesAndSeal: () -> Unit = {}
 ) {
     val hi = uiState.phase10HindiLabels
     val canEditSettings = uiState.canEdit(AppModule.SETTINGS)
     val activeSchool = uiState.activeSchool
+    val activeSchoolSignaturesCount = remember(uiState.schoolSignatures, uiState.activeSchoolDocId) {
+        uiState.schoolSignatures.count { it.schoolId == uiState.activeSchoolDocId && it.active }
+    }
 
     SectionHeader(
         title = if (hi) "स्कूल, लोगो, पता व संपर्क विवरण" else "Schools, Logos, Address & Contact Info",
@@ -416,6 +435,62 @@ private fun SettingsSchoolProfileGroupContent(
                         .testTag("settings_manage_schools_button")
                 )
             }
+        }
+    }
+
+    GlassCard(
+        modifier = Modifier
+            .fillMaxWidth()
+            .testTag("settings_signatures_and_seal_card"),
+        intensity = GlassIntensity.Subtle
+    ) {
+        Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
+            Row(
+                modifier = Modifier.fillMaxWidth(),
+                verticalAlignment = Alignment.CenterVertically,
+                horizontalArrangement = Arrangement.SpaceBetween
+            ) {
+                Column(modifier = Modifier.weight(1f).padding(end = 8.dp)) {
+                    Text(
+                        text = if (hi) "हस्ताक्षर और स्कूल मुहर" else "Signatures & Seal",
+                        style = MaterialTheme.typography.titleMedium,
+                        fontWeight = FontWeight.Bold,
+                        color = MaterialTheme.colorScheme.primary
+                    )
+                    Text(
+                        text = if (hi) {
+                            "${activeSchool.name} • $activeSchoolSignaturesCount सक्रिय हस्ताक्षर/मुहर"
+                        } else {
+                            "${activeSchool.name} • $activeSchoolSignaturesCount active signature(s)/seal"
+                        },
+                        style = MaterialTheme.typography.bodySmall,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant
+                    )
+                }
+                GlassChip(
+                    label = "$activeSchoolSignaturesCount active",
+                    selected = activeSchoolSignaturesCount > 0,
+                    onClick = onOpenSignaturesAndSeal
+                )
+            }
+            Text(
+                text = if (hi) {
+                    "प्रधानाचार्य, निदेशक, परीक्षा प्रभारी, शुल्क लिपिक, कक्षा शिक्षक के हस्ताक्षर और स्कूल की गोल मुहर एक बार अपलोड करें (या उंगली से बनाएं) और शुल्क रसीद, रिपोर्ट कार्ड, टीसी/प्रमाणपत्र, प्रवेश पत्र, आईडी कार्ड, वेतन पर्ची व प्रवेश फॉर्म पर स्वतः छापें।"
+                } else {
+                    "Upload Principal, Director/Owner, Exam In-Charge, Fee Clerk, Class Teacher signatures and the round School Seal once (with auto background removal or finger draw) and print them automatically on Fee Receipts, Report Cards, Certificates (including TC), Admit Cards, ID Cards, Salary Slips, and Admission Forms."
+                },
+                style = MaterialTheme.typography.bodySmall,
+                color = MaterialTheme.colorScheme.onSurfaceVariant
+            )
+            GlassButton(
+                text = if (hi) "हस्ताक्षर और स्कूल मुहर (Signatures & Seal)" else "Signatures & Seal",
+                onClick = onOpenSignaturesAndSeal,
+                variant = GlassButtonVariant.Primary,
+                leadingIcon = Icons.Default.Edit,
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .testTag("settings_open_signatures_seal_button")
+            )
         }
     }
 }
@@ -828,15 +903,14 @@ private fun SettingsClassesSubjectsGroupContent(
                             maxLines = 1,
                             overflow = TextOverflow.Ellipsis
                         )
-                        TextButton(
+                        GlassButton(
+                            text = "Sync Session",
                             onClick = {
                                 viewModel?.clearPropagationState()
                                 activePropagationAlias = al
                             },
-                            modifier = Modifier.heightIn(min = 48.dp)
-                        ) {
-                            Text("Sync Session")
-                        }
+                            variant = GlassButtonVariant.Text
+                        )
                     }
                 }
             }

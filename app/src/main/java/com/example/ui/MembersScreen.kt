@@ -44,10 +44,8 @@ import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.ScrollableTabRow
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Switch
-import androidx.compose.material3.Tab
 import androidx.compose.material3.Text
 import androidx.compose.material3.minimumInteractiveComponentSize
 import androidx.compose.runtime.Composable
@@ -86,6 +84,7 @@ import com.example.ui.designsystem.GlassCard
 import com.example.ui.designsystem.GlassChip
 import com.example.ui.designsystem.GlassDialog
 import com.example.ui.designsystem.GlassIntensity
+import com.example.ui.designsystem.GlassScrollableTabStrip
 import com.example.ui.designsystem.GlassSurface
 import com.example.ui.theme.AbsentAmber
 import com.example.ui.theme.AbsentAmberContainer
@@ -224,29 +223,11 @@ fun MembersScreen(
                             }
                         }
 
-                        ScrollableTabRow(
+                        GlassScrollableTabStrip(
                             selectedTabIndex = selectedTab,
-                            edgePadding = spacing.md,
-                            containerColor = Color.Transparent
-                        ) {
-                            tabs.forEachIndexed { idx, label ->
-                                Tab(
-                                    selected = selectedTab == idx,
-                                    onClick = { selectedTab = idx },
-                                    text = {
-                                        Text(
-                                            text = label,
-                                            maxLines = 1,
-                                            softWrap = false,
-                                            overflow = TextOverflow.Ellipsis
-                                        )
-                                    },
-                                    modifier = Modifier
-                                        .heightIn(min = 48.dp)
-                                        .testTag("members_tab_$idx")
-                                )
-                            }
-                        }
+                            tabs = tabs.mapIndexed { idx, label -> label to "members_tab_$idx" },
+                            onSelectTab = { selectedTab = it }
+                        )
                     }
                 }
             }

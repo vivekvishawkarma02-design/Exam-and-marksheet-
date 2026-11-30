@@ -10,6 +10,8 @@ import androidx.compose.ui.test.assertIsEnabled
 import androidx.compose.ui.test.assertIsNotEnabled
 import androidx.compose.ui.test.getUnclippedBoundsInRoot
 import androidx.compose.ui.test.junit4.createComposeRule
+import androidx.compose.ui.test.onAllNodesWithTag
+import androidx.compose.ui.test.onAllNodesWithText
 import androidx.compose.ui.test.onNodeWithTag
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
@@ -250,7 +252,7 @@ class Phase15DeletionAndReadinessTest {
     // =========================================================================
 
     @Test
-    fun settingsAboutAndLegalCard_displaysVersionAndOpensAllFourDocs() {
+    fun settingsAboutAndLegalCard_displaysAppNameEmailOnlyAndOpensAllFourDocs() {
         val openedDocs = mutableListOf<LegalDocType>()
 
         composeRule.setContent {
@@ -264,8 +266,13 @@ class Phase15DeletionAndReadinessTest {
         }
         composeRule.waitForIdle()
 
-        composeRule.onNodeWithTag("settings_about_version_text").assertIsDisplayed()
-        composeRule.onNodeWithText("Version 1.2.3 (Build 42)").assertIsDisplayed()
+        composeRule.onNodeWithText("School Report Card").assertIsDisplayed()
+        composeRule.onNodeWithTag("settings_about_contact_email_link").assertIsDisplayed()
+        composeRule.onNodeWithText("vivekvishawkarma10@gmail.com").assertIsDisplayed()
+        assertEquals(0, composeRule.onAllNodesWithTag("settings_about_version_text").fetchSemanticsNodes().size)
+        assertEquals(0, composeRule.onAllNodesWithText("Version", substring = true).fetchSemanticsNodes().size)
+        assertEquals(0, composeRule.onAllNodesWithText("Last updated", substring = true).fetchSemanticsNodes().size)
+        assertEquals(0, composeRule.onAllNodesWithText("Support contact:", substring = true).fetchSemanticsNodes().size)
 
         composeRule.onNodeWithTag("settings_about_privacy_button").performClick()
         composeRule.onNodeWithTag("settings_about_support_button").performClick()

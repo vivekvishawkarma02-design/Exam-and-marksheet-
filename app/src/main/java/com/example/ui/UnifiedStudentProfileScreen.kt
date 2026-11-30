@@ -53,8 +53,6 @@ import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Scaffold
-import androidx.compose.material3.ScrollableTabRow
-import androidx.compose.material3.Tab
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
@@ -104,6 +102,7 @@ import com.example.ui.designsystem.GlassButton
 import com.example.ui.designsystem.GlassButtonVariant
 import com.example.ui.designsystem.GlassCard
 import com.example.ui.designsystem.GlassChip
+import com.example.ui.designsystem.GlassScrollableTabStrip
 import com.example.ui.designsystem.GlassTopBar
 import com.example.ui.designsystem.LoadingState
 import com.example.ui.designsystem.SectionHeader
@@ -470,38 +469,18 @@ fun UnifiedStudentProfileScreen(
 
                 // ==================== 2. 6 SWIPEABLE TABS ====================
                 if (visibleTabs.isNotEmpty()) {
-                    ScrollableTabRow(
+                    GlassScrollableTabStrip(
                         selectedTabIndex = pagerState.currentPage.coerceIn(0, visibleTabs.lastIndex),
-                        edgePadding = 12.dp,
-                        containerColor = Color.Transparent,
-                        divider = { HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.35f)) },
+                        tabs = visibleTabs.map { tab ->
+                            (if (isHindi) tab.titleHi else tab.titleEn) to "profile_tab_${tab.id}"
+                        },
+                        onSelectTab = { index ->
+                            scope.launch { pagerState.animateScrollToPage(index) }
+                        },
                         modifier = Modifier
                             .fillMaxWidth()
                             .testTag("student_profile_tab_row")
-                    ) {
-                        visibleTabs.forEachIndexed { index, tab ->
-                            val selected = pagerState.currentPage == index
-                            Tab(
-                                selected = selected,
-                                onClick = {
-                                    scope.launch { pagerState.animateScrollToPage(index) }
-                                },
-                                modifier = Modifier
-                                    .defaultMinSize(minHeight = 48.dp)
-                                    .testTag("profile_tab_${tab.id}"),
-                                text = {
-                                    Text(
-                                        text = if (isHindi) tab.titleHi else tab.titleEn,
-                                        style = MaterialTheme.typography.labelLarge,
-                                        fontWeight = if (selected) FontWeight.Bold else FontWeight.Medium,
-                                        maxLines = 1,
-                                        softWrap = false,
-                                        overflow = TextOverflow.Ellipsis
-                                    )
-                                }
-                            )
-                        }
-                    }
+                    )
 
                     HorizontalPager(
                         state = pagerState,

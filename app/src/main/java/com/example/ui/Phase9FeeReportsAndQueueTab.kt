@@ -43,7 +43,6 @@ import androidx.compose.material.icons.filled.Share
 import androidx.compose.material.icons.filled.ShoppingBag
 import androidx.compose.material.icons.filled.Sms
 import androidx.compose.material.icons.filled.Warning
-import androidx.compose.material3.AssistChip
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
@@ -530,22 +529,23 @@ fun Phase9FeeReportsTab(
                                 horizontalArrangement = Arrangement.spacedBy(spacing.xs),
                                 verticalArrangement = Arrangement.spacedBy(spacing.xs)
                             ) {
-                                AssistChip(
+                                GlassButton(
+                                    text = "A5 Dues Slip",
                                     onClick = { viewModel.generateStudentDuesSlipPdfPreview(row.student) },
-                                    label = { Text("A5 Dues Slip") },
-                                    leadingIcon = { Icon(Icons.Default.PictureAsPdf, contentDescription = null, modifier = Modifier.size(16.dp)) },
-                                    modifier = Modifier.heightIn(min = 48.dp)
+                                    variant = GlassButtonVariant.Secondary,
+                                    leadingIcon = Icons.Default.PictureAsPdf
                                 )
-                                AssistChip(
+                                GlassButton(
+                                    text = "Copy Message",
                                     onClick = {
                                         copyTextToClipboard(context, "Fee Dues Reminder", msgText)
                                         viewModel.emitMessage("Copied dues message for ${row.student.name}")
                                     },
-                                    label = { Text("Copy Message") },
-                                    leadingIcon = { Icon(Icons.Default.ContentCopy, contentDescription = null, modifier = Modifier.size(16.dp)) },
-                                    modifier = Modifier.heightIn(min = 48.dp)
+                                    variant = GlassButtonVariant.Secondary,
+                                    leadingIcon = Icons.Default.ContentCopy
                                 )
-                                AssistChip(
+                                GlassButton(
+                                    text = "SMS",
                                     onClick = {
                                         val smsIntent = Intent(Intent.ACTION_SENDTO).apply {
                                             data = Uri.parse("smsto:${Uri.encode(row.student.mobile)}")
@@ -553,9 +553,8 @@ fun Phase9FeeReportsTab(
                                         }
                                         runCatching { context.startActivity(smsIntent) }
                                     },
-                                    label = { Text("SMS") },
-                                    leadingIcon = { Icon(Icons.Default.Sms, contentDescription = null, modifier = Modifier.size(16.dp)) },
-                                    modifier = Modifier.heightIn(min = 48.dp)
+                                    variant = GlassButtonVariant.Secondary,
+                                    leadingIcon = Icons.Default.Sms
                                 )
                             }
                         }
@@ -1238,16 +1237,17 @@ fun Phase9SendQueueAndNoticesTab(
                             horizontalArrangement = Arrangement.spacedBy(spacing.xs),
                             verticalArrangement = Arrangement.spacedBy(spacing.xs)
                         ) {
-                            AssistChip(
+                            GlassButton(
+                                text = "Copy",
                                 onClick = {
                                     copyTextToClipboard(context, "Fee Reminder", row.messageText)
                                     viewModel.emitMessage("Copied message for ${row.student.name}")
                                 },
-                                label = { Text("Copy") },
-                                leadingIcon = { Icon(Icons.Default.ContentCopy, contentDescription = null, modifier = Modifier.size(16.dp)) },
-                                modifier = Modifier.heightIn(min = 48.dp)
+                                variant = GlassButtonVariant.Secondary,
+                                leadingIcon = Icons.Default.ContentCopy
                             )
-                            AssistChip(
+                            GlassButton(
+                                text = "SMS",
                                 onClick = {
                                     val targetMob = validPhone?.e164WithPlus ?: row.student.mobile
                                     val smsIntent = Intent(Intent.ACTION_SENDTO).apply {
@@ -1256,9 +1256,8 @@ fun Phase9SendQueueAndNoticesTab(
                                     }
                                     runCatching { context.startActivity(smsIntent) }
                                 },
-                                label = { Text("SMS") },
-                                leadingIcon = { Icon(Icons.Default.Sms, contentDescription = null, modifier = Modifier.size(16.dp)) },
-                                modifier = Modifier.heightIn(min = 48.dp)
+                                variant = GlassButtonVariant.Secondary,
+                                leadingIcon = Icons.Default.Sms
                             )
                             GlassButton(
                                 text = if (row.isSent) "Resend on WhatsApp" else "Send on WhatsApp",
@@ -1465,16 +1464,17 @@ fun Phase9SendQueueAndNoticesTab(
                                         horizontalArrangement = Arrangement.spacedBy(spacing.xs),
                                         verticalArrangement = Arrangement.spacedBy(spacing.xs)
                                     ) {
-                                        AssistChip(
+                                        GlassButton(
+                                            text = "Copy",
                                             onClick = {
                                                 copyTextToClipboard(context, notice.title, fullText)
                                                 viewModel.emitMessage("Copied '${notice.title}'")
                                             },
-                                            label = { Text("Copy") },
-                                            leadingIcon = { Icon(Icons.Default.ContentCopy, contentDescription = null, modifier = Modifier.size(16.dp)) },
-                                            modifier = Modifier.heightIn(min = 48.dp)
+                                            variant = GlassButtonVariant.Secondary,
+                                            leadingIcon = Icons.Default.ContentCopy
                                         )
-                                        AssistChip(
+                                        GlassButton(
+                                            text = "Share",
                                             onClick = {
                                                 val sendIntent = Intent(Intent.ACTION_SEND).apply {
                                                     type = "text/plain"
@@ -1483,18 +1483,17 @@ fun Phase9SendQueueAndNoticesTab(
                                                 }
                                                 runCatching { context.startActivity(Intent.createChooser(sendIntent, "Share Notice")) }
                                             },
-                                            label = { Text("Share") },
-                                            leadingIcon = { Icon(Icons.Default.Share, contentDescription = null, modifier = Modifier.size(16.dp)) },
-                                            modifier = Modifier.heightIn(min = 48.dp)
+                                            variant = GlassButtonVariant.Secondary,
+                                            leadingIcon = Icons.Default.Share
                                         )
-                                        AssistChip(
+                                        GlassButton(
+                                            text = "Load in Editor",
                                             onClick = {
                                                 noticeTitle = notice.title
                                                 noticeDateIso = notice.noticeDateIso
                                                 noticeBody = notice.bodyText
                                             },
-                                            label = { Text("Load in Editor") },
-                                            modifier = Modifier.heightIn(min = 48.dp)
+                                            variant = GlassButtonVariant.Secondary
                                         )
                                     }
                                 }

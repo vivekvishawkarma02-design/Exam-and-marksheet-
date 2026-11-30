@@ -54,6 +54,7 @@ import com.example.data.cloud.CloudPhase12Snapshot
 import com.example.data.cloud.CloudPhase14Snapshot
 import com.example.data.cloud.CloudPhase18Snapshot
 import com.example.data.cloud.CloudPhase19Snapshot
+import com.example.data.cloud.CloudSignaturesSnapshot
 import com.example.data.cloud.Phase4Repository
 import com.example.data.cloud.Phase6Repository
 import com.example.data.cloud.Phase7Repository
@@ -65,6 +66,7 @@ import com.example.data.cloud.Phase12Repository
 import com.example.data.cloud.Phase14Repository
 import com.example.data.cloud.Phase18Repository
 import com.example.data.cloud.Phase19Repository
+import com.example.data.cloud.SignatureRepository
 import com.example.data.cloud.StableDocId
 import com.example.data.cloud.TermAttendanceRecalcItem
 import com.example.data.cloud.TimetableRepository
@@ -126,6 +128,12 @@ import com.example.domain.Phase19TodayGateSummary
 import com.example.domain.SchoolRemarkCategoryConfig
 import com.example.domain.StudentRemarkRecord
 import com.example.domain.VisitorEntryRecord
+import com.example.domain.ResolvedDocumentSignatures
+import com.example.domain.SchoolSignaturePrintConfig
+import com.example.domain.SchoolSignatureVersion
+import com.example.domain.SignatureDocumentType
+import com.example.domain.SignatureEngine
+import com.example.domain.SignatureSlot
 import com.example.domain.AssignmentWarning
 import com.example.domain.AttendanceConflictNotice
 import com.example.domain.AttendanceSummary
@@ -310,7 +318,11 @@ data class TimetablePdfPreviewState(
     val totalPages: Int = 0,
     val previewPages: List<Bitmap> = emptyList(),
     val isLandscape: Boolean = true,
-    val error: String? = null
+    val error: String? = null,
+    val supportsSignatureToggle: Boolean = false,
+    val printSignaturesEnabled: Boolean = true,
+    val signatureSummaryLine: String = "",
+    val onTogglePrintSignatures: ((Boolean) -> Unit)? = null
 )
 
 data class MarksCsvImportPreview(
@@ -465,7 +477,10 @@ data class SchoolUiState(
     val parentMeetings: List<ParentMeetingRecord> = emptyList(),
     val authorizedPickups: List<AuthorizedPickupPerson> = emptyList(),
     val gatePasses: List<GatePassRecord> = emptyList(),
-    val visitorEntries: List<VisitorEntryRecord> = emptyList()
+    val visitorEntries: List<VisitorEntryRecord> = emptyList(),
+    // Phase S1: Signatures and School Seal
+    val schoolSignatures: List<SchoolSignatureVersion> = emptyList(),
+    val schoolSignaturePrintConfigs: List<SchoolSignaturePrintConfig> = emptyList()
 ) {
     val canViewFees: Boolean
         get() = activeOrg == null || Phase9AccessEvaluator.canViewFees(accessProfile)
@@ -1328,6 +1343,49 @@ data class SchoolUiState(
             ?: ""
     }
 
+    fun classTeacherIdForSection(schoolDocId: String, className: String, section: String): String {
+        val aliases = aliasSetForSchool(schoolDocId)
+        val normSec = section.trim().uppercase().ifBlank { "A" }
+        val assignment = classAssignments.firstOrNull {
+            it.schoolId == schoolDocId &&
+                aliases.classesMatch(it.className, className) &&
+                aliases.sectionsMatch(it.section, normSec, className)
+        }
+        return assignment?.classTeacherId?.trim().orEmpty()
+    }
+
+    val canManageSignatures: Boolean
+        get() = activeOrg == null || isAdmin
+
+    fun signaturePrintConfigForSchool(schoolDocId: String = activeSchoolDocId): SchoolSignaturePrintConfig =
+        schoolSignaturePrintConfigs.firstOrNull { it.schoolId == schoolDocId }
+            ?: SchoolSignaturePrintConfig(schoolId = schoolDocId)
+
+    fun resolveDocumentSignaturesForPrint(
+        documentType: SignatureDocumentType,
+        documentDateIso: String = Phase6DateUtils.todayIso(),
+        schoolDocId: String = activeSchoolDocId,
+        className: String = "",
+        section: String = "",
+        printEnabledOverride: Boolean? = null,
+        decodeBitmaps: Boolean = true
+    ): ResolvedDocumentSignatures {
+        val ctId = if (className.isNotBlank()) classTeacherIdForSection(schoolDocId, className, section) else ""
+        val ctName = if (className.isNotBlank()) classTeacherNameForSection(schoolDocId, className, section) else ""
+        return SignatureEngine.resolveDocumentSignatures(
+            allVersions = schoolSignatures,
+            config = signaturePrintConfigForSchool(schoolDocId),
+            schoolId = schoolDocId,
+            documentType = documentType,
+            documentDateIso = documentDateIso,
+            classTeacherId = ctId,
+            classTeacherName = ctName,
+            printEnabledOverride = printEnabledOverride,
+            isHindi = phase10HindiLabels,
+            decodeBitmaps = decodeBitmaps
+        )
+    }
+
     fun isExamOpenForCurrentSchool(exam: ExamType): Boolean {
         if (!isTeacherRestricted) return true
         return Phase7AccessEvaluator.isExamOpenForTeacher(exam, activeSchoolOpenExams)
@@ -1948,8 +2006,17 @@ class SchoolViewModel(
     internal val phase12Repo: Phase12Repository = Phase12Repository(orgRepo),
     internal val phase14Repo: Phase14Repository = Phase14Repository(orgRepo),
     internal val phase18Repo: Phase18Repository = Phase18Repository(orgRepo),
-    internal val phase19Repo: Phase19Repository = Phase19Repository(orgRepo)
+    internal val phase19Repo: Phase19Repository = Phase19Repository(orgRepo),
+    internal val signatureRepo: SignatureRepository = SignatureRepository(orgRepo),
+    private val startCloudObservers: Boolean = true,
+    initialUiStateForTest: SchoolUiState? = null
 ) : ViewModel() {
+
+    private val _testUiStateOverride = MutableStateFlow(initialUiStateForTest)
+
+    internal fun setUiStateForTest(state: SchoolUiState?) {
+        _testUiStateOverride.value = state
+    }
 
     internal val _filter = MutableStateFlow(FilterSelection())
     private val _lastUndo = MutableStateFlow<MarkUndoSnapshot?>(null)
@@ -2015,6 +2082,14 @@ class SchoolViewModel(
     private val _phase14Snapshot = MutableStateFlow(CloudPhase14Snapshot())
     private val _phase18Snapshot = MutableStateFlow(CloudPhase18Snapshot())
     private val _phase19Snapshot = MutableStateFlow(CloudPhase19Snapshot())
+    private val _signaturesSnapshot = MutableStateFlow(CloudSignaturesSnapshot())
+    private val _reportPrintSignaturesOverride = MutableStateFlow<Boolean?>(null)
+    val reportPrintSignaturesOverride: StateFlow<Boolean?> = _reportPrintSignaturesOverride.asStateFlow()
+
+    fun setReportPrintSignaturesOverride(enabled: Boolean?) {
+        _reportPrintSignaturesOverride.value = enabled
+    }
+
     internal val _phase10HindiLabels = MutableStateFlow(offlinePrefs.getHindiLabelsEnabled(true))
     internal val _firstTimeGuideSkipped = MutableStateFlow(offlinePrefs.isFirstTimeGuideSkipped(currentUserId, orgId))
     private val _attendanceConflicts = MutableStateFlow<List<AttendanceConflictNotice>>(emptyList())
@@ -2139,8 +2214,9 @@ class SchoolViewModel(
     private val combinedSyncErrorFlow = combine(
         combine(academicRepo.syncError, phase4Repo.syncError, timetableRepo.syncError) { a, b, c -> a ?: b ?: c },
         combine(phase6Repo.syncError, phase7Repo.syncError, phase8Repo.syncError, phase18Repo.syncError, phase19Repo.syncError) { d, e, f, p18, p19 -> d ?: e ?: f ?: p18 ?: p19 },
-        combine(phase9Repo.syncError, phase10Repo.syncError, phase11Repo.syncError, phase12Repo.syncError, phase14Repo.syncError) { p9, p10, p11, p12, p14 -> p9 ?: p10 ?: p11 ?: p12 ?: p14 }
-    ) { left, right, p914Err -> left ?: right ?: p914Err }
+        combine(phase9Repo.syncError, phase10Repo.syncError, phase11Repo.syncError, phase12Repo.syncError, phase14Repo.syncError) { p9, p10, p11, p12, p14 -> p9 ?: p10 ?: p11 ?: p12 ?: p14 },
+        signatureRepo.syncError
+    ) { left, right, p914Err, sigErr -> left ?: right ?: p914Err ?: sigErr }
 
     private val phase4To6Flow = combine(
         _phase4Snapshot,
@@ -2156,8 +2232,9 @@ class SchoolViewModel(
         _phase12Snapshot,
         _phase14Snapshot,
         _phase18Snapshot,
-        _phase19Snapshot
-    ) { p12, p14, p18, p19 -> Phase12To19Quad(p12, p14, p18, p19) }
+        _phase19Snapshot,
+        _signaturesSnapshot
+    ) { p12, p14, p18, p19, sigs -> Phase12To19Quad(p12, p14, p18, p19, sigs) }
 
     private val phase10And11Flow = combine(
         _phase10Snapshot,
@@ -2166,7 +2243,7 @@ class SchoolViewModel(
         _phase10HindiLabels,
         _firstTimeGuideSkipped
     ) { p10, p11, p1219, hindiLabels, guideSkipped ->
-        Phase10To12Slice(p10, p11, p1219.phase12, p1219.phase14, p1219.phase18, p1219.phase19, hindiLabels, guideSkipped)
+        Phase10To12Slice(p10, p11, p1219.phase12, p1219.phase14, p1219.phase18, p1219.phase19, p1219.signatures, hindiLabels, guideSkipped)
     }
 
     private val phase8To10Flow = combine(
@@ -2175,7 +2252,7 @@ class SchoolViewModel(
         _phase9Snapshot,
         phase10And11Flow
     ) { p8, attConflicts, p9, p1012 ->
-        Phase8To10Bundle(p8, attConflicts, p9, p1012.phase10, p1012.phase11, p1012.phase12, p1012.phase14, p1012.phase18, p1012.phase19, p1012.phase10HindiLabels, p1012.firstTimeGuideSkipped)
+        Phase8To10Bundle(p8, attConflicts, p9, p1012.phase10, p1012.phase11, p1012.phase12, p1012.phase14, p1012.phase18, p1012.phase19, p1012.signatures, p1012.phase10HindiLabels, p1012.firstTimeGuideSkipped)
     }
 
     private val phase4To8Flow = combine(
@@ -2197,6 +2274,7 @@ class SchoolViewModel(
             phase14 = p810.phase14,
             phase18 = p810.phase18,
             phase19 = p810.phase19,
+            signatures = p810.signatures,
             phase10HindiLabels = p810.phase10HindiLabels,
             firstTimeGuideSkipped = p810.firstTimeGuideSkipped
         )
@@ -2240,12 +2318,13 @@ class SchoolViewModel(
             phase14 = p78.phase14,
             phase18 = p78.phase18,
             phase19 = p78.phase19,
+            signatures = p78.signatures,
             phase10HindiLabels = p78.phase10HindiLabels,
             firstTimeGuideSkipped = p78.firstTimeGuideSkipped
         )
     }
 
-    val uiState: StateFlow<SchoolUiState> = combine(
+    private val computedUiStateFlow = combine(
         coreCloudFlow,
         adminCollectionsFlow,
         _filter,
@@ -2289,7 +2368,8 @@ class SchoolViewModel(
             admin.phase12.pendingWriteCount +
             admin.phase14.pendingWriteCount +
             admin.phase18.pendingWriteCount +
-            admin.phase19.pendingWriteCount
+            admin.phase19.pendingWriteCount +
+            admin.signatures.pendingWriteCount
 
         val syncUi = OfflineSyncEngine.computeSyncUiState(
             isOnline = core.isOnline,
@@ -2421,16 +2501,27 @@ class SchoolViewModel(
             parentMeetings = admin.phase19.parentMeetings,
             authorizedPickups = admin.phase19.authorizedPickups,
             gatePasses = admin.phase19.gatePasses,
-            visitorEntries = admin.phase19.visitorEntries
+            visitorEntries = admin.phase19.visitorEntries,
+            schoolSignatures = admin.signatures.signatures,
+            schoolSignaturePrintConfigs = admin.signatures.printConfigs
         )
+    }
+
+    val uiState: StateFlow<SchoolUiState> = combine(
+        computedUiStateFlow,
+        _testUiStateOverride
+    ) { computed, override ->
+        override ?: computed
     }.stateIn(
         scope = viewModelScope,
         started = SharingStarted.WhileSubscribed(5_000),
-        initialValue = SchoolUiState()
+        initialValue = initialUiStateForTest ?: SchoolUiState()
     )
 
     init {
-        startObservers()
+        if (startCloudObservers) {
+            startObservers()
+        }
     }
 
     private fun startObservers() {
@@ -3122,6 +3213,37 @@ class SchoolViewModel(
                     _phase19Snapshot.value = snap
                 }
         }
+
+        // 19. Phase S1: Signatures and School Seal (cached in memory across all print actions)
+        viewModelScope.launch {
+            combine(
+                _observerRestartTick,
+                _ownMember.map { it?.toAccessProfile() },
+                _phase7Snapshot.map { it.ownTeacherScope }
+            ) { tick, profile, scope ->
+                Triple(tick, profile, scope)
+            }
+                .distinctUntilChanged()
+                .flatMapLatest { (_, profile, scope) ->
+                    if (profile == null || !OrgAccessEvaluator.isActive(profile)) {
+                        flowOf(CloudSignaturesSnapshot())
+                    } else {
+                        signatureRepo.observeSignatureData(orgId, profile, scope)
+                            .catch { e ->
+                                val cause = (e as? FirebaseFirestoreException) ?: (e.cause as? FirebaseFirestoreException)
+                                if (cause != null) {
+                                    handleFirestoreError(cause, OperationType.LIST, "organisations/$orgId/schoolSignatures")
+                                    emit(CloudSignaturesSnapshot())
+                                    return@catch
+                                }
+                                if (e is CancellationException) throw e
+                            }
+                    }
+                }
+                .collect { snap ->
+                    _signaturesSnapshot.value = snap
+                }
+        }
     }
 
     private fun evaluatePhase6Conflicts(snap: CloudPhase6Snapshot) {
@@ -3258,9 +3380,10 @@ class SchoolViewModel(
         val retriedPhase14 = phase14Repo.retrySync()
         val retriedPhase18 = phase18Repo.retrySync()
         val retriedPhase19 = phase19Repo.retrySync()
+        val retriedSigs = signatureRepo.retrySync()
         academicRepo.retrySync { msg ->
             emitMessage(
-                if (retriedPhase4 || retriedPhase5 || retriedPhase6 || retriedPhase7 || retriedPhase8 || retriedPhase9 || retriedPhase10 || retriedPhase11 || retriedPhase12 || retriedPhase14 || retriedPhase18 || retriedPhase19) {
+                if (retriedPhase4 || retriedPhase5 || retriedPhase6 || retriedPhase7 || retriedPhase8 || retriedPhase9 || retriedPhase10 || retriedPhase11 || retriedPhase12 || retriedPhase14 || retriedPhase18 || retriedPhase19 || retriedSigs) {
                     "Retrying pending sync…"
                 } else {
                     msg
@@ -3283,6 +3406,7 @@ class SchoolViewModel(
         phase14Repo.clearSyncError()
         phase18Repo.clearSyncError()
         phase19Repo.clearSyncError()
+        signatureRepo.clearSyncError()
     }
 
     private fun handleListenerError(e: Throwable, sub: String) {
@@ -4705,7 +4829,16 @@ class SchoolViewModel(
                 coScholasticT2 = state.coScholasticMapForStudent(st.id, 2),
                 term1Info = state.termInfoForStudent(st.id, 1),
                 term2Info = state.termInfoForStudent(st.id, 2),
-                classTeacherName = ctNameForPrint
+                classTeacherName = ctNameForPrint,
+                signatures = state.resolveDocumentSignaturesForPrint(
+                    documentType = SignatureDocumentType.REPORT_CARD,
+                    documentDateIso = Phase6DateUtils.todayIso(),
+                    schoolDocId = schDocId,
+                    className = st.className,
+                    section = st.section,
+                    printEnabledOverride = _reportPrintSignaturesOverride.value,
+                    decodeBitmaps = true
+                )
             )
         }
     }
@@ -7356,7 +7489,8 @@ private data class Phase12To19Quad(
     val phase12: CloudPhase12Snapshot,
     val phase14: CloudPhase14Snapshot,
     val phase18: CloudPhase18Snapshot,
-    val phase19: CloudPhase19Snapshot
+    val phase19: CloudPhase19Snapshot,
+    val signatures: CloudSignaturesSnapshot
 )
 
 private data class Phase10To12Slice(
@@ -7366,6 +7500,7 @@ private data class Phase10To12Slice(
     val phase14: CloudPhase14Snapshot,
     val phase18: CloudPhase18Snapshot,
     val phase19: CloudPhase19Snapshot,
+    val signatures: CloudSignaturesSnapshot,
     val phase10HindiLabels: Boolean,
     val firstTimeGuideSkipped: Boolean
 )
@@ -7380,6 +7515,7 @@ private data class Phase8To10Bundle(
     val phase14: CloudPhase14Snapshot,
     val phase18: CloudPhase18Snapshot,
     val phase19: CloudPhase19Snapshot,
+    val signatures: CloudSignaturesSnapshot,
     val phase10HindiLabels: Boolean,
     val firstTimeGuideSkipped: Boolean
 )
@@ -7397,6 +7533,7 @@ private data class Phase7And8Bundle(
     val phase14: CloudPhase14Snapshot,
     val phase18: CloudPhase18Snapshot,
     val phase19: CloudPhase19Snapshot,
+    val signatures: CloudSignaturesSnapshot,
     val phase10HindiLabels: Boolean,
     val firstTimeGuideSkipped: Boolean
 )
@@ -7422,6 +7559,7 @@ private data class AdminAndPhase4Bundle(
     val phase14: CloudPhase14Snapshot,
     val phase18: CloudPhase18Snapshot,
     val phase19: CloudPhase19Snapshot,
+    val signatures: CloudSignaturesSnapshot,
     val phase10HindiLabels: Boolean,
     val firstTimeGuideSkipped: Boolean
 )

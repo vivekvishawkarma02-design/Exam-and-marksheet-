@@ -52,7 +52,6 @@ import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Switch
 import androidx.compose.material3.Text
-import androidx.compose.material3.TextButton
 import androidx.compose.material3.minimumInteractiveComponentSize
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
@@ -352,14 +351,12 @@ fun TimetableScreen(
                                 color = colors.textPrimary,
                                 modifier = Modifier.weight(1f)
                             )
-                            TextButton(
+                            GlassButton(
+                                text = "Details",
                                 onClick = { showConflictNoticeDialog = true },
-                                modifier = Modifier
-                                    .minimumInteractiveComponentSize()
-                                    .testTag("tt_conflict_view_button")
-                            ) {
-                                Text("Details", color = colors.warningMoneyDue, fontWeight = FontWeight.Bold)
-                            }
+                                variant = GlassButtonVariant.Text,
+                                modifier = Modifier.testTag("tt_conflict_view_button")
+                            )
                             IconButton(
                                 onClick = viewModel::dismissTimetableConflictBanner,
                                 modifier = Modifier

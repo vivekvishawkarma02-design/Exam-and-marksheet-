@@ -40,7 +40,6 @@ import androidx.compose.material3.LinearProgressIndicator
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
-import androidx.compose.material3.TextButton
 import androidx.compose.material3.minimumInteractiveComponentSize
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
@@ -240,14 +239,12 @@ fun ConflictNoticeBanner(
                     overflow = TextOverflow.Ellipsis
                 )
             }
-            TextButton(
+            GlassButton(
+                text = "View Log",
                 onClick = onViewLog,
-                modifier = Modifier
-                    .minimumInteractiveComponentSize()
-                    .testTag("conflict_banner_view_log_button")
-            ) {
-                Text("View Log", fontWeight = FontWeight.Bold)
-            }
+                variant = GlassButtonVariant.Text,
+                modifier = Modifier.testTag("conflict_banner_view_log_button")
+            )
             IconButton(
                 onClick = onDismiss,
                 modifier = Modifier.testTag("conflict_banner_dismiss_button")

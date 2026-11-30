@@ -19,6 +19,8 @@ import com.example.domain.ExamType
 import com.example.domain.MarkComponent
 import com.example.domain.ReportCalculations
 import com.example.domain.ReportType
+import com.example.domain.ResolvedDocumentSignatures
+import com.example.domain.SignatureSlot
 import com.example.domain.SlipLayoutMode
 import com.example.domain.StudentPerformanceReport
 import java.io.File
@@ -38,7 +40,8 @@ data class StudentReportBundle(
     val coScholasticT2: Map<String, String>,
     val term1Info: TermInfoEntity?,
     val term2Info: TermInfoEntity?,
-    val classTeacherName: String = ""
+    val classTeacherName: String = "",
+    val signatures: ResolvedDocumentSignatures? = null
 )
 
 /**
@@ -765,7 +768,9 @@ object PdfReportGenerator {
             textSize = 6.4f,
             labels = listOf("GUARDIAN'S SIGN", "CLASS TEACHER'S SIGN", "PRINCIPAL'S SIGN"),
             subLabels = if (ctSub.isNotEmpty()) listOf("", ctSub, "") else emptyList(),
-            lineHalfWidth = 46f
+            lineHalfWidth = 46f,
+            signatures = bundle.signatures,
+            isCompactSlip = true
         )
     }
 
@@ -1093,7 +1098,9 @@ object PdfReportGenerator {
             textSize = 7.7f,
             labels = listOf("GUARDIAN'S SIGN", "CLASS TEACHER'S SIGN", "PRINCIPAL'S SIGN"),
             subLabels = if (annualCtSub.isNotEmpty()) listOf("", annualCtSub, "") else emptyList(),
-            lineHalfWidth = 58f
+            lineHalfWidth = 58f,
+            signatures = bundle.signatures,
+            isCompactSlip = false
         )
     }
 
@@ -1198,7 +1205,9 @@ object PdfReportGenerator {
         textSize: Float,
         labels: List<String>,
         subLabels: List<String> = emptyList(),
-        lineHalfWidth: Float
+        lineHalfWidth: Float,
+        signatures: ResolvedDocumentSignatures? = null,
+        isCompactSlip: Boolean = false
     ) {
         val linePaint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
             color = COLOR_BAND
@@ -1207,14 +1216,50 @@ object PdfReportGenerator {
         val labelPaint = makePaint(bold, textSize, COLOR_BAND, Paint.Align.CENTER)
         val subPaint = makePaint(regular, (textSize - 0.7f).coerceAtLeast(5.4f), COLOR_SUBTEXT, Paint.Align.CENTER)
         val slotW = width / labels.size.toFloat()
+        val lineY = baselineY - 12f
         labels.forEachIndexed { idx, label ->
             val cx = left + slotW * idx + slotW / 2f
-            canvas.drawLine(cx - lineHalfWidth, baselineY - 12f, cx + lineHalfWidth, baselineY - 12f, linePaint)
+            canvas.drawLine(cx - lineHalfWidth, lineY, cx + lineHalfWidth, lineY, linePaint)
             drawTextPt(canvas, ellipsize(label, labelPaint, slotW - 6f), cx, baselineY, labelPaint)
             val sub = subLabels.getOrNull(idx)?.trim().orEmpty()
             if (sub.isNotEmpty()) {
                 drawTextPt(canvas, ellipsize(sub, subPaint, slotW - 6f), cx, baselineY + textSize + 1.5f, subPaint)
             }
+        }
+
+        if (signatures != null && signatures.printEnabled && labels.size >= 3) {
+            val sigMaxW = if (isCompactSlip) 68f else 88f
+            val sigMaxH = if (isCompactSlip) 20f else 26f
+            val ctCenterX = left + slotW * 1 + slotW / 2f
+            val prinCenterX = left + slotW * 2 + slotW / 2f
+
+            SignaturePdfDrawHelper.drawSignatureAboveLine(
+                canvas = canvas,
+                signatures = signatures,
+                slot = SignatureSlot.CLASS_TEACHER,
+                anchorX = ctCenterX,
+                lineY = lineY,
+                maxWidthPt = sigMaxW,
+                maxHeightPt = sigMaxH,
+                centerAroundX = true
+            )
+            SignaturePdfDrawHelper.drawSignatureAboveLine(
+                canvas = canvas,
+                signatures = signatures,
+                slot = SignatureSlot.PRINCIPAL,
+                anchorX = prinCenterX,
+                lineY = lineY,
+                maxWidthPt = sigMaxW,
+                maxHeightPt = sigMaxH,
+                centerAroundX = true
+            )
+            SignaturePdfDrawHelper.drawSchoolSeal(
+                canvas = canvas,
+                signatures = signatures,
+                centerX = left + slotW * 2f,
+                centerY = lineY - (if (isCompactSlip) 10f else 13f),
+                diameterPt = if (isCompactSlip) 28f else 38f
+            )
         }
     }
 

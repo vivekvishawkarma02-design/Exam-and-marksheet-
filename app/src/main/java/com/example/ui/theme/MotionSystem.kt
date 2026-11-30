@@ -55,6 +55,8 @@ data class MotionConfig(
     fun pressFeedbackDurationMs(): Int = if (reduceMotion) 0 else PRESS_FEEDBACK_MS
     fun listItemEnterDurationMs(): Int = if (reduceMotion) 0 else LIST_ITEM_ENTER_MS
     fun summaryCountUpDurationMs(): Int = if (reduceMotion) 0 else SUMMARY_COUNT_UP_MS
+    fun collapseExpandDurationMs(): Int = if (reduceMotion) 0 else COLLAPSE_EXPAND_MS
+    fun collapseFadeDurationMs(): Int = if (reduceMotion) 0 else COLLAPSE_FADE_MS
     fun shouldAnimateListItem(index: Int): Boolean = !reduceMotion && index in 0 until LIST_ENTER_MAX_ITEMS
     fun listItemStaggerDelayMs(index: Int): Int =
         if (shouldAnimateListItem(index)) index * LIST_ENTER_STAGGER_MS else 0
@@ -69,6 +71,8 @@ data class MotionConfig(
         const val LIST_ENTER_STAGGER_MS = 24
         const val LIST_ENTER_MAX_ITEMS = 8
         const val SUMMARY_COUNT_UP_MS = 280
+        const val COLLAPSE_EXPAND_MS = 220
+        const val COLLAPSE_FADE_MS = 180
         const val SHIMMER_CYCLE_MS = 1100
     }
 }
@@ -170,6 +174,7 @@ fun calmScreenPopExitTransition(motion: MotionConfig): ExitTransition {
 
 /**
  * Calm press scale feedback (100–150 ms) that settles immediately when reduce-motion is on.
+ * Reads animation progress solely during the graphicsLayer phase to avoid recomposition.
  */
 fun Modifier.calmPressFeedback(
     interactionSource: InteractionSource,
@@ -177,10 +182,12 @@ fun Modifier.calmPressFeedback(
     pressedScale: Float = 0.98f
 ): Modifier = composed {
     val motion = LocalMotionConfig.current
+    if (motion.reduceMotion || !enabled) {
+        return@composed this
+    }
     val isPressed by interactionSource.collectIsPressedAsState()
-    val targetScale = if (enabled && isPressed && !motion.reduceMotion) pressedScale else 1f
-    val scale by animateFloatAsState(
-        targetValue = targetScale,
+    val scaleState = animateFloatAsState(
+        targetValue = if (isPressed) pressedScale else 1f,
         animationSpec = tween(
             durationMillis = motion.pressFeedbackDurationMs(),
             easing = FastOutSlowInEasing
@@ -188,14 +195,17 @@ fun Modifier.calmPressFeedback(
         label = "calm_press_scale"
     )
     graphicsLayer {
-        scaleX = scale
-        scaleY = scale
+        val s = scaleState.value
+        scaleX = s
+        scaleY = s
     }
 }
 
 /**
  * Plays a gentle fade + subtle vertical rise once when an item first enters composition.
  * Only animates the first 8 items (`index in 0 until 8`) with a 24 ms stagger.
+ * Uses a single [Animatable] read strictly inside [graphicsLayer] so scrolling and entrance
+ * trigger zero per-frame recompositions.
  * Items at index >= 8 or when reduce-motion is enabled render immediately with zero motion.
  */
 fun Modifier.calmEnterOnce(
@@ -205,32 +215,21 @@ fun Modifier.calmEnterOnce(
     if (!motion.shouldAnimateListItem(index)) {
         return@composed this
     }
-    var entered by remember { mutableStateOf(false) }
+    val progress = remember { Animatable(0f) }
     LaunchedEffect(Unit) {
-        entered = true
+        progress.animateTo(
+            targetValue = 1f,
+            animationSpec = tween(
+                durationMillis = motion.listItemEnterDurationMs(),
+                delayMillis = motion.listItemStaggerDelayMs(index),
+                easing = FastOutSlowInEasing
+            )
+        )
     }
-    val delayMs = motion.listItemStaggerDelayMs(index)
-    val alpha by animateFloatAsState(
-        targetValue = if (entered) 1f else 0f,
-        animationSpec = tween(
-            durationMillis = motion.listItemEnterDurationMs(),
-            delayMillis = delayMs,
-            easing = FastOutSlowInEasing
-        ),
-        label = "calm_enter_alpha"
-    )
-    val offsetY by animateFloatAsState(
-        targetValue = if (entered) 0f else 12f,
-        animationSpec = tween(
-            durationMillis = motion.listItemEnterDurationMs(),
-            delayMillis = delayMs,
-            easing = FastOutSlowInEasing
-        ),
-        label = "calm_enter_offset"
-    )
     graphicsLayer {
-        this.alpha = alpha
-        translationY = offsetY
+        val p = progress.value
+        alpha = p
+        translationY = (1f - p) * 12f
     }
 }
 

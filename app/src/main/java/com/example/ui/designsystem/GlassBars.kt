@@ -37,8 +37,8 @@ import androidx.compose.material3.Text
 import androidx.compose.material3.minimumInteractiveComponentSize
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.Immutable
-import androidx.compose.runtime.getValue
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
@@ -49,6 +49,7 @@ import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
+import androidx.compose.ui.unit.IntOffset
 import androidx.compose.ui.unit.TextUnit
 import androidx.compose.ui.unit.TextUnitType
 import androidx.compose.ui.unit.dp
@@ -248,14 +249,18 @@ fun GlassBottomBar(
                 (slotWidth + itemGap) * selectedIndex +
                 ((slotWidth - indicatorWidth) / 2f).coerceAtLeast(0.dp)
 
-            val animatedIndicatorX by animateDpAsState(
-                targetValue = targetIndicatorX,
-                animationSpec = tween(
-                    durationMillis = motion.tabIndicatorDurationMs(),
-                    easing = FastOutSlowInEasing
-                ),
-                label = "glass_bottom_bar_indicator_x"
-            )
+            val animatedIndicatorXState = if (motion.reduceMotion) {
+                rememberUpdatedState(targetIndicatorX)
+            } else {
+                animateDpAsState(
+                    targetValue = targetIndicatorX,
+                    animationSpec = tween(
+                        durationMillis = motion.tabIndicatorDurationMs(),
+                        easing = FastOutSlowInEasing
+                    ),
+                    label = "glass_bottom_bar_indicator_x"
+                )
+            }
 
             Box(
                 modifier = Modifier
@@ -264,7 +269,12 @@ fun GlassBottomBar(
             ) {
                 Box(
                     modifier = Modifier
-                        .offset(x = animatedIndicatorX, y = spacing.sm)
+                        .offset {
+                            IntOffset(
+                                x = animatedIndicatorXState.value.roundToPx(),
+                                y = spacing.sm.roundToPx()
+                            )
+                        }
                         .width(indicatorWidth)
                         .height(32.dp)
                         .clip(CircleShape)

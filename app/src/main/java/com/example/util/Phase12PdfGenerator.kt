@@ -24,7 +24,8 @@ data class SalarySlipPdfBundle(
     val ruleConfig: SalaryRuleConfig,
     val remainingAdvanceBalanceRs: Int = 0,
     val pageSize: SalarySlipPageSize = SalarySlipPageSize.A4,
-    val schoolLogoBase64: String = ""
+    val schoolLogoBase64: String = "",
+    val signatures: com.example.domain.ResolvedDocumentSignatures? = null
 )
 
 data class SalaryMonthSummaryPdfBundle(
@@ -392,8 +393,35 @@ object Phase12PdfGenerator {
         canvas.drawLine(contentLeft + 10f, sigY - 14f, contentLeft + 150f, sigY - 14f, linePaint)
         canvas.drawText("Staff Signature / कर्मचारी हस्ताक्षर", contentLeft + 14f, sigY, subPaint)
 
+        val signatorySlot = when {
+            bundle.signatures?.bitmapFor(com.example.domain.SignatureSlot.DIRECTOR_OWNER) != null ->
+                com.example.domain.SignatureSlot.DIRECTOR_OWNER
+            bundle.signatures?.bitmapFor(com.example.domain.SignatureSlot.CUSTOM) != null ->
+                com.example.domain.SignatureSlot.CUSTOM
+            else -> com.example.domain.SignatureSlot.PRINCIPAL
+        }
+        SignaturePdfDrawHelper.drawSignatureAboveLine(
+            canvas = canvas,
+            signatures = bundle.signatures,
+            slot = signatorySlot,
+            anchorX = contentRight - 85f,
+            lineY = sigY - 14f,
+            maxWidthPt = 135f,
+            maxHeightPt = if (isA5) 22f else 32f
+        )
+        SignaturePdfDrawHelper.drawSchoolSeal(
+            canvas = canvas,
+            signatures = bundle.signatures,
+            centerX = (contentLeft + contentRight) / 2f,
+            centerY = sigY - (if (isA5) 22f else 28f),
+            diameterPt = if (isA5) 36f else 48f
+        )
         canvas.drawLine(contentRight - 160f, sigY - 14f, contentRight - 10f, sigY - 14f, linePaint)
-        canvas.drawText("Principal / Authorised Signatory", contentRight - 155f, sigY, subPaint)
+        val signatoryLabel = bundle.signatures?.itemFor(com.example.domain.SignatureSlot.DIRECTOR_OWNER)?.displayLabel
+            ?: bundle.signatures?.itemFor(com.example.domain.SignatureSlot.CUSTOM)?.displayLabel
+            ?: bundle.signatures?.itemFor(com.example.domain.SignatureSlot.PRINCIPAL)?.displayLabel
+            ?: "Principal / Authorised Signatory"
+        canvas.drawText(signatoryLabel.take(34), contentRight - 155f, sigY, subPaint)
     }
 
     fun generateSalaryMonthSummaryPdf(context: Context, bundle: SalaryMonthSummaryPdfBundle): File {

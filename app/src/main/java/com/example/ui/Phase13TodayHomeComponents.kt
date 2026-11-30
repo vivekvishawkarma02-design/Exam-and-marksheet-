@@ -1160,52 +1160,66 @@ fun TeacherTodayHeroSection(
                                 "Not taken yet (${target.studentCount} students)"
                             )
                         }
-                        Button(
+                        val ctaTint = if (target.alreadyTakenToday) {
+                            colors.positiveAmountContainer
+                        } else {
+                            MaterialTheme.colorScheme.primaryContainer
+                        }
+                        val ctaAccent = if (target.alreadyTakenToday) {
+                            colors.positiveAmount
+                        } else {
+                            colors.primaryAccent
+                        }
+                        GlassCard(
                             onClick = {
                                 onTakeAttendance(target.schoolDocId, target.className, target.section, dateIso)
                             },
-                            colors = ButtonDefaults.buttonColors(
-                                containerColor = if (target.alreadyTakenToday) PassGreen else MaterialTheme.colorScheme.primary
-                            ),
+                            intensity = GlassIntensity.Prominent,
+                            tintOverride = ctaTint,
+                            borderOverride = BorderStroke(1.dp, ctaAccent.copy(alpha = 0.45f)),
                             contentPadding = PaddingValues(horizontal = 16.dp, vertical = 14.dp),
-                            shape = RoundedCornerShape(14.dp),
                             modifier = Modifier
                                 .fillMaxWidth()
                                 .heightIn(min = 56.dp)
                                 .testTag("teacher_big_take_attendance_button")
                         ) {
-                            Icon(
-                                imageVector = Icons.Filled.FactCheck,
-                                contentDescription = null,
-                                modifier = Modifier.size(22.dp)
-                            )
-                            Spacer(modifier = Modifier.width(10.dp))
-                            Column(modifier = Modifier.weight(1f)) {
-                                Text(
-                                    text = p10Label(
-                                        isHindi,
-                                        "हाज़िरी लें — कक्षा ${target.className}-${target.section}",
-                                        "Take Attendance — Class ${target.className}-${target.section}"
-                                    ),
-                                    style = MaterialTheme.typography.titleSmall,
-                                    fontWeight = FontWeight.Bold,
-                                    color = Color.White,
-                                    maxLines = 2,
-                                    overflow = TextOverflow.Ellipsis
+                            Row(
+                                modifier = Modifier.fillMaxWidth(),
+                                verticalAlignment = Alignment.CenterVertically,
+                                horizontalArrangement = Arrangement.spacedBy(10.dp)
+                            ) {
+                                Icon(
+                                    imageVector = Icons.Filled.FactCheck,
+                                    contentDescription = null,
+                                    tint = ctaAccent,
+                                    modifier = Modifier.size(22.dp)
                                 )
-                                Text(
-                                    text = statusSub,
-                                    style = MaterialTheme.typography.labelSmall,
-                                    color = Color.White.copy(alpha = 0.9f),
-                                    maxLines = 1,
-                                    overflow = TextOverflow.Ellipsis
+                                Column(modifier = Modifier.weight(1f)) {
+                                    AdaptiveTitleText(
+                                        text = p10Label(
+                                            isHindi,
+                                            "हाज़िरी लें — कक्षा ${target.className}-${target.section}",
+                                            "Take Attendance — Class ${target.className}-${target.section}"
+                                        ),
+                                        style = MaterialTheme.typography.titleSmall,
+                                        fontWeight = FontWeight.Bold,
+                                        color = colors.textPrimary,
+                                        maxLines = 2
+                                    )
+                                    Text(
+                                        text = statusSub,
+                                        style = MaterialTheme.typography.labelSmall,
+                                        color = colors.textSecondary,
+                                        maxLines = 2,
+                                        overflow = TextOverflow.Ellipsis
+                                    )
+                                }
+                                Icon(
+                                    imageVector = Icons.AutoMirrored.Filled.ArrowForward,
+                                    contentDescription = null,
+                                    tint = ctaAccent
                                 )
                             }
-                            Icon(
-                                imageVector = Icons.AutoMirrored.Filled.ArrowForward,
-                                contentDescription = null,
-                                tint = Color.White
-                            )
                         }
                     }
                 }

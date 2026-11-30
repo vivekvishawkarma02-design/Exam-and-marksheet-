@@ -42,7 +42,6 @@ import androidx.compose.material.icons.filled.Search
 import androidx.compose.material.icons.filled.ShoppingBag
 import androidx.compose.material.icons.filled.Sms
 import androidx.compose.material.icons.filled.Warning
-import androidx.compose.material3.AssistChip
 import androidx.compose.material3.Checkbox
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
@@ -50,7 +49,6 @@ import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
-import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
@@ -687,12 +685,11 @@ internal fun Phase9FeeCollectAndAccountContent(
                                         )
                                     }
                                     if (tickedCellKeys.isNotEmpty()) {
-                                        TextButton(
+                                        GlassButton(
+                                            text = "Clear (${tickedCellKeys.size})",
                                             onClick = { tickedCellKeys.clear() },
-                                            modifier = Modifier.heightIn(min = 48.dp)
-                                        ) {
-                                            Text("Clear (${tickedCellKeys.size})")
-                                        }
+                                            variant = GlassButtonVariant.Text
+                                        )
                                     }
                                 }
 
@@ -1057,14 +1054,14 @@ internal fun Phase9FeeCollectAndAccountContent(
                                                     fontWeight = FontWeight.SemiBold,
                                                     modifier = Modifier.weight(1f)
                                                 )
-                                                AssistChip(
+                                                GlassChip(
+                                                    label = sel.monthCode,
+                                                    selected = true,
                                                     onClick = {
                                                         val curIdx = structure.monthOrder.indexOf(sel.monthCode)
                                                         val nextMonth = structure.monthOrder.getOrElse((curIdx + 1) % structure.monthOrder.size) { "APR" }
                                                         selectedOptionalItems[idx] = sel.copy(monthCode = nextMonth)
-                                                    },
-                                                    label = { Text(sel.monthCode) },
-                                                    modifier = Modifier.heightIn(min = 48.dp)
+                                                    }
                                                 )
                                                 IconButton(onClick = { selectedOptionalItems.removeAt(idx) }) {
                                                     Icon(Icons.Default.Delete, contentDescription = "Remove item", tint = colors.negativeAmount)
@@ -1152,13 +1149,13 @@ internal fun Phase9FeeCollectAndAccountContent(
                                                     modifier = Modifier.testTag("fee_custom_charge_amount_input")
                                                 )
                                             }
-                                            AssistChip(
+                                            GlassChip(
+                                                label = customChargeMonth,
+                                                selected = true,
                                                 onClick = {
                                                     val curIdx = structure.monthOrder.indexOf(customChargeMonth)
                                                     customChargeMonth = structure.monthOrder.getOrElse((curIdx + 1) % structure.monthOrder.size) { "APR" }
-                                                },
-                                                label = { Text(customChargeMonth) },
-                                                modifier = Modifier.heightIn(min = 48.dp)
+                                                }
                                             )
                                         }
                                     }
@@ -1186,13 +1183,13 @@ internal fun Phase9FeeCollectAndAccountContent(
                                                 modifier = Modifier.testTag("fee_custom_charge_amount_input")
                                             )
                                         }
-                                        AssistChip(
+                                        GlassChip(
+                                            label = customChargeMonth,
+                                            selected = true,
                                             onClick = {
                                                 val curIdx = structure.monthOrder.indexOf(customChargeMonth)
                                                 customChargeMonth = structure.monthOrder.getOrElse((curIdx + 1) % structure.monthOrder.size) { "APR" }
-                                            },
-                                            label = { Text(customChargeMonth) },
-                                            modifier = Modifier.heightIn(min = 48.dp)
+                                            }
                                         )
                                     }
                                 }
@@ -1769,18 +1766,16 @@ internal fun Phase9FeeCollectAndAccountContent(
                                             horizontalArrangement = Arrangement.spacedBy(spacing.sm),
                                             verticalArrangement = Arrangement.spacedBy(spacing.xs)
                                         ) {
-                                            AssistChip(
+                                            GlassButton(
+                                                text = "A5 Receipt PDF",
                                                 onClick = { onGenerateFeeReceiptPdf(rcp) },
-                                                label = { Text("A5 Receipt PDF") },
-                                                leadingIcon = {
-                                                    Icon(Icons.Default.PictureAsPdf, contentDescription = null, modifier = Modifier.size(16.dp))
-                                                },
-                                                modifier = Modifier
-                                                    .heightIn(min = 48.dp)
-                                                    .testTag("fee_receipt_pdf_${rcp.receiptNumber}")
+                                                variant = GlassButtonVariant.Secondary,
+                                                leadingIcon = Icons.Default.PictureAsPdf,
+                                                modifier = Modifier.testTag("fee_receipt_pdf_${rcp.receiptNumber}")
                                             )
                                             if (!isCancelled) {
-                                                AssistChip(
+                                                GlassButton(
+                                                    text = "WhatsApp Receipt",
                                                     onClick = {
                                                         val msg = FeeReportsAndQueueEngine.fillMessageTemplate(
                                                             template = structure.messageTemplates.feeReceiptTemplate,
@@ -1804,28 +1799,18 @@ internal fun Phase9FeeCollectAndAccountContent(
                                                             }
                                                         }
                                                     },
-                                                    label = { Text("WhatsApp Receipt") },
-                                                    leadingIcon = {
-                                                        Icon(Icons.AutoMirrored.Filled.Send, contentDescription = null, modifier = Modifier.size(16.dp))
-                                                    },
-                                                    modifier = Modifier.heightIn(min = 48.dp)
+                                                    variant = GlassButtonVariant.Secondary,
+                                                    leadingIcon = Icons.AutoMirrored.Filled.Send
                                                 )
                                             }
                                             if (!isCancelled && canEditFees) {
-                                                AssistChip(
+                                                GlassButton(
+                                                    text = "Cancel Receipt",
                                                     onClick = { cancelingReceiptTarget = rcp },
-                                                    label = { Text("Cancel Receipt") },
-                                                    leadingIcon = {
-                                                        Icon(
-                                                            Icons.Default.Cancel,
-                                                            contentDescription = null,
-                                                            tint = colors.negativeAmount,
-                                                            modifier = Modifier.size(16.dp)
-                                                        )
-                                                    },
-                                                    modifier = Modifier
-                                                        .heightIn(min = 48.dp)
-                                                        .testTag("fee_cancel_receipt_${rcp.receiptNumber}")
+                                                    variant = GlassButtonVariant.Secondary,
+                                                    isDestructive = true,
+                                                    leadingIcon = Icons.Default.Cancel,
+                                                    modifier = Modifier.testTag("fee_cancel_receipt_${rcp.receiptNumber}")
                                                 )
                                             }
                                         }

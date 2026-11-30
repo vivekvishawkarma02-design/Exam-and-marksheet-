@@ -1,5 +1,7 @@
 package com.example.ui
 
+import androidx.activity.compose.BackHandler
+import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.ExperimentalLayoutApi
@@ -9,16 +11,13 @@ import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
-import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.LazyColumn
-import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.lazy.itemsIndexed
 import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.automirrored.filled.ArrowBack
 import androidx.compose.material.icons.filled.ArrowDownward
 import androidx.compose.material.icons.filled.ArrowUpward
 import androidx.compose.material.icons.filled.CheckCircle
@@ -31,26 +30,14 @@ import androidx.compose.material.icons.filled.School
 import androidx.compose.material.icons.filled.Search
 import androidx.compose.material.icons.filled.Undo
 import androidx.compose.material.icons.filled.Warning
-import androidx.compose.material3.AlertDialog
-import androidx.compose.material3.AssistChip
-import androidx.compose.material3.Button
-import androidx.compose.material3.ButtonDefaults
-import androidx.compose.material3.Card
-import androidx.compose.material3.CardDefaults
 import androidx.compose.material3.Checkbox
-import androidx.compose.material3.FilterChip
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.OutlinedButton
-import androidx.compose.material3.OutlinedTextField
-import androidx.compose.material3.Scaffold
-import androidx.compose.material3.SecondaryScrollableTabRow
 import androidx.compose.material3.Surface
-import androidx.compose.material3.Tab
 import androidx.compose.material3.Text
-import androidx.compose.material3.TextButton
+import androidx.compose.material3.minimumInteractiveComponentSize
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
@@ -63,18 +50,34 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.text.font.FontWeight
-import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
-import com.example.domain.CalendarHoliday
 import com.example.domain.PromotionDecision
 import com.example.domain.PromotionEngine
-import com.example.domain.PromotionRecord
 import com.example.domain.RollAssignmentMode
 import com.example.domain.SessionCopyOptions
 import com.example.domain.SessionTransitionEngine
 import com.example.domain.SessionTransitionRecord
 import com.example.domain.SessionTransitionStatus
 import com.example.domain.StudentPromotionDraft
+import com.example.ui.designsystem.AdaptiveActionItem
+import com.example.ui.designsystem.AdaptiveActionRow
+import com.example.ui.designsystem.AdaptiveTitleText
+import com.example.ui.designsystem.AppIcons
+import com.example.ui.designsystem.EmptyState
+import com.example.ui.designsystem.GlassBackdropCanvas
+import com.example.ui.designsystem.GlassButton
+import com.example.ui.designsystem.GlassButtonVariant
+import com.example.ui.designsystem.GlassCard
+import com.example.ui.designsystem.GlassChip
+import com.example.ui.designsystem.GlassDialog
+import com.example.ui.designsystem.GlassIntensity
+import com.example.ui.designsystem.GlassScrollableTabStrip
+import com.example.ui.designsystem.GlassTextField
+import com.example.ui.designsystem.GlassTopBar
+import com.example.ui.designsystem.KeyNumberSummaryCard
+import com.example.ui.designsystem.SummaryDetailMetric
+import com.example.ui.theme.AppTheme
+import com.example.ui.theme.calmEnterOnce
 import com.example.util.PdfExportHelper
 import java.text.SimpleDateFormat
 import java.util.Date
@@ -96,7 +99,12 @@ fun Phase14SessionPromotionScreen(
     onInitialJumpConsumed: () -> Unit = {},
     onBack: () -> Unit
 ) {
+    BackHandler(onBack = onBack)
+
     val hi = uiState.phase10HindiLabels
+    val colors = AppTheme.colors
+    val spacing = AppTheme.spacing
+    val radii = AppTheme.radii
     val context = LocalContext.current
     val canEdit = uiState.canEditSessionPromotion
     val canUndo = uiState.canUndoSessionStart
@@ -109,7 +117,7 @@ fun Phase14SessionPromotionScreen(
             Phase14SessionTab.entries.getOrElse(initialTabIndex ?: 0) { Phase14SessionTab.WIZARD }
         )
     }
-    var wizardStep by remember { mutableIntStateOf(1) } // 1..4
+    var wizardStep by remember { mutableIntStateOf(1) }
 
     LaunchedEffect(initialTabIndex) {
         if (initialTabIndex != null) {
@@ -130,7 +138,6 @@ fun Phase14SessionPromotionScreen(
     }
     var editableClassOrder by remember(effectiveClassOrder) { mutableStateOf(effectiveClassOrder) }
 
-    // Editable holidays copied from old calendar
     val oldCalendar = remember(uiState.effectivePhase14SchoolCalendars, schoolDocId, fromSession) {
         uiState.effectivePhase14SchoolCalendars.firstOrNull {
             it.schoolId == schoolDocId && it.session.equals(fromSession, ignoreCase = true)
@@ -157,7 +164,6 @@ fun Phase14SessionPromotionScreen(
     var bulkExceptionsBanner by remember { mutableStateOf<String?>(null) }
     var alumniQuery by remember { mutableStateOf("") }
 
-    // Rebuild drafts when entering step 3 or when source session/students change
     LaunchedEffect(schoolDocId, fromSession, uiState.allStudents.size, uiState.allMarks.size, effectiveClassOrder) {
         if (schoolDocId.isNotBlank()) {
             drafts = viewModel.buildPromotionDraftsForActiveSchool(fromSession, effectiveClassOrder)
@@ -171,106 +177,58 @@ fun Phase14SessionPromotionScreen(
         uiState.promotionRecords.filter { it.schoolId == schoolDocId }
     }
 
-    Scaffold(
-        topBar = {
-            Surface(tonalElevation = 2.dp, modifier = Modifier.fillMaxWidth()) {
-                Column(
+    GlassBackdropCanvas(
+        modifier = Modifier
+            .fillMaxSize()
+            .testTag("phase14_session_promotion_screen")
+    ) {
+        Column(modifier = Modifier.fillMaxSize()) {
+            GlassTopBar(
+                title = p10Label(hi, "नया सत्र और प्रमोशन", "New Session & Promotion"),
+                subtitle = "${activeSchool.name} • ${p10Label(hi, "वर्तमान सत्र", "Session")}: $fromSession",
+                onNavigationClick = onBack,
+                backTestTag = "phase14_session_back_btn",
+                titleTestTag = "phase14_session_title",
+                applyStatusBarInsets = false
+            ) {
+                Phase10LanguageToggleChip(
+                    isHindi = hi,
+                    onToggle = { viewModel.togglePhase10HindiLabels() }
+                )
+            }
+
+            val sessions = uiState.settings.sessionsList()
+            if (sessions.size > 1) {
+                FlowRow(
                     modifier = Modifier
                         .fillMaxWidth()
-                        .padding(horizontal = 12.dp, vertical = 8.dp)
+                        .padding(horizontal = spacing.lg, vertical = spacing.xs),
+                    horizontalArrangement = Arrangement.spacedBy(8.dp),
+                    verticalArrangement = Arrangement.spacedBy(6.dp)
                 ) {
-                    // Row 1: Back + Title + Subtitle (full width, never squeezed)
-                    Row(
-                        modifier = Modifier.fillMaxWidth(),
-                        verticalAlignment = Alignment.CenterVertically
-                    ) {
-                        IconButton(
-                            onClick = onBack,
-                            modifier = Modifier
-                                .size(48.dp)
-                                .testTag("phase14_session_back_btn")
-                        ) {
-                            Icon(Icons.AutoMirrored.Filled.ArrowBack, contentDescription = "Back")
-                        }
-                        Column(modifier = Modifier.weight(1f)) {
-                            Text(
-                                text = p10Label(hi, "नया सत्र और प्रमोशन", "New Session & Promotion"),
-                                style = MaterialTheme.typography.titleMedium,
-                                fontWeight = FontWeight.Bold,
-                                maxLines = 1,
-                                overflow = TextOverflow.Ellipsis,
-                                modifier = Modifier.testTag("phase14_session_title")
-                            )
-                            Text(
-                                text = "${activeSchool.name} • ${p10Label(hi, "वर्तमान सत्र", "Session")}: $fromSession",
-                                style = MaterialTheme.typography.bodySmall,
-                                color = MaterialTheme.colorScheme.onSurfaceVariant,
-                                maxLines = 1,
-                                overflow = TextOverflow.Ellipsis
-                            )
-                        }
-                        Phase10LanguageToggleChip(
-                            isHindi = hi,
-                            onToggle = { viewModel.togglePhase10HindiLabels() }
+                    sessions.forEach { ses ->
+                        GlassChip(
+                            label = if (ses.equals(uiState.settings.currentSession, ignoreCase = true)) {
+                                "$ses (${p10Label(hi, "सक्रिय", "Current")})"
+                            } else {
+                                "$ses (${p10Label(hi, "पुराना", "Past")})"
+                            },
+                            selected = ses.equals(fromSession, ignoreCase = true),
+                            onClick = { viewModel.selectSession(ses) }
                         )
                     }
-                    // Row 2: Session Switcher chips (past sessions stay viewable!)
-                    val sessions = uiState.settings.sessionsList()
-                    if (sessions.size > 1) {
-                        Spacer(modifier = Modifier.height(6.dp))
-                        FlowRow(
-                            horizontalArrangement = Arrangement.spacedBy(8.dp),
-                            verticalArrangement = Arrangement.spacedBy(4.dp)
-                        ) {
-                            sessions.forEach { ses ->
-                                FilterChip(
-                                    selected = ses.equals(fromSession, ignoreCase = true),
-                                    onClick = { viewModel.selectSession(ses) },
-                                    label = {
-                                        Text(
-                                            text = if (ses.equals(uiState.settings.currentSession, ignoreCase = true)) {
-                                                "$ses (${p10Label(hi, "सक्रिय", "Current")})"
-                                            } else {
-                                                "$ses (${p10Label(hi, "पुराना", "Past")})"
-                                            },
-                                            maxLines = 1
-                                        )
-                                    },
-                                    modifier = Modifier.heightIn(min = 48.dp)
-                                )
-                            }
-                        }
-                    }
                 }
             }
-        }
-    ) { innerPadding ->
-        Column(
-            modifier = Modifier
-                .fillMaxSize()
-                .padding(innerPadding)
-        ) {
-            SecondaryScrollableTabRow(
+
+            GlassScrollableTabStrip(
                 selectedTabIndex = selectedTab.ordinal,
-                edgePadding = 8.dp
-            ) {
-                Phase14SessionTab.entries.forEach { tab ->
-                    Tab(
-                        selected = selectedTab == tab,
-                        onClick = { selectedTab = tab },
-                        modifier = Modifier
-                            .heightIn(min = 48.dp)
-                            .testTag("phase14_tab_${tab.name.lowercase(Locale.US)}"),
-                        text = {
-                            Text(
-                                text = p10Label(hi, tab.hi, tab.en),
-                                maxLines = 1,
-                                overflow = TextOverflow.Ellipsis
-                            )
-                        }
-                    )
+                tabs = Phase14SessionTab.entries.map { tab ->
+                    p10Label(hi, tab.hi, tab.en) to "phase14_tab_${tab.name.lowercase(Locale.US)}"
+                },
+                onSelectTab = { idx ->
+                    selectedTab = Phase14SessionTab.entries.getOrElse(idx) { Phase14SessionTab.WIZARD }
                 }
-            }
+            )
 
             if (!uiState.canViewSessionPromotion) {
                 BoxNoAccessPhase14(
@@ -280,35 +238,41 @@ fun Phase14SessionPromotionScreen(
                         "You do not have access to Session and Promotion. Ask the Organisation Owner to grant access."
                     )
                 )
-                return@Column
+                return@GlassBackdropCanvas
             }
 
             when (selectedTab) {
                 Phase14SessionTab.WIZARD -> {
                     LazyColumn(
-                        modifier = Modifier.fillMaxSize(),
-                        contentPadding = PaddingValues(16.dp),
-                        verticalArrangement = Arrangement.spacedBy(12.dp)
+                        modifier = Modifier
+                            .weight(1f)
+                            .fillMaxWidth(),
+                        contentPadding = PaddingValues(horizontal = spacing.lg, vertical = spacing.md),
+                        verticalArrangement = Arrangement.spacedBy(spacing.md)
                     ) {
-                        // Incomplete IN_PROGRESS banner (Resume or Rollback)
                         val inProgress = schoolTransitions.firstOrNull { it.status == SessionTransitionStatus.IN_PROGRESS }
                         if (inProgress != null && canEdit) {
-                            item {
-                                Card(
-                                    colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.errorContainer)
+                            item(key = "incomplete_transition") {
+                                GlassCard(
+                                    intensity = GlassIntensity.Prominent,
+                                    tintOverride = colors.negativeAmountContainer,
+                                    borderOverride = BorderStroke(1.dp, colors.negativeAmount.copy(alpha = 0.45f))
                                 ) {
-                                    Column(modifier = Modifier.padding(14.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                                        Text(
-                                            text = p10Label(
-                                                hi,
-                                                "अधूरा सत्र प्रारंभ मिला: ${inProgress.fromSession} → ${inProgress.toSession} (${inProgress.completedBatches}/${inProgress.totalBatches} बैच)",
-                                                "Incomplete session start found: ${inProgress.fromSession} → ${inProgress.toSession} (${inProgress.completedBatches}/${inProgress.totalBatches} batches)"
-                                            ),
-                                            style = MaterialTheme.typography.titleSmall,
-                                            fontWeight = FontWeight.Bold
-                                        )
-                                        Row(horizontalArrangement = Arrangement.spacedBy(8.dp), modifier = Modifier.fillMaxWidth()) {
-                                            Button(
+                                    AdaptiveTitleText(
+                                        text = p10Label(
+                                            hi,
+                                            "अधूरा सत्र प्रारंभ मिला: ${inProgress.fromSession} → ${inProgress.toSession} (${inProgress.completedBatches}/${inProgress.totalBatches} बैच)",
+                                            "Incomplete session start found: ${inProgress.fromSession} → ${inProgress.toSession} (${inProgress.completedBatches}/${inProgress.totalBatches} batches)"
+                                        ),
+                                        style = MaterialTheme.typography.titleSmall,
+                                        color = colors.negativeAmount
+                                    )
+                                    AdaptiveActionRow(
+                                        actions = listOf(
+                                            AdaptiveActionItem(
+                                                id = "resume",
+                                                label = p10Label(hi, "जारी रखें", "Resume"),
+                                                variant = GlassButtonVariant.Primary,
                                                 onClick = {
                                                     viewModel.applyNewSessionAndPromotion(
                                                         fromSession = inProgress.fromSession,
@@ -320,109 +284,95 @@ fun Phase14SessionPromotionScreen(
                                                         editedHolidays = editableHolidays,
                                                         startFromBatchIndex = inProgress.completedBatches
                                                     ) { res -> res.onSuccess { appliedSummaryRecord = it } }
-                                                },
-                                                modifier = Modifier.weight(1f).heightIn(min = 48.dp)
-                                            ) {
-                                                Text(p10Label(hi, "जारी रखें", "Resume"))
-                                            }
-                                            OutlinedButton(
-                                                onClick = { viewModel.rollbackIncompleteTransition(inProgress) },
-                                                modifier = Modifier.weight(1f).heightIn(min = 48.dp)
-                                            ) {
-                                                Text(p10Label(hi, "रोलबैक करें", "Roll Back"))
-                                            }
-                                        }
-                                    }
+                                                }
+                                            ),
+                                            AdaptiveActionItem(
+                                                id = "rollback",
+                                                label = p10Label(hi, "रोलबैक करें", "Roll Back"),
+                                                variant = GlassButtonVariant.Secondary,
+                                                isDestructive = true,
+                                                onClick = { viewModel.rollbackIncompleteTransition(inProgress) }
+                                            )
+                                        )
+                                    )
                                 }
                             }
                         }
 
-                        // Applied summary card (after confirmation)
                         val summaryRec = appliedSummaryRecord
                         if (summaryRec != null) {
-                            item {
-                                Card(
-                                    colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.primaryContainer)
-                                ) {
-                                    Column(modifier = Modifier.padding(14.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
-                                        Row(verticalAlignment = Alignment.CenterVertically) {
-                                            Icon(Icons.Default.CheckCircle, contentDescription = null, tint = MaterialTheme.colorScheme.primary)
-                                            Spacer(Modifier.width(8.dp))
-                                            Text(
-                                                text = p10Label(
-                                                    hi,
-                                                    "नया सत्र ${summaryRec.toSession} सफलतापूर्वक शुरू हो गया!",
-                                                    "New session ${summaryRec.toSession} started successfully!"
-                                                ),
-                                                style = MaterialTheme.typography.titleMedium,
-                                                fontWeight = FontWeight.Bold
-                                            )
-                                        }
-                                        Text(
-                                            text = "Promoted: ${summaryRec.promotedCount}  •  Grace: ${summaryRec.gracePromotedCount}  •  Detained: ${summaryRec.detainedCount}  •  Passed Out: ${summaryRec.passedOutCount}  •  Left: ${summaryRec.leftCount}"
-                                        )
-                                        Text(
-                                            text = p10Label(
-                                                hi,
-                                                "पिछले सत्र का बकाया आगे बढ़ाया गया: ₹${summaryRec.totalDuesCarriedForwardRs}",
-                                                "Previous session dues carried forward: Rs.${summaryRec.totalDuesCarriedForwardRs}"
-                                            ),
-                                            fontWeight = FontWeight.SemiBold
-                                        )
-                                        OutlinedButton(
+                            item(key = "applied_summary") {
+                                KeyNumberSummaryCard(
+                                    title = p10Label(
+                                        hi,
+                                        "नया सत्र ${summaryRec.toSession} सफलतापूर्वक शुरू हो गया!",
+                                        "New session ${summaryRec.toSession} started successfully!"
+                                    ),
+                                    keyValue = "${summaryRec.promotedCount + summaryRec.gracePromotedCount} promoted",
+                                    keyLabel = p10Label(
+                                        hi,
+                                        "पिछले सत्र का बकाया आगे बढ़ाया गया: ₹${summaryRec.totalDuesCarriedForwardRs}",
+                                        "Previous session dues carried forward: Rs.${summaryRec.totalDuesCarriedForwardRs}"
+                                    ),
+                                    leadingIcon = Icons.Default.CheckCircle,
+                                    details = listOf(
+                                        SummaryDetailMetric("Grace", summaryRec.gracePromotedCount.toString()),
+                                        SummaryDetailMetric("Detained", summaryRec.detainedCount.toString()),
+                                        SummaryDetailMetric("Passed Out", summaryRec.passedOutCount.toString()),
+                                        SummaryDetailMetric("Left", summaryRec.leftCount.toString())
+                                    ),
+                                    extraContent = {
+                                        GlassButton(
+                                            text = p10Label(hi, "प्रमोशन रजिस्टर PDF देखें", "Open Promotion Register PDF"),
                                             onClick = { selectedTab = Phase14SessionTab.REGISTER },
-                                            modifier = Modifier.heightIn(min = 48.dp)
-                                        ) {
-                                            Icon(Icons.Default.PictureAsPdf, contentDescription = null)
-                                            Spacer(Modifier.width(6.dp))
-                                            Text(p10Label(hi, "प्रमोशन रजिस्टर PDF देखें", "Open Promotion Register PDF"))
-                                        }
+                                            variant = GlassButtonVariant.Secondary,
+                                            leadingIcon = Icons.Default.PictureAsPdf,
+                                            modifier = Modifier.fillMaxWidth()
+                                        )
                                     }
-                                }
+                                )
                             }
                         }
 
-                        // Owner 7-day Undo card for latest completed transition
                         val latestCompleted = schoolTransitions.firstOrNull { it.status == SessionTransitionStatus.COMPLETED }
                         if (latestCompleted != null && canUndo) {
                             val undoCheck = viewModel.evaluateUndoForTransition(latestCompleted)
                             if (undoCheck.allowed) {
-                                item {
-                                    Card(
-                                        colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.secondaryContainer)
+                                item(key = "undo_transition") {
+                                    GlassCard(
+                                        intensity = GlassIntensity.Regular,
+                                        tintOverride = colors.secondaryContainer.copy(alpha = 0.65f)
                                     ) {
-                                        Column(modifier = Modifier.padding(14.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
-                                            Text(
-                                                text = p10Label(
-                                                    hi,
-                                                    "सत्र ${latestCompleted.toSession} वापस लें (${undoCheck.daysRemaining} दिन शेष — केवल Owner)",
-                                                    "Undo session ${latestCompleted.toSession} start (${undoCheck.daysRemaining}d left — Owner only)"
-                                                ),
-                                                style = MaterialTheme.typography.titleSmall,
-                                                fontWeight = FontWeight.Bold
-                                            )
-                                            Text(
-                                                text = p10Label(hi, undoCheck.reasonHi, undoCheck.reasonEn),
-                                                style = MaterialTheme.typography.bodySmall
-                                            )
-                                            OutlinedButton(
-                                                onClick = { undoDialogTransition = latestCompleted },
-                                                modifier = Modifier
-                                                    .heightIn(min = 48.dp)
-                                                    .testTag("phase14_undo_session_btn")
-                                            ) {
-                                                Icon(Icons.Default.Undo, contentDescription = null)
-                                                Spacer(Modifier.width(6.dp))
-                                                Text(p10Label(hi, "इस सत्र प्रारंभ को वापस लें", "Undo this session start"))
-                                            }
-                                        }
+                                        AdaptiveTitleText(
+                                            text = p10Label(
+                                                hi,
+                                                "सत्र ${latestCompleted.toSession} वापस लें (${undoCheck.daysRemaining} दिन शेष — केवल Owner)",
+                                                "Undo session ${latestCompleted.toSession} start (${undoCheck.daysRemaining}d left — Owner only)"
+                                            ),
+                                            style = MaterialTheme.typography.titleSmall,
+                                            color = colors.textPrimary
+                                        )
+                                        Text(
+                                            text = p10Label(hi, undoCheck.reasonHi, undoCheck.reasonEn),
+                                            style = MaterialTheme.typography.bodySmall,
+                                            color = colors.textSecondary
+                                        )
+                                        GlassButton(
+                                            text = p10Label(hi, "इस सत्र प्रारंभ को वापस लें", "Undo this session start"),
+                                            onClick = { undoDialogTransition = latestCompleted },
+                                            variant = GlassButtonVariant.Secondary,
+                                            leadingIcon = Icons.Default.Undo,
+                                            isDestructive = true,
+                                            modifier = Modifier
+                                                .fillMaxWidth()
+                                                .testTag("phase14_undo_session_btn")
+                                        )
                                     }
                                 }
                             }
                         }
 
-                        // Step Progress Indicator (1 -> 4)
-                        item {
+                        item(key = "wizard_steps") {
                             FlowRow(
                                 horizontalArrangement = Arrangement.spacedBy(8.dp),
                                 verticalArrangement = Arrangement.spacedBy(6.dp)
@@ -433,242 +383,246 @@ fun Phase14SessionPromotionScreen(
                                     3 to p10Label(hi, "3. प्रमोशन", "3. Promotion"),
                                     4 to p10Label(hi, "4. पुष्टि करें", "4. Confirm")
                                 ).forEach { (stepNo, label) ->
-                                    FilterChip(
+                                    GlassChip(
+                                        label = label,
                                         selected = wizardStep == stepNo,
                                         onClick = { wizardStep = stepNo },
-                                        label = { Text(label) },
-                                        modifier = Modifier
-                                            .heightIn(min = 48.dp)
-                                            .testTag("phase14_wizard_step_$stepNo")
+                                        modifier = Modifier.testTag("phase14_wizard_step_$stepNo")
                                     )
                                 }
                             }
                         }
 
-                        // Step Contents
                         when (wizardStep) {
-                            1 -> item {
-                                Card {
-                                    Column(modifier = Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
-                                        Text(
-                                            text = p10Label(hi, "चरण 1: नया सत्र (अप्रैल से मार्च)", "Step 1: Choose New Session (April to March)"),
-                                            style = MaterialTheme.typography.titleMedium,
-                                            fontWeight = FontWeight.Bold
-                                        )
-                                        Text(
-                                            text = p10Label(
-                                                hi,
-                                                "पुराने सत्र ($fromSession) के सभी अंक, उपस्थिति, शुल्क और रसीदें पूरी तरह सुरक्षित और देखने योग्य रहेंगी।",
-                                                "All marks, attendance, fees, and receipts from $fromSession remain untouched and fully viewable."
-                                            ),
-                                            style = MaterialTheme.typography.bodySmall,
-                                            color = MaterialTheme.colorScheme.onSurfaceVariant
-                                        )
-                                        OutlinedTextField(
-                                            value = newSessionName,
-                                            onValueChange = { newSessionName = it },
-                                            label = { Text(p10Label(hi, "नया सत्र नाम (जैसे 2027-2028)", "New Session Name (e.g. 2027-2028)")) },
-                                            singleLine = true,
-                                            modifier = Modifier.fillMaxWidth().testTag("phase14_new_session_input")
-                                        )
-                                        Row(horizontalArrangement = Arrangement.spacedBy(8.dp), modifier = Modifier.fillMaxWidth()) {
-                                            OutlinedTextField(
+                            1 -> item(key = "wizard_step_1") {
+                                GlassCard(intensity = GlassIntensity.Regular) {
+                                    AdaptiveTitleText(
+                                        text = p10Label(hi, "चरण 1: नया सत्र (अप्रैल से मार्च)", "Step 1: Choose New Session (April to March)"),
+                                        style = MaterialTheme.typography.titleMedium,
+                                        color = colors.textPrimary
+                                    )
+                                    Text(
+                                        text = p10Label(
+                                            hi,
+                                            "पुराने सत्र ($fromSession) के सभी अंक, उपस्थिति, शुल्क और रसीदें पूरी तरह सुरक्षित और देखने योग्य रहेंगी।",
+                                            "All marks, attendance, fees, and receipts from $fromSession remain untouched and fully viewable."
+                                        ),
+                                        style = MaterialTheme.typography.bodySmall,
+                                        color = colors.textSecondary
+                                    )
+                                    GlassTextField(
+                                        value = newSessionName,
+                                        onValueChange = { newSessionName = it },
+                                        label = p10Label(hi, "नया सत्र नाम (जैसे 2027-2028)", "New Session Name (e.g. 2027-2028)"),
+                                        singleLine = true,
+                                        modifier = Modifier.testTag("phase14_new_session_input")
+                                    )
+                                    Row(
+                                        horizontalArrangement = Arrangement.spacedBy(8.dp),
+                                        modifier = Modifier.fillMaxWidth()
+                                    ) {
+                                        Column(modifier = Modifier.weight(1f)) {
+                                            GlassTextField(
                                                 value = startDateIso,
                                                 onValueChange = { startDateIso = it },
-                                                label = { Text(p10Label(hi, "प्रारंभ तिथि", "Start Date")) },
-                                                singleLine = true,
-                                                modifier = Modifier.weight(1f)
+                                                label = p10Label(hi, "प्रारंभ तिथि", "Start Date"),
+                                                singleLine = true
                                             )
-                                            OutlinedTextField(
+                                        }
+                                        Column(modifier = Modifier.weight(1f)) {
+                                            GlassTextField(
                                                 value = endDateIso,
                                                 onValueChange = { endDateIso = it },
-                                                label = { Text(p10Label(hi, "समाप्ति तिथि", "End Date")) },
-                                                singleLine = true,
-                                                modifier = Modifier.weight(1f)
+                                                label = p10Label(hi, "समाप्ति तिथि", "End Date"),
+                                                singleLine = true
                                             )
                                         }
-                                        val err = SessionTransitionEngine.validateSessionNameAndDates(fromSession, newSessionName, startDateIso, endDateIso)
-                                        if (err != null) {
-                                            Text(err, color = MaterialTheme.colorScheme.error, style = MaterialTheme.typography.bodySmall)
-                                        }
-                                        Button(
-                                            onClick = { if (err == null) wizardStep = 2 },
-                                            enabled = err == null,
-                                            modifier = Modifier.fillMaxWidth().heightIn(min = 48.dp)
-                                        ) {
-                                            Text(p10Label(hi, "आगे बढ़ें: कॉपी विकल्प", "Next: Copy Setup Options"))
-                                        }
                                     }
+                                    val err = SessionTransitionEngine.validateSessionNameAndDates(fromSession, newSessionName, startDateIso, endDateIso)
+                                    if (err != null) {
+                                        Text(err, color = colors.negativeAmount, style = MaterialTheme.typography.bodySmall)
+                                    }
+                                    GlassButton(
+                                        text = p10Label(hi, "आगे बढ़ें: कॉपी विकल्प", "Next: Copy Setup Options"),
+                                        onClick = { if (err == null) wizardStep = 2 },
+                                        enabled = err == null,
+                                        variant = GlassButtonVariant.Primary,
+                                        modifier = Modifier.fillMaxWidth()
+                                    )
                                 }
                             }
 
-                            2 -> item {
-                                Card {
-                                    Column(modifier = Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                                        Text(
-                                            text = p10Label(hi, "चरण 2: पिछले सत्र से क्या कॉपी करें?", "Step 2: Copy Structure From $fromSession"),
-                                            style = MaterialTheme.typography.titleMedium,
-                                            fontWeight = FontWeight.Bold
-                                        )
-                                        CopyCheckboxRow(
-                                            checked = copyOptions.copyClassAndSections,
-                                            onCheckedChange = { copyOptions = copyOptions.copy(copyClassAndSections = it) },
-                                            label = p10Label(hi, "कक्षा और सेक्शन संरचना", "Class & section structure")
-                                        )
-                                        CopyCheckboxRow(
-                                            checked = copyOptions.copySubjectsPerClass,
-                                            onCheckedChange = { copyOptions = copyOptions.copy(copySubjectsPerClass = it) },
-                                            label = p10Label(hi, "प्रति कक्षा विषय सूची", "Subjects per class")
-                                        )
-                                        CopyCheckboxRow(
-                                            checked = copyOptions.copyFeeStructure,
-                                            onCheckedChange = { copyOptions = copyOptions.copy(copyFeeStructure = it) },
-                                            label = p10Label(hi, "फीस संरचना (ट्यूशन, परीक्षा शुल्क, वैकल्पिक मदें)", "Fee structure (tuition, exam fees, optional items)")
-                                        )
-                                        CopyCheckboxRow(
-                                            checked = copyOptions.copyPeriodAndTimetableSettings,
-                                            onCheckedChange = { copyOptions = copyOptions.copy(copyPeriodAndTimetableSettings = it) },
-                                            label = p10Label(hi, "पीरियड संरचना और टाइमटेबल सेटिंग्स", "Period structure & timetable settings")
-                                        )
-                                        CopyCheckboxRow(
-                                            checked = copyOptions.copySchoolCalendar,
-                                            onCheckedChange = { copyOptions = copyOptions.copy(copySchoolCalendar = it) },
-                                            label = p10Label(hi, "स्कूल कैलेंडर टेम्पलेट (${editableHolidays.size} छुट्टियाँ संपादन योग्य)", "School calendar template (${editableHolidays.size} holidays editable)")
-                                        )
-                                        CopyCheckboxRow(
-                                            checked = copyOptions.copyTransportRoutes,
-                                            onCheckedChange = { copyOptions = copyOptions.copy(copyTransportRoutes = it) },
-                                            label = p10Label(hi, "वाहन रूट और किराया", "Transport routes")
-                                        )
-                                        CopyCheckboxRow(
-                                            checked = copyOptions.copyStaffList,
-                                            onCheckedChange = { copyOptions = copyOptions.copy(copyStaffList = it) },
-                                            label = p10Label(hi, "शिक्षक व स्टाफ सूची", "Staff & teacher list")
-                                        )
+                            2 -> item(key = "wizard_step_2") {
+                                GlassCard(intensity = GlassIntensity.Regular) {
+                                    AdaptiveTitleText(
+                                        text = p10Label(hi, "चरण 2: पिछले सत्र से क्या कॉपी करें?", "Step 2: Copy Structure From $fromSession"),
+                                        style = MaterialTheme.typography.titleMedium,
+                                        color = colors.textPrimary
+                                    )
+                                    CopyCheckboxRow(
+                                        checked = copyOptions.copyClassAndSections,
+                                        onCheckedChange = { copyOptions = copyOptions.copy(copyClassAndSections = it) },
+                                        label = p10Label(hi, "कक्षा और सेक्शन संरचना", "Class & section structure")
+                                    )
+                                    CopyCheckboxRow(
+                                        checked = copyOptions.copySubjectsPerClass,
+                                        onCheckedChange = { copyOptions = copyOptions.copy(copySubjectsPerClass = it) },
+                                        label = p10Label(hi, "प्रति कक्षा विषय सूची", "Subjects per class")
+                                    )
+                                    CopyCheckboxRow(
+                                        checked = copyOptions.copyFeeStructure,
+                                        onCheckedChange = { copyOptions = copyOptions.copy(copyFeeStructure = it) },
+                                        label = p10Label(hi, "फीस संरचना (ट्यूशन, परीक्षा शुल्क, वैकल्पिक मदें)", "Fee structure (tuition, exam fees, optional items)")
+                                    )
+                                    CopyCheckboxRow(
+                                        checked = copyOptions.copyPeriodAndTimetableSettings,
+                                        onCheckedChange = { copyOptions = copyOptions.copy(copyPeriodAndTimetableSettings = it) },
+                                        label = p10Label(hi, "पीरियड संरचना और टाइमटेबल सेटिंग्स", "Period structure & timetable settings")
+                                    )
+                                    CopyCheckboxRow(
+                                        checked = copyOptions.copySchoolCalendar,
+                                        onCheckedChange = { copyOptions = copyOptions.copy(copySchoolCalendar = it) },
+                                        label = p10Label(hi, "स्कूल कैलेंडर टेम्पलेट (${editableHolidays.size} छुट्टियाँ संपादन योग्य)", "School calendar template (${editableHolidays.size} holidays editable)")
+                                    )
+                                    CopyCheckboxRow(
+                                        checked = copyOptions.copyTransportRoutes,
+                                        onCheckedChange = { copyOptions = copyOptions.copy(copyTransportRoutes = it) },
+                                        label = p10Label(hi, "वाहन रूट और किराया", "Transport routes")
+                                    )
+                                    CopyCheckboxRow(
+                                        checked = copyOptions.copyStaffList,
+                                        onCheckedChange = { copyOptions = copyOptions.copy(copyStaffList = it) },
+                                        label = p10Label(hi, "शिक्षक व स्टाफ सूची", "Staff & teacher list")
+                                    )
 
-                                        if (copyOptions.copySchoolCalendar && editableHolidays.isNotEmpty()) {
-                                            HorizontalDivider(modifier = Modifier.padding(vertical = 4.dp))
-                                            Text(
-                                                text = p10Label(hi, "नए सत्र की छुट्टियाँ (हटाने के लिए X दबाएँ):", "New session holidays (tap X to remove):"),
-                                                style = MaterialTheme.typography.labelLarge
-                                            )
-                                            FlowRow(horizontalArrangement = Arrangement.spacedBy(6.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {
-                                                editableHolidays.take(12).forEach { h ->
-                                                    AssistChip(
-                                                        onClick = { editableHolidays = editableHolidays.filterNot { it.id == h.id } },
-                                                        label = { Text("${h.name} (${h.startDate})", maxLines = 1) },
-                                                        trailingIcon = { Icon(Icons.Default.Close, contentDescription = "Remove holiday", modifier = Modifier.size(16.dp)) }
-                                                    )
-                                                }
+                                    if (copyOptions.copySchoolCalendar && editableHolidays.isNotEmpty()) {
+                                        HorizontalDivider(color = colors.solidBorder.copy(alpha = 0.55f))
+                                        Text(
+                                            text = p10Label(hi, "नए सत्र की छुट्टियाँ (हटाने के लिए टैप करें):", "New session holidays (tap to remove):"),
+                                            style = MaterialTheme.typography.labelLarge,
+                                            color = colors.textPrimary
+                                        )
+                                        FlowRow(
+                                            horizontalArrangement = Arrangement.spacedBy(6.dp),
+                                            verticalArrangement = Arrangement.spacedBy(6.dp)
+                                        ) {
+                                            editableHolidays.take(12).forEach { h ->
+                                                GlassChip(
+                                                    label = "${h.name} (${h.startDate})",
+                                                    selected = false,
+                                                    leadingIcon = Icons.Default.Close,
+                                                    onClick = { editableHolidays = editableHolidays.filterNot { it.id == h.id } }
+                                                )
                                             }
                                         }
-
-                                        Row(horizontalArrangement = Arrangement.spacedBy(8.dp), modifier = Modifier.fillMaxWidth()) {
-                                            OutlinedButton(
-                                                onClick = { wizardStep = 1 },
-                                                modifier = Modifier.weight(1f).heightIn(min = 48.dp)
-                                            ) { Text(p10Label(hi, "पीछे", "Back")) }
-                                            Button(
-                                                onClick = { wizardStep = 3 },
-                                                modifier = Modifier.weight(1f).heightIn(min = 48.dp)
-                                            ) { Text(p10Label(hi, "आगे: प्रमोशन", "Next: Promotion")) }
-                                        }
                                     }
+
+                                    AdaptiveActionRow(
+                                        actions = listOf(
+                                            AdaptiveActionItem(
+                                                id = "step2_back",
+                                                label = p10Label(hi, "पीछे", "Back"),
+                                                variant = GlassButtonVariant.Secondary,
+                                                onClick = { wizardStep = 1 }
+                                            ),
+                                            AdaptiveActionItem(
+                                                id = "step2_next",
+                                                label = p10Label(hi, "आगे: प्रमोशन", "Next: Promotion"),
+                                                variant = GlassButtonVariant.Primary,
+                                                onClick = { wizardStep = 3 }
+                                            )
+                                        )
+                                    )
                                 }
                             }
 
                             3 -> {
-                                item {
-                                    Card {
-                                        Column(modifier = Modifier.padding(14.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
-                                            Text(
-                                                text = p10Label(hi, "चरण 3: कक्षावार प्रमोशन समीक्षा", "Step 3: Review Promotion Per Class"),
-                                                style = MaterialTheme.typography.titleMedium,
-                                                fontWeight = FontWeight.Bold
+                                item(key = "wizard_step_3_header") {
+                                    GlassCard(intensity = GlassIntensity.Regular) {
+                                        AdaptiveTitleText(
+                                            text = p10Label(hi, "चरण 3: कक्षावार प्रमोशन समीक्षा", "Step 3: Review Promotion Per Class"),
+                                            style = MaterialTheme.typography.titleMedium,
+                                            color = colors.textPrimary
+                                        )
+                                        Text(
+                                            text = p10Label(
+                                                hi,
+                                                "रिपोर्ट कार्ड के समान नियम (हर विषय ≥ ${uiState.settings.passPercent}%) से निर्णय तैयार है।",
+                                                "Proposed decisions use the exact report card pass rule (>= ${uiState.settings.passPercent}% in each subject)."
+                                            ),
+                                            style = MaterialTheme.typography.bodySmall,
+                                            color = colors.textSecondary
+                                        )
+                                        val classesPresent = remember(drafts) { drafts.map { it.student.className }.distinct() }
+                                        FlowRow(
+                                            horizontalArrangement = Arrangement.spacedBy(6.dp),
+                                            verticalArrangement = Arrangement.spacedBy(6.dp)
+                                        ) {
+                                            GlassChip(
+                                                label = "${p10Label(hi, "सभी", "All")} (${drafts.size})",
+                                                selected = selectedReviewClass == "ALL",
+                                                onClick = { selectedReviewClass = "ALL" }
                                             )
-                                            Text(
-                                                text = p10Label(
-                                                    hi,
-                                                    "रिपोर्ट कार्ड के समान नियम (हर विषय ≥ ${uiState.settings.passPercent}%) से निर्णय तैयार है।",
-                                                    "Proposed decisions use the exact report card pass rule (>= ${uiState.settings.passPercent}% in each subject)."
-                                                ),
-                                                style = MaterialTheme.typography.bodySmall,
-                                                color = MaterialTheme.colorScheme.onSurfaceVariant
-                                            )
-                                            // Class filter chips
-                                            val classesPresent = remember(drafts) { drafts.map { it.student.className }.distinct() }
-                                            FlowRow(horizontalArrangement = Arrangement.spacedBy(6.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {
-                                                FilterChip(
-                                                    selected = selectedReviewClass == "ALL",
-                                                    onClick = { selectedReviewClass = "ALL" },
-                                                    label = { Text("${p10Label(hi, "सभी", "All")} (${drafts.size})") },
-                                                    modifier = Modifier.heightIn(min = 48.dp)
+                                            classesPresent.forEach { cls ->
+                                                val cnt = drafts.count { it.student.className == cls }
+                                                GlassChip(
+                                                    label = "$cls ($cnt)",
+                                                    selected = selectedReviewClass == cls,
+                                                    onClick = { selectedReviewClass = cls }
                                                 )
-                                                classesPresent.forEach { cls ->
-                                                    val cnt = drafts.count { it.student.className == cls }
-                                                    FilterChip(
-                                                        selected = selectedReviewClass == cls,
-                                                        onClick = { selectedReviewClass = cls },
-                                                        label = { Text("$cls ($cnt)") },
-                                                        modifier = Modifier.heightIn(min = 48.dp)
-                                                    )
-                                                }
                                             }
-                                            // Roll assignment order chips
-                                            Row(horizontalArrangement = Arrangement.spacedBy(8.dp), modifier = Modifier.fillMaxWidth()) {
-                                                RollAssignmentMode.entries.forEach { mode ->
-                                                    FilterChip(
-                                                        selected = rollMode == mode,
-                                                        onClick = {
-                                                            rollMode = mode
-                                                            drafts = PromotionEngine.assignSectionsAndRollNumbers(drafts, mode)
-                                                        },
-                                                        label = { Text(p10Label(hi, mode.labelHi, mode.labelEn), maxLines = 1) },
-                                                        modifier = Modifier.weight(1f).heightIn(min = 48.dp)
-                                                    )
-                                                }
-                                            }
-                                            // Bulk Promote All Passed button
-                                            Button(
-                                                onClick = {
-                                                    val res = PromotionEngine.applyBulkPromoteAllPassed(drafts, effectiveClassOrder)
-                                                    drafts = PromotionEngine.assignSectionsAndRollNumbers(res.updatedDrafts, rollMode)
-                                                    bulkExceptionsBanner = if (res.exceptions.isNotEmpty()) {
-                                                        p10Label(
-                                                            hi,
-                                                            "${res.promotedCount + res.passedOutCount} उत्तीर्ण छात्र तैयार। ${res.exceptions.size} अपवाद (जाँच/रोके गए/छोड़े गए) ऊपर दिखाए गए हैं।",
-                                                            "${res.promotedCount + res.passedOutCount} passed students confirmed. ${res.exceptions.size} exception(s) listed first below."
-                                                        )
-                                                    } else {
-                                                        p10Label(
-                                                            hi,
-                                                            "सभी ${res.promotedCount + res.passedOutCount} उत्तीर्ण छात्र प्रमोट करने के लिए तैयार हैं।",
-                                                            "All ${res.promotedCount + res.passedOutCount} passed students confirmed with no exceptions."
-                                                        )
+                                        }
+                                        FlowRow(
+                                            horizontalArrangement = Arrangement.spacedBy(8.dp),
+                                            verticalArrangement = Arrangement.spacedBy(6.dp)
+                                        ) {
+                                            RollAssignmentMode.entries.forEach { mode ->
+                                                GlassChip(
+                                                    label = p10Label(hi, mode.labelHi, mode.labelEn),
+                                                    selected = rollMode == mode,
+                                                    onClick = {
+                                                        rollMode = mode
+                                                        drafts = PromotionEngine.assignSectionsAndRollNumbers(drafts, mode)
                                                     }
-                                                },
-                                                modifier = Modifier
-                                                    .fillMaxWidth()
-                                                    .heightIn(min = 48.dp)
-                                                    .testTag("phase14_bulk_promote_passed_btn")
-                                            ) {
-                                                Icon(Icons.Default.PlayArrow, contentDescription = null)
-                                                Spacer(Modifier.width(6.dp))
-                                                Text(p10Label(hi, "सभी उत्तीर्ण छात्रों को प्रमोट करें", "Promote All Passed"))
-                                            }
-                                            if (bulkExceptionsBanner != null) {
-                                                Text(
-                                                    text = bulkExceptionsBanner!!,
-                                                    style = MaterialTheme.typography.bodySmall,
-                                                    color = MaterialTheme.colorScheme.primary,
-                                                    fontWeight = FontWeight.SemiBold
                                                 )
                                             }
+                                        }
+                                        GlassButton(
+                                            text = p10Label(hi, "सभी उत्तीर्ण छात्रों को प्रमोट करें", "Promote All Passed"),
+                                            onClick = {
+                                                val res = PromotionEngine.applyBulkPromoteAllPassed(drafts, effectiveClassOrder)
+                                                drafts = PromotionEngine.assignSectionsAndRollNumbers(res.updatedDrafts, rollMode)
+                                                bulkExceptionsBanner = if (res.exceptions.isNotEmpty()) {
+                                                    p10Label(
+                                                        hi,
+                                                        "${res.promotedCount + res.passedOutCount} उत्तीर्ण छात्र तैयार। ${res.exceptions.size} अपवाद (जाँच/रोके गए/छोड़े गए) ऊपर दिखाए गए हैं।",
+                                                        "${res.promotedCount + res.passedOutCount} passed students confirmed. ${res.exceptions.size} exception(s) listed first below."
+                                                    )
+                                                } else {
+                                                    p10Label(
+                                                        hi,
+                                                        "सभी ${res.promotedCount + res.passedOutCount} उत्तीर्ण छात्र प्रमोट करने के लिए तैयार हैं।",
+                                                        "All ${res.promotedCount + res.passedOutCount} passed students confirmed with no exceptions."
+                                                    )
+                                                }
+                                            },
+                                            variant = GlassButtonVariant.Primary,
+                                            leadingIcon = Icons.Default.PlayArrow,
+                                            modifier = Modifier
+                                                .fillMaxWidth()
+                                                .testTag("phase14_bulk_promote_passed_btn")
+                                        )
+                                        if (bulkExceptionsBanner != null) {
+                                            Text(
+                                                text = bulkExceptionsBanner!!,
+                                                style = MaterialTheme.typography.bodySmall,
+                                                color = colors.primaryAccent,
+                                                fontWeight = FontWeight.SemiBold
+                                            )
                                         }
                                     }
                                 }
 
-                                // Show exceptions (NEEDS_REVIEW, DETAINED, LEFT) FIRST per requirements!
                                 val filteredDrafts = drafts
                                     .filter { selectedReviewClass == "ALL" || it.student.className == selectedReviewClass }
                                     .sortedWith(
@@ -684,20 +638,19 @@ fun Phase14SessionPromotionScreen(
                                     )
 
                                 if (filteredDrafts.isEmpty()) {
-                                    item {
-                                        Card {
-                                            Text(
-                                                text = p10Label(
-                                                    hi,
-                                                    "सत्र $fromSession में कोई छात्र नहीं मिला।",
-                                                    "No students found in session $fromSession."
-                                                ),
-                                                modifier = Modifier.padding(16.dp)
+                                    item(key = "no_drafts") {
+                                        EmptyState(
+                                            icon = AppIcons.Promotion,
+                                            title = p10Label(hi, "कोई छात्र नहीं", "No Students Found"),
+                                            message = p10Label(
+                                                hi,
+                                                "सत्र $fromSession में कोई छात्र नहीं मिला।",
+                                                "No students found in session $fromSession."
                                             )
-                                        }
+                                        )
                                     }
                                 } else {
-                                    items(filteredDrafts, key = { it.oldStudentDocId }) { draft ->
+                                    itemsIndexed(filteredDrafts, key = { _, d -> d.oldStudentDocId }) { index, draft ->
                                         PromotionStudentDraftCard(
                                             draft = draft,
                                             hi = hi,
@@ -716,26 +669,33 @@ fun Phase14SessionPromotionScreen(
                                                     )
                                                 }
                                             },
-                                            onEditSectionRoll = { rollDialogDraft = draft }
+                                            onEditSectionRoll = { rollDialogDraft = draft },
+                                            modifier = Modifier.calmEnterOnce(index)
                                         )
                                     }
                                 }
 
-                                item {
-                                    Row(horizontalArrangement = Arrangement.spacedBy(8.dp), modifier = Modifier.fillMaxWidth()) {
-                                        OutlinedButton(
-                                            onClick = { wizardStep = 2 },
-                                            modifier = Modifier.weight(1f).heightIn(min = 48.dp)
-                                        ) { Text(p10Label(hi, "पीछे", "Back")) }
-                                        Button(
-                                            onClick = { wizardStep = 4 },
-                                            modifier = Modifier.weight(1f).heightIn(min = 48.dp)
-                                        ) { Text(p10Label(hi, "आगे: पूर्वावलोकन", "Next: Preview")) }
-                                    }
+                                item(key = "wizard_step_3_nav") {
+                                    AdaptiveActionRow(
+                                        actions = listOf(
+                                            AdaptiveActionItem(
+                                                id = "step3_back",
+                                                label = p10Label(hi, "पीछे", "Back"),
+                                                variant = GlassButtonVariant.Secondary,
+                                                onClick = { wizardStep = 2 }
+                                            ),
+                                            AdaptiveActionItem(
+                                                id = "step3_next",
+                                                label = p10Label(hi, "आगे: पूर्वावलोकन", "Next: Preview"),
+                                                variant = GlassButtonVariant.Primary,
+                                                onClick = { wizardStep = 4 }
+                                            )
+                                        )
+                                    )
                                 }
                             }
 
-                            4 -> item {
+                            4 -> item(key = "wizard_step_4") {
                                 val unresolved = drafts.count { it.decision == PromotionDecision.NEEDS_REVIEW }
                                 val promoted = drafts.count { it.decision == PromotionDecision.PROMOTED }
                                 val grace = drafts.count { it.decision == PromotionDecision.PROMOTED_BY_GRACE }
@@ -746,32 +706,25 @@ fun Phase14SessionPromotionScreen(
                                     .filter { it.decision.createsNewSessionStudent }
                                     .sumOf { it.carriedForwardDueRs }
 
-                                Card {
-                                    Column(modifier = Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
-                                        Text(
-                                            text = p10Label(hi, "चरण 4: पूर्वावलोकन और पुष्टि", "Step 4: Final Preview & Confirm"),
-                                            style = MaterialTheme.typography.titleMedium,
-                                            fontWeight = FontWeight.Bold
-                                        )
-                                        Text("${p10Label(hi, "विद्यालय", "School")}: ${activeSchool.name}")
-                                        Text("${p10Label(hi, "सत्र परिवर्तन", "Transition")}: $fromSession → $newSessionName ($startDateIso to $endDateIso)")
-                                        HorizontalDivider()
-                                        Text("• ${p10Label(hi, "प्रमोटेड", "Promoted")}: $promoted")
-                                        Text("• ${p10Label(hi, "ग्रेस से प्रमोट", "Promoted by Grace")}: $grace")
-                                        Text("• ${p10Label(hi, "उसी कक्षा में रोके", "Detained (Same Class)")}: $detained")
-                                        Text("• ${p10Label(hi, "उत्तीर्ण / पूर्व छात्र", "Passed Out / Alumni")}: $passedOut")
-                                        Text("• ${p10Label(hi, "विद्यालय छोड़ा", "Left")}: $left")
-                                        HorizontalDivider()
-                                        Text(
-                                            text = p10Label(
-                                                hi,
-                                                "नए सत्र में आगे बढ़ाया जाने वाला कुल बकाया शुल्क: ₹$totalCarryDue",
-                                                "Total unpaid dues carried forward to $newSessionName: Rs.$totalCarryDue"
-                                            ),
-                                            style = MaterialTheme.typography.titleSmall,
-                                            fontWeight = FontWeight.Bold,
-                                            color = MaterialTheme.colorScheme.primary
-                                        )
+                                KeyNumberSummaryCard(
+                                    title = p10Label(hi, "चरण 4: पूर्वावलोकन और पुष्टि", "Step 4: Final Preview & Confirm"),
+                                    subtitle = "${activeSchool.name} • $fromSession → $newSessionName ($startDateIso to $endDateIso)",
+                                    keyLabel = p10Label(
+                                        hi,
+                                        "नए सत्र में आगे बढ़ाया जाने वाला कुल बकाया शुल्क",
+                                        "Total unpaid dues carried forward to $newSessionName"
+                                    ),
+                                    keyValue = "₹$totalCarryDue",
+                                    leadingIcon = AppIcons.Promotion,
+                                    isWarning = unresolved > 0,
+                                    details = listOf(
+                                        SummaryDetailMetric(p10Label(hi, "प्रमोटेड", "Promoted"), promoted.toString()),
+                                        SummaryDetailMetric(p10Label(hi, "ग्रेस", "Grace"), grace.toString()),
+                                        SummaryDetailMetric(p10Label(hi, "रोके", "Detained"), detained.toString()),
+                                        SummaryDetailMetric(p10Label(hi, "उत्तीर्ण", "Passed Out"), passedOut.toString()),
+                                        SummaryDetailMetric(p10Label(hi, "छोड़ा", "Left"), left.toString())
+                                    ),
+                                    extraContent = {
                                         Text(
                                             text = p10Label(
                                                 hi,
@@ -779,7 +732,7 @@ fun Phase14SessionPromotionScreen(
                                                 "Offline conflict protection: Promotion runs in safe 25-student batches using deterministic IDs, so even if two people promote the same class offline, no duplicate students or duplicate dues are created."
                                             ),
                                             style = MaterialTheme.typography.bodySmall,
-                                            color = MaterialTheme.colorScheme.onSurfaceVariant
+                                            color = colors.textSecondary
                                         )
                                         if (unresolved > 0) {
                                             Text(
@@ -788,28 +741,31 @@ fun Phase14SessionPromotionScreen(
                                                     "$unresolved छात्र अभी भी 'जाँच आवश्यक' में हैं। कृपया चरण 3 में निर्णय चुनें।",
                                                     "$unresolved student(s) are still marked 'Needs Review'. Please choose a decision in Step 3."
                                                 ),
-                                                color = MaterialTheme.colorScheme.error,
-                                                fontWeight = FontWeight.SemiBold
+                                                color = colors.negativeAmount,
+                                                fontWeight = FontWeight.SemiBold,
+                                                style = MaterialTheme.typography.bodySmall
                                             )
                                         }
-                                        Row(horizontalArrangement = Arrangement.spacedBy(8.dp), modifier = Modifier.fillMaxWidth()) {
-                                            OutlinedButton(
-                                                onClick = { wizardStep = 3 },
-                                                modifier = Modifier.weight(1f).heightIn(min = 48.dp)
-                                            ) { Text(p10Label(hi, "पीछे", "Back")) }
-                                            Button(
-                                                onClick = { confirmApplyDialogOpen = true },
-                                                enabled = canEdit && unresolved == 0,
-                                                modifier = Modifier
-                                                    .weight(1f)
-                                                    .heightIn(min = 48.dp)
-                                                    .testTag("phase14_confirm_start_session_btn")
-                                            ) {
-                                                Text(p10Label(hi, "पुष्टि करें और लागू करें", "Confirm & Apply"))
-                                            }
-                                        }
+                                        AdaptiveActionRow(
+                                            actions = listOf(
+                                                AdaptiveActionItem(
+                                                    id = "step4_back",
+                                                    label = p10Label(hi, "पीछे", "Back"),
+                                                    variant = GlassButtonVariant.Secondary,
+                                                    onClick = { wizardStep = 3 }
+                                                ),
+                                                AdaptiveActionItem(
+                                                    id = "step4_confirm",
+                                                    label = p10Label(hi, "पुष्टि करें और लागू करें", "Confirm & Apply"),
+                                                    variant = GlassButtonVariant.Primary,
+                                                    enabled = canEdit && unresolved == 0,
+                                                    testTag = "phase14_confirm_start_session_btn",
+                                                    onClick = { confirmApplyDialogOpen = true }
+                                                )
+                                            )
+                                        )
                                     }
-                                }
+                                )
                             }
                         }
                     }
@@ -820,46 +776,52 @@ fun Phase14SessionPromotionScreen(
                         schoolPromotions.groupBy { "${it.fromSession} -> ${it.toSession} | ${it.fromClassName}" }
                     }
                     LazyColumn(
-                        modifier = Modifier.fillMaxSize(),
-                        contentPadding = PaddingValues(16.dp),
-                        verticalArrangement = Arrangement.spacedBy(12.dp)
+                        modifier = Modifier
+                            .weight(1f)
+                            .fillMaxWidth(),
+                        contentPadding = PaddingValues(horizontal = spacing.lg, vertical = spacing.md),
+                        verticalArrangement = Arrangement.spacedBy(spacing.md)
                     ) {
                         if (groupedByClass.isEmpty()) {
-                            item {
-                                Card {
-                                    Text(
-                                        text = p10Label(
-                                            hi,
-                                            "अभी तक कोई प्रमोशन रजिस्टर नहीं बना है। नया सत्र शुरू करने पर प्रति कक्षा PDF यहाँ उपलब्ध होगा।",
-                                            "No promotion registers yet. Start a new session to generate per-class A4 Promotion Register PDFs."
-                                        ),
-                                        modifier = Modifier.padding(16.dp)
+                            item(key = "register_empty") {
+                                EmptyState(
+                                    icon = Icons.Default.PictureAsPdf,
+                                    title = p10Label(hi, "कोई प्रमोशन रजिस्टर नहीं", "No Promotion Registers Yet"),
+                                    message = p10Label(
+                                        hi,
+                                        "अभी तक कोई प्रमोशन रजिस्टर नहीं बना है। नया सत्र शुरू करने पर प्रति कक्षा PDF यहाँ उपलब्ध होगा।",
+                                        "No promotion registers yet. Start a new session to generate per-class A4 Promotion Register PDFs."
                                     )
-                                }
+                                )
                             }
                         } else {
                             groupedByClass.forEach { (key, recs) ->
                                 item(key = key) {
                                     val first = recs.first()
-                                    Card {
-                                        Column(modifier = Modifier.padding(14.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
-                                            Text(
-                                                text = "${p10Label(hi, "कक्षा", "Class")} ${first.fromClassName} (${first.fromSession} → ${first.toSession})",
-                                                style = MaterialTheme.typography.titleSmall,
-                                                fontWeight = FontWeight.Bold
-                                            )
-                                            Text(
-                                                text = "Promoted: ${recs.count { it.decision == PromotionDecision.PROMOTED }} • Grace: ${recs.count { it.decision == PromotionDecision.PROMOTED_BY_GRACE }} • Detained: ${recs.count { it.decision == PromotionDecision.DETAINED }} • Passed Out: ${recs.count { it.decision == PromotionDecision.PASSED_OUT }} • Left: ${recs.count { it.decision == PromotionDecision.LEFT }}",
-                                                style = MaterialTheme.typography.bodySmall
-                                            )
-                                            val dateTxt = SimpleDateFormat("dd MMM yyyy", Locale.US).format(Date(first.confirmedAtMs))
-                                            Text(
-                                                text = "${p10Label(hi, "पुष्टिकर्ता", "Confirmed by")}: ${first.confirmedByName} ($dateTxt)",
-                                                style = MaterialTheme.typography.bodySmall,
-                                                color = MaterialTheme.colorScheme.onSurfaceVariant
-                                            )
-                                            Row(horizontalArrangement = Arrangement.spacedBy(8.dp), modifier = Modifier.fillMaxWidth()) {
-                                                Button(
+                                    val dateTxt = SimpleDateFormat("dd MMM yyyy", Locale.US).format(Date(first.confirmedAtMs))
+                                    GlassCard(intensity = GlassIntensity.Regular) {
+                                        AdaptiveTitleText(
+                                            text = "${p10Label(hi, "कक्षा", "Class")} ${first.fromClassName} (${first.fromSession} → ${first.toSession})",
+                                            style = MaterialTheme.typography.titleSmall,
+                                            color = colors.textPrimary
+                                        )
+                                        Text(
+                                            text = "Promoted: ${recs.count { it.decision == PromotionDecision.PROMOTED }} • Grace: ${recs.count { it.decision == PromotionDecision.PROMOTED_BY_GRACE }} • Detained: ${recs.count { it.decision == PromotionDecision.DETAINED }} • Passed Out: ${recs.count { it.decision == PromotionDecision.PASSED_OUT }} • Left: ${recs.count { it.decision == PromotionDecision.LEFT }}",
+                                            style = MaterialTheme.typography.bodySmall,
+                                            color = colors.textPrimary
+                                        )
+                                        Text(
+                                            text = "${p10Label(hi, "पुष्टिकर्ता", "Confirmed by")}: ${first.confirmedByName} ($dateTxt)",
+                                            style = MaterialTheme.typography.bodySmall,
+                                            color = colors.textSecondary
+                                        )
+                                        AdaptiveActionRow(
+                                            actions = listOf(
+                                                AdaptiveActionItem(
+                                                    id = "share_pdf_$key",
+                                                    label = p10Label(hi, "PDF शेयर करें", "Share PDF"),
+                                                    icon = Icons.Default.PictureAsPdf,
+                                                    variant = GlassButtonVariant.Primary,
                                                     onClick = {
                                                         viewModel.generatePromotionRegisterPdfFile(
                                                             context = context,
@@ -872,14 +834,12 @@ fun Phase14SessionPromotionScreen(
                                                                 PdfExportHelper.shareFile(context, file, "application/pdf", "Promotion Register PDF")
                                                             }.onFailure { viewModel.emitMessage(it.message ?: "PDF error") }
                                                         }
-                                                    },
-                                                    modifier = Modifier.weight(1f).heightIn(min = 48.dp)
-                                                ) {
-                                                    Icon(Icons.Default.PictureAsPdf, contentDescription = null)
-                                                    Spacer(Modifier.width(6.dp))
-                                                    Text(p10Label(hi, "PDF शेयर करें", "Share PDF"))
-                                                }
-                                                OutlinedButton(
+                                                    }
+                                                ),
+                                                AdaptiveActionItem(
+                                                    id = "print_pdf_$key",
+                                                    label = p10Label(hi, "प्रिंट (A4)", "Print A4"),
+                                                    variant = GlassButtonVariant.Secondary,
                                                     onClick = {
                                                         viewModel.generatePromotionRegisterPdfFile(
                                                             context = context,
@@ -892,13 +852,10 @@ fun Phase14SessionPromotionScreen(
                                                                 PdfExportHelper.printPdfFile(context, file, "Promotion Register ${first.fromClassName}", false)
                                                             }.onFailure { viewModel.emitMessage(it.message ?: "Print error") }
                                                         }
-                                                    },
-                                                    modifier = Modifier.weight(1f).heightIn(min = 48.dp)
-                                                ) {
-                                                    Text(p10Label(hi, "प्रिंट (A4)", "Print A4"))
-                                                }
-                                            }
-                                        }
+                                                    }
+                                                )
+                                            )
+                                        )
                                     }
                                 }
                             }
@@ -908,11 +865,13 @@ fun Phase14SessionPromotionScreen(
 
                 Phase14SessionTab.CLASS_ORDER -> {
                     LazyColumn(
-                        modifier = Modifier.fillMaxSize(),
-                        contentPadding = PaddingValues(16.dp),
-                        verticalArrangement = Arrangement.spacedBy(8.dp)
+                        modifier = Modifier
+                            .weight(1f)
+                            .fillMaxWidth(),
+                        contentPadding = PaddingValues(horizontal = spacing.lg, vertical = spacing.md),
+                        verticalArrangement = Arrangement.spacedBy(spacing.sm)
                     ) {
-                        item {
+                        item(key = "class_order_intro") {
                             Text(
                                 text = p10Label(
                                     hi,
@@ -920,22 +879,24 @@ fun Phase14SessionPromotionScreen(
                                     "Edit promotion class order for ${activeSchool.name}. The last class promotes to Passed Out / Alumni."
                                 ),
                                 style = MaterialTheme.typography.bodySmall,
-                                color = MaterialTheme.colorScheme.onSurfaceVariant
+                                color = colors.textSecondary
                             )
                         }
                         itemsIndexed(editableClassOrder) { idx, clsName ->
-                            Card {
+                            GlassCard(
+                                intensity = GlassIntensity.Subtle,
+                                contentPadding = PaddingValues(horizontal = 12.dp, vertical = 8.dp),
+                                modifier = Modifier.calmEnterOnce(idx)
+                            ) {
                                 Row(
-                                    modifier = Modifier
-                                        .fillMaxWidth()
-                                        .padding(horizontal = 12.dp, vertical = 6.dp),
+                                    modifier = Modifier.fillMaxWidth(),
                                     verticalAlignment = Alignment.CenterVertically
                                 ) {
                                     Column(modifier = Modifier.weight(1f)) {
-                                        Text(
+                                        AdaptiveTitleText(
                                             text = "${idx + 1}. $clsName",
                                             style = MaterialTheme.typography.titleSmall,
-                                            fontWeight = FontWeight.SemiBold
+                                            color = colors.textPrimary
                                         )
                                         Text(
                                             text = if (idx == editableClassOrder.lastIndex) {
@@ -944,7 +905,7 @@ fun Phase14SessionPromotionScreen(
                                                 "→ ${editableClassOrder[idx + 1]}"
                                             },
                                             style = MaterialTheme.typography.bodySmall,
-                                            color = MaterialTheme.colorScheme.primary
+                                            color = colors.primaryAccent
                                         )
                                     }
                                     if (canEdit) {
@@ -956,7 +917,9 @@ fun Phase14SessionPromotionScreen(
                                                 copy.add(idx - 1, item)
                                                 editableClassOrder = copy
                                             },
-                                            modifier = Modifier.size(48.dp)
+                                            modifier = Modifier
+                                                .minimumInteractiveComponentSize()
+                                                .size(48.dp)
                                         ) { Icon(Icons.Default.ArrowUpward, contentDescription = "Move up") }
                                         IconButton(
                                             enabled = idx < editableClassOrder.lastIndex,
@@ -966,33 +929,34 @@ fun Phase14SessionPromotionScreen(
                                                 copy.add(idx + 1, item)
                                                 editableClassOrder = copy
                                             },
-                                            modifier = Modifier.size(48.dp)
+                                            modifier = Modifier
+                                                .minimumInteractiveComponentSize()
+                                                .size(48.dp)
                                         ) { Icon(Icons.Default.ArrowDownward, contentDescription = "Move down") }
                                     }
                                 }
                             }
                         }
                         if (canEdit) {
-                            item {
-                                Row(horizontalArrangement = Arrangement.spacedBy(8.dp), modifier = Modifier.fillMaxWidth()) {
-                                    OutlinedButton(
-                                        onClick = { editableClassOrder = SessionTransitionEngine.DEFAULT_CLASS_ORDER },
-                                        modifier = Modifier.weight(1f).heightIn(min = 48.dp)
-                                    ) {
-                                        Icon(Icons.Default.Refresh, contentDescription = null)
-                                        Spacer(Modifier.width(4.dp))
-                                        Text(p10Label(hi, "डिफ़ॉल्ट", "Reset Default"))
-                                    }
-                                    Button(
-                                        onClick = { viewModel.saveClassOrderForActiveSchool(editableClassOrder) },
-                                        modifier = Modifier
-                                            .weight(1f)
-                                            .heightIn(min = 48.dp)
-                                            .testTag("phase14_save_class_order_btn")
-                                    ) {
-                                        Text(p10Label(hi, "क्रम सहेजें", "Save Order"))
-                                    }
-                                }
+                            item(key = "class_order_actions") {
+                                AdaptiveActionRow(
+                                    actions = listOf(
+                                        AdaptiveActionItem(
+                                            id = "reset_default",
+                                            label = p10Label(hi, "डिफ़ॉल्ट", "Reset Default"),
+                                            icon = Icons.Default.Refresh,
+                                            variant = GlassButtonVariant.Secondary,
+                                            onClick = { editableClassOrder = SessionTransitionEngine.DEFAULT_CLASS_ORDER }
+                                        ),
+                                        AdaptiveActionItem(
+                                            id = "save_order",
+                                            label = p10Label(hi, "क्रम सहेजें", "Save Order"),
+                                            variant = GlassButtonVariant.Primary,
+                                            testTag = "phase14_save_class_order_btn",
+                                            onClick = { viewModel.saveClassOrderForActiveSchool(editableClassOrder) }
+                                        )
+                                    )
+                                )
                             }
                         }
                     }
@@ -1003,59 +967,71 @@ fun Phase14SessionPromotionScreen(
                         PromotionEngine.searchAlumni(schoolPromotions, alumniQuery)
                     }
                     LazyColumn(
-                        modifier = Modifier.fillMaxSize(),
-                        contentPadding = PaddingValues(16.dp),
-                        verticalArrangement = Arrangement.spacedBy(10.dp)
+                        modifier = Modifier
+                            .weight(1f)
+                            .fillMaxWidth(),
+                        contentPadding = PaddingValues(horizontal = spacing.lg, vertical = spacing.md),
+                        verticalArrangement = Arrangement.spacedBy(spacing.sm)
                     ) {
-                        item {
-                            OutlinedTextField(
+                        item(key = "alumni_search") {
+                            GlassTextField(
                                 value = alumniQuery,
                                 onValueChange = { alumniQuery = it },
-                                label = { Text(p10Label(hi, "पूर्व छात्र खोजें (नाम, प्रवेश सं., मोबाइल)", "Search alumni (name, adm no., mobile)")) },
-                                leadingIcon = { Icon(Icons.Default.Search, contentDescription = null) },
+                                label = p10Label(hi, "पूर्व छात्र खोजें (नाम, प्रवेश सं., मोबाइल)", "Search alumni (name, adm no., mobile)"),
+                                leadingIcon = Icons.Default.Search,
                                 trailingIcon = {
                                     if (alumniQuery.isNotEmpty()) {
-                                        IconButton(onClick = { alumniQuery = "" }) {
+                                        IconButton(
+                                            onClick = { alumniQuery = "" },
+                                            modifier = Modifier.minimumInteractiveComponentSize()
+                                        ) {
                                             Icon(Icons.Default.Close, contentDescription = "Clear search")
                                         }
                                     }
                                 },
-                                singleLine = true,
-                                modifier = Modifier.fillMaxWidth()
+                                singleLine = true
                             )
                         }
                         if (alumniList.isEmpty()) {
-                            item {
-                                Card {
-                                    Text(
-                                        text = p10Label(
-                                            hi,
-                                            "कोई उत्तीर्ण / पूर्व छात्र रिकॉर्ड नहीं मिला। अंतिम कक्षा (जैसे 8th) प्रमोट होने पर छात्र यहाँ सुरक्षित रहते हैं।",
-                                            "No alumni records found yet. Students promoted from the final class appear here and remain searchable."
-                                        ),
-                                        modifier = Modifier.padding(16.dp)
+                            item(key = "alumni_empty") {
+                                EmptyState(
+                                    icon = Icons.Default.School,
+                                    title = p10Label(hi, "कोई पूर्व छात्र नहीं", "No Alumni Records Found"),
+                                    message = p10Label(
+                                        hi,
+                                        "कोई उत्तीर्ण / पूर्व छात्र रिकॉर्ड नहीं मिला। अंतिम कक्षा (जैसे 8th) प्रमोट होने पर छात्र यहाँ सुरक्षित रहते हैं।",
+                                        "No alumni records found yet. Students promoted from the final class appear here and remain searchable."
                                     )
-                                }
+                                )
                             }
                         } else {
-                            items(alumniList, key = { it.id }) { al ->
-                                Card {
-                                    Column(modifier = Modifier.padding(14.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {
-                                        Row(verticalAlignment = Alignment.CenterVertically) {
-                                            Icon(Icons.Default.School, contentDescription = null, tint = MaterialTheme.colorScheme.primary)
-                                            Spacer(Modifier.width(8.dp))
-                                            Text(al.studentName, style = MaterialTheme.typography.titleSmall, fontWeight = FontWeight.Bold)
-                                        }
-                                        Text(
-                                            text = "Adm: ${al.admNo.ifBlank { "—" }} • ${p10Label(hi, "पिता", "Father")}: ${al.fatherName.ifBlank { "—" }} • ${al.mobile.ifBlank { "—" }}",
-                                            style = MaterialTheme.typography.bodySmall
-                                        )
-                                        Text(
-                                            text = "${p10Label(hi, "उत्तीर्ण कक्षा", "Passed Out")}: ${al.fromClassName}-${al.fromSection} (${al.fromSession}) • ${String.format(Locale.US, "%.1f", al.annualPercent)}%",
-                                            style = MaterialTheme.typography.bodySmall,
-                                            color = MaterialTheme.colorScheme.primary
+                            itemsIndexed(alumniList, key = { _, al -> al.id }) { index, al ->
+                                GlassCard(
+                                    intensity = GlassIntensity.Subtle,
+                                    modifier = Modifier.calmEnterOnce(index)
+                                ) {
+                                    Row(
+                                        verticalAlignment = Alignment.CenterVertically,
+                                        horizontalArrangement = Arrangement.spacedBy(8.dp)
+                                    ) {
+                                        Icon(Icons.Default.School, contentDescription = null, tint = colors.primaryAccent)
+                                        AdaptiveTitleText(
+                                            text = al.studentName,
+                                            style = MaterialTheme.typography.titleSmall,
+                                            color = colors.textPrimary,
+                                            modifier = Modifier.weight(1f)
                                         )
                                     }
+                                    Text(
+                                        text = "Adm: ${al.admNo.ifBlank { "—" }} • ${p10Label(hi, "पिता", "Father")}: ${al.fatherName.ifBlank { "—" }} • ${al.mobile.ifBlank { "—" }}",
+                                        style = MaterialTheme.typography.bodySmall,
+                                        color = colors.textSecondary
+                                    )
+                                    Text(
+                                        text = "${p10Label(hi, "उत्तीर्ण कक्षा", "Passed Out")}: ${al.fromClassName}-${al.fromSection} (${al.fromSession}) • ${String.format(Locale.US, "%.1f", al.annualPercent)}%",
+                                        style = MaterialTheme.typography.bodySmall,
+                                        color = colors.primaryAccent
+                                    )
                                 }
                             }
                         }
@@ -1065,182 +1041,161 @@ fun Phase14SessionPromotionScreen(
         }
     }
 
-    // Grace Promotion Dialog (mandatory remark + approver recorded)
     val graceTarget = graceDialogDraft
     if (graceTarget != null) {
         var remarkText by remember(graceTarget.oldStudentDocId) { mutableStateOf(graceTarget.graceRemark) }
-        AlertDialog(
+        GlassDialog(
             onDismissRequest = { graceDialogDraft = null },
-            title = { Text(p10Label(hi, "ग्रेस से प्रमोट करें", "Promote by Grace")) },
-            text = {
-                Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                    Text("${graceTarget.student.name} (${graceTarget.student.className}-${graceTarget.student.section})")
-                    OutlinedTextField(
-                        value = remarkText,
-                        onValueChange = { remarkText = it },
-                        label = { Text(p10Label(hi, "अनिवार्य टिप्पणी / कारण", "Mandatory Remark / Reason")) },
-                        placeholder = { Text("e.g. Approved by Principal on medical grounds") },
-                        modifier = Modifier.fillMaxWidth()
-                    )
-                    Text(
-                        text = "${p10Label(hi, "स्वीकृतकर्ता", "Approved by")}: ${uiState.currentMember?.name ?: "Admin"}",
-                        style = MaterialTheme.typography.bodySmall
-                    )
-                }
+            title = p10Label(hi, "ग्रेस से प्रमोट करें", "Promote by Grace"),
+            confirmLabel = p10Label(hi, "स्वीकृत करें", "Approve"),
+            confirmEnabled = remarkText.trim().isNotEmpty(),
+            onConfirm = {
+                val approverName = uiState.currentMember?.name?.ifBlank { "Admin" } ?: "Admin"
+                val approverUid = uiState.currentMember?.uid?.ifBlank { "owner" } ?: "owner"
+                drafts = PromotionEngine.assignSectionsAndRollNumbers(
+                    drafts.map {
+                        if (it.oldStudentDocId == graceTarget.oldStudentDocId) {
+                            PromotionEngine.updateSingleDraftDecision(
+                                draft = it,
+                                newDecision = PromotionDecision.PROMOTED_BY_GRACE,
+                                classOrder = effectiveClassOrder,
+                                graceRemark = remarkText,
+                                approverUid = approverUid,
+                                approverName = approverName
+                            )
+                        } else it
+                    },
+                    rollMode
+                )
+                graceDialogDraft = null
             },
-            confirmButton = {
-                Button(
-                    enabled = remarkText.trim().isNotEmpty(),
-                    onClick = {
-                        val approverName = uiState.currentMember?.name?.ifBlank { "Admin" } ?: "Admin"
-                        val approverUid = uiState.currentMember?.uid?.ifBlank { "owner" } ?: "owner"
-                        drafts = PromotionEngine.assignSectionsAndRollNumbers(
-                            drafts.map {
-                                if (it.oldStudentDocId == graceTarget.oldStudentDocId) {
-                                    PromotionEngine.updateSingleDraftDecision(
-                                        draft = it,
-                                        newDecision = PromotionDecision.PROMOTED_BY_GRACE,
-                                        classOrder = effectiveClassOrder,
-                                        graceRemark = remarkText,
-                                        approverUid = approverUid,
-                                        approverName = approverName
-                                    )
-                                } else it
-                            },
-                            rollMode
-                        )
-                        graceDialogDraft = null
-                    }
-                ) { Text(p10Label(hi, "स्वीकृत करें", "Approve")) }
-            },
-            dismissButton = {
-                TextButton(onClick = { graceDialogDraft = null }) { Text(p10Label(hi, "रद्द करें", "Cancel")) }
-            }
-        )
+            dismissLabel = p10Label(hi, "रद्द करें", "Cancel"),
+            onDismiss = { graceDialogDraft = null }
+        ) {
+            Text(
+                text = "${graceTarget.student.name} (${graceTarget.student.className}-${graceTarget.student.section})",
+                color = colors.textPrimary,
+                style = MaterialTheme.typography.bodyMedium
+            )
+            GlassTextField(
+                value = remarkText,
+                onValueChange = { remarkText = it },
+                label = p10Label(hi, "अनिवार्य टिप्पणी / कारण", "Mandatory Remark / Reason"),
+                placeholder = "e.g. Approved by Principal on medical grounds",
+                singleLine = false
+            )
+            Text(
+                text = "${p10Label(hi, "स्वीकृतकर्ता", "Approved by")}: ${uiState.currentMember?.name ?: "Admin"}",
+                style = MaterialTheme.typography.bodySmall,
+                color = colors.textSecondary
+            )
+        }
     }
 
-    // Section & Roll No Override Dialog
     val rollTarget = rollDialogDraft
     if (rollTarget != null) {
         var secInput by remember(rollTarget.oldStudentDocId) { mutableStateOf(rollTarget.toSection.ifBlank { "A" }) }
         var rollInput by remember(rollTarget.oldStudentDocId) { mutableStateOf(rollTarget.toRollNo.takeIf { it > 0 }?.toString() ?: "") }
-        AlertDialog(
+        GlassDialog(
             onDismissRequest = { rollDialogDraft = null },
-            title = { Text(p10Label(hi, "नया सेक्शन व रोल नं.", "New Section & Roll No.")) },
-            text = {
-                Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                    Text("${rollTarget.student.name} → ${rollTarget.toClassName}")
-                    OutlinedTextField(
-                        value = secInput,
-                        onValueChange = { secInput = it.uppercase(Locale.US).take(5) },
-                        label = { Text(p10Label(hi, "सेक्शन", "Section")) },
-                        singleLine = true,
-                        modifier = Modifier.fillMaxWidth()
-                    )
-                    OutlinedTextField(
-                        value = rollInput,
-                        onValueChange = { rollInput = it.filter { ch -> ch.isDigit() }.take(4) },
-                        label = { Text(p10Label(hi, "रोल नं.", "Roll No.")) },
-                        singleLine = true,
-                        modifier = Modifier.fillMaxWidth()
-                    )
+            title = p10Label(hi, "नया सेक्शन व रोल नं.", "New Section & Roll No."),
+            confirmLabel = p10Label(hi, "सहेजें", "Save"),
+            onConfirm = {
+                val rollOverride = rollInput.toIntOrNull()?.takeIf { it > 0 }
+                drafts = PromotionEngine.assignSectionsAndRollNumbers(
+                    drafts = drafts,
+                    mode = rollMode,
+                    sectionOverrideByStudentDocId = mapOf(rollTarget.oldStudentDocId to secInput.ifBlank { "A" }),
+                    manualRollByStudentDocId = if (rollOverride != null) mapOf(rollTarget.oldStudentDocId to rollOverride) else emptyMap()
+                )
+                rollDialogDraft = null
+            },
+            dismissLabel = p10Label(hi, "रद्द करें", "Cancel"),
+            onDismiss = { rollDialogDraft = null }
+        ) {
+            Text("${rollTarget.student.name} → ${rollTarget.toClassName}", color = colors.textPrimary)
+            GlassTextField(
+                value = secInput,
+                onValueChange = { secInput = it.uppercase(Locale.US).take(5) },
+                label = p10Label(hi, "सेक्शन", "Section"),
+                singleLine = true
+            )
+            GlassTextField(
+                value = rollInput,
+                onValueChange = { rollInput = it.filter { ch -> ch.isDigit() }.take(4) },
+                label = p10Label(hi, "रोल नं.", "Roll No."),
+                singleLine = true
+            )
+        }
+    }
+
+    if (confirmApplyDialogOpen) {
+        GlassDialog(
+            onDismissRequest = { confirmApplyDialogOpen = false },
+            title = p10Label(hi, "नया सत्र $newSessionName लागू करें?", "Start Session $newSessionName?"),
+            confirmLabel = p10Label(hi, "हाँ, शुरू करें", "Yes, Start Session"),
+            onConfirm = {
+                confirmApplyDialogOpen = false
+                viewModel.applyNewSessionAndPromotion(
+                    fromSession = fromSession,
+                    toSession = newSessionName,
+                    startDateIso = startDateIso,
+                    endDateIso = endDateIso,
+                    copyOptions = copyOptions,
+                    drafts = drafts,
+                    editedHolidays = editableHolidays
+                ) { res ->
+                    res.onSuccess { rec ->
+                        appliedSummaryRecord = rec
+                        wizardStep = 1
+                    }
                 }
             },
-            confirmButton = {
-                Button(onClick = {
-                    val rollOverride = rollInput.toIntOrNull()?.takeIf { it > 0 }
-                    drafts = PromotionEngine.assignSectionsAndRollNumbers(
-                        drafts = drafts,
-                        mode = rollMode,
-                        sectionOverrideByStudentDocId = mapOf(rollTarget.oldStudentDocId to secInput.ifBlank { "A" }),
-                        manualRollByStudentDocId = if (rollOverride != null) mapOf(rollTarget.oldStudentDocId to rollOverride) else emptyMap()
-                    )
-                    rollDialogDraft = null
-                }) { Text(p10Label(hi, "सहेजें", "Save")) }
-            },
-            dismissButton = {
-                TextButton(onClick = { rollDialogDraft = null }) { Text(p10Label(hi, "रद्द करें", "Cancel")) }
-            }
-        )
+            dismissLabel = p10Label(hi, "रद्द करें", "Cancel"),
+            onDismiss = { confirmApplyDialogOpen = false }
+        ) {
+            Text(
+                text = p10Label(
+                    hi,
+                    "नए सत्र के छात्र, बकाया शुल्क और चयनित सेटअप सुरक्षित बैच में लागू होंगे। पिछले सत्र ($fromSession) का कोई रिकॉर्ड नहीं बदलेगा।",
+                    "New-session students, carried-forward dues, and selected setup copies will be applied in safe batches. No record in $fromSession will be altered."
+                ),
+                style = MaterialTheme.typography.bodyMedium,
+                color = colors.textPrimary
+            )
+        }
     }
 
-    // Confirm Apply Dialog
-    if (confirmApplyDialogOpen) {
-        AlertDialog(
-            onDismissRequest = { confirmApplyDialogOpen = false },
-            title = { Text(p10Label(hi, "नया सत्र $newSessionName लागू करें?", "Start Session $newSessionName?")) },
-            text = {
-                Text(
-                    p10Label(
-                        hi,
-                        "नए सत्र के छात्र, बकाया शुल्क और चयनित सेटअप सुरक्षित बैच में लागू होंगे। पिछले सत्र ($fromSession) का कोई रिकॉर्ड नहीं बदलेगा।",
-                        "New-session students, carried-forward dues, and selected setup copies will be applied in safe batches. No record in $fromSession will be altered."
-                    )
-                )
-            },
-            confirmButton = {
-                Button(onClick = {
-                    confirmApplyDialogOpen = false
-                    viewModel.applyNewSessionAndPromotion(
-                        fromSession = fromSession,
-                        toSession = newSessionName,
-                        startDateIso = startDateIso,
-                        endDateIso = endDateIso,
-                        copyOptions = copyOptions,
-                        drafts = drafts,
-                        editedHolidays = editableHolidays
-                    ) { res ->
-                        res.onSuccess { rec ->
-                            appliedSummaryRecord = rec
-                            wizardStep = 1
-                        }
-                    }
-                }) { Text(p10Label(hi, "हाँ, शुरू करें", "Yes, Start Session")) }
-            },
-            dismissButton = {
-                TextButton(onClick = { confirmApplyDialogOpen = false }) { Text(p10Label(hi, "रद्द करें", "Cancel")) }
-            }
-        )
-    }
-
-    // Owner 7-Day Undo Warning Dialog
     val undoTarget = undoDialogTransition
     if (undoTarget != null) {
         val check = viewModel.evaluateUndoForTransition(undoTarget)
-        AlertDialog(
+        GlassDialog(
             onDismissRequest = { undoDialogTransition = null },
-            icon = { Icon(Icons.Default.Warning, contentDescription = null, tint = MaterialTheme.colorScheme.error) },
-            title = { Text(p10Label(hi, "सत्र ${undoTarget.toSession} प्रारंभ वापस लें?", "Undo Session ${undoTarget.toSession} Start?")) },
-            text = {
-                Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                    Text(p10Label(hi, check.reasonHi, check.reasonEn))
-                    if (check.requiresNewDataWarning) {
-                        Text(
-                            text = p10Label(
-                                hi,
-                                "चेतावनी: इस नए सत्र में पहले से दर्ज नया डेटा (${check.guardSummary.warningItemsEn().joinToString(", ")}) सुरक्षित रहेगा और हटाया नहीं जाएगा। केवल विज़ार्ड द्वारा बनाए गए प्रमोटेड छात्र हटाए जाएंगे।",
-                                "Warning: New data already entered in ${undoTarget.toSession} (${check.guardSummary.warningItemsEn().joinToString(", ")}) will NOT be deleted silently — only wizard-created promotion docs are reverted."
-                            ),
-                            color = MaterialTheme.colorScheme.error,
-                            style = MaterialTheme.typography.bodySmall,
-                            fontWeight = FontWeight.SemiBold
-                        )
-                    }
-                }
+            title = p10Label(hi, "सत्र ${undoTarget.toSession} प्रारंभ वापस लें?", "Undo Session ${undoTarget.toSession} Start?"),
+            icon = Icons.Default.Warning,
+            confirmLabel = p10Label(hi, "हाँ, वापस लें", "Yes, Undo"),
+            isDestructiveConfirm = true,
+            onConfirm = {
+                viewModel.undoSessionStartAsOwner(undoTarget)
+                undoDialogTransition = null
             },
-            confirmButton = {
-                Button(
-                    colors = ButtonDefaults.buttonColors(containerColor = MaterialTheme.colorScheme.error),
-                    onClick = {
-                        viewModel.undoSessionStartAsOwner(undoTarget)
-                        undoDialogTransition = null
-                    }
-                ) { Text(p10Label(hi, "हाँ, वापस लें", "Yes, Undo")) }
-            },
-            dismissButton = {
-                TextButton(onClick = { undoDialogTransition = null }) { Text(p10Label(hi, "रद्द करें", "Cancel")) }
+            dismissLabel = p10Label(hi, "रद्द करें", "Cancel"),
+            onDismiss = { undoDialogTransition = null }
+        ) {
+            Text(p10Label(hi, check.reasonHi, check.reasonEn), color = colors.textPrimary)
+            if (check.requiresNewDataWarning) {
+                Text(
+                    text = p10Label(
+                        hi,
+                        "चेतावनी: इस नए सत्र में पहले से दर्ज नया डेटा (${check.guardSummary.warningItemsEn().joinToString(", ")}) सुरक्षित रहेगा और हटाया नहीं जाएगा। केवल विज़ार्ड द्वारा बनाए गए प्रमोटेड छात्र हटाए जाएंगे।",
+                        "Warning: New data already entered in ${undoTarget.toSession} (${check.guardSummary.warningItemsEn().joinToString(", ")}) will NOT be deleted silently — only wizard-created promotion docs are reverted."
+                    ),
+                    color = colors.negativeAmount,
+                    style = MaterialTheme.typography.bodySmall,
+                    fontWeight = FontWeight.SemiBold
+                )
             }
-        )
+        }
     }
 }
 
@@ -1258,7 +1213,12 @@ private fun CopyCheckboxRow(
     ) {
         Checkbox(checked = checked, onCheckedChange = onCheckedChange)
         Spacer(Modifier.width(6.dp))
-        Text(text = label, style = MaterialTheme.typography.bodyMedium, modifier = Modifier.weight(1f))
+        Text(
+            text = label,
+            style = MaterialTheme.typography.bodyMedium,
+            color = AppTheme.colors.textPrimary,
+            modifier = Modifier.weight(1f)
+        )
     }
 }
 
@@ -1269,93 +1229,109 @@ private fun PromotionStudentDraftCard(
     hi: Boolean,
     canEdit: Boolean,
     onSelectDecision: (PromotionDecision) -> Unit,
-    onEditSectionRoll: () -> Unit
+    onEditSectionRoll: () -> Unit,
+    modifier: Modifier = Modifier
 ) {
-    val containerColor = when (draft.decision) {
-        PromotionDecision.NEEDS_REVIEW -> MaterialTheme.colorScheme.errorContainer.copy(alpha = 0.45f)
-        PromotionDecision.DETAINED -> MaterialTheme.colorScheme.tertiaryContainer.copy(alpha = 0.5f)
-        else -> MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.45f)
+    val colors = AppTheme.colors
+    val radii = AppTheme.radii
+    val tint = when (draft.decision) {
+        PromotionDecision.NEEDS_REVIEW -> colors.negativeAmountContainer
+        PromotionDecision.DETAINED -> colors.warningMoneyDueContainer
+        else -> null
     }
-    Card(colors = CardDefaults.cardColors(containerColor = containerColor)) {
-        Column(modifier = Modifier.padding(12.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
-            Row(modifier = Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
-                Column(modifier = Modifier.weight(1f)) {
+    GlassCard(
+        modifier = modifier,
+        intensity = GlassIntensity.Subtle,
+        tintOverride = tint,
+        contentPadding = PaddingValues(12.dp)
+    ) {
+        Row(
+            modifier = Modifier.fillMaxWidth(),
+            verticalAlignment = Alignment.CenterVertically,
+            horizontalArrangement = Arrangement.spacedBy(8.dp)
+        ) {
+            Column(modifier = Modifier.weight(1f)) {
+                AdaptiveTitleText(
+                    text = "${draft.student.name} (${draft.student.className}-${draft.student.section} #${draft.student.rollNo})",
+                    style = MaterialTheme.typography.titleSmall,
+                    color = colors.textPrimary
+                )
+                Text(
+                    text = "Adm: ${draft.student.admNo} • ${p10Label(hi, "वार्षिक", "Annual")}: ${if (draft.hasAnyAnnualMarks) "${String.format(Locale.US, "%.1f", draft.annualPercent)}% (${draft.annualResultStatus.label})" else p10Label(hi, "अंक दर्ज नहीं", "No annual marks")}",
+                    style = MaterialTheme.typography.bodySmall,
+                    color = colors.textSecondary
+                )
+            }
+            if (draft.carriedForwardDueRs > 0) {
+                Surface(
+                    color = colors.warningMoneyDueContainer,
+                    shape = androidx.compose.foundation.shape.RoundedCornerShape(radii.xs)
+                ) {
                     Text(
-                        text = "${draft.student.name} (${draft.student.className}-${draft.student.section} #${draft.student.rollNo})",
-                        style = MaterialTheme.typography.titleSmall,
+                        text = "${p10Label(hi, "बकाया", "Due")} ₹${draft.carriedForwardDueRs}",
+                        style = MaterialTheme.typography.labelSmall,
+                        color = colors.warningMoneyDue,
+                        modifier = Modifier.padding(horizontal = 6.dp, vertical = 3.dp),
                         fontWeight = FontWeight.Bold
                     )
-                    Text(
-                        text = "Adm: ${draft.student.admNo} • ${p10Label(hi, "वार्षिक", "Annual")}: ${if (draft.hasAnyAnnualMarks) "${String.format(Locale.US, "%.1f", draft.annualPercent)}% (${draft.annualResultStatus.label})" else p10Label(hi, "अंक दर्ज नहीं", "No annual marks")}",
-                        style = MaterialTheme.typography.bodySmall,
-                        color = MaterialTheme.colorScheme.onSurfaceVariant
+                }
+            }
+        }
+
+        if (draft.decision.createsNewSessionStudent && draft.toClassName.isNotBlank()) {
+            FlowRow(
+                horizontalArrangement = Arrangement.spacedBy(8.dp),
+                verticalArrangement = Arrangement.spacedBy(4.dp)
+            ) {
+                Text(
+                    text = "→ ${draft.toClassName}-${draft.toSection} (${p10Label(hi, "रोल", "Roll")} #${draft.toRollNo})",
+                    style = MaterialTheme.typography.bodySmall,
+                    fontWeight = FontWeight.SemiBold,
+                    color = colors.primaryAccent,
+                    modifier = Modifier.align(Alignment.CenterVertically)
+                )
+                if (canEdit) {
+                    GlassButton(
+                        text = p10Label(hi, "सेक्शन/रोल बदलें", "Edit Sec/Roll"),
+                        onClick = onEditSectionRoll,
+                        variant = GlassButtonVariant.Text
                     )
                 }
-                if (draft.carriedForwardDueRs > 0) {
-                    Surface(
-                        color = MaterialTheme.colorScheme.errorContainer,
-                        shape = MaterialTheme.shapes.small
-                    ) {
-                        Text(
-                            text = "${p10Label(hi, "बकाया", "Due")} ₹${draft.carriedForwardDueRs}",
-                            style = MaterialTheme.typography.labelSmall,
-                            modifier = Modifier.padding(horizontal = 6.dp, vertical = 3.dp),
-                            fontWeight = FontWeight.Bold
-                        )
-                    }
-                }
             }
+        } else if (draft.decision == PromotionDecision.PASSED_OUT) {
+            Text(
+                text = "→ ${p10Label(hi, "उत्तीर्ण / पूर्व छात्र (Alumni)", "Passed Out / Alumni")}",
+                style = MaterialTheme.typography.bodySmall,
+                color = colors.primaryAccent,
+                fontWeight = FontWeight.SemiBold
+            )
+        }
 
-            if (draft.decision.createsNewSessionStudent && draft.toClassName.isNotBlank()) {
-                Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                    Text(
-                        text = "→ ${draft.toClassName}-${draft.toSection} (${p10Label(hi, "रोल", "Roll")} #${draft.toRollNo})",
-                        style = MaterialTheme.typography.bodySmall,
-                        fontWeight = FontWeight.SemiBold,
-                        color = MaterialTheme.colorScheme.primary
+        if (draft.decision == PromotionDecision.PROMOTED_BY_GRACE && draft.graceRemark.isNotBlank()) {
+            Text(
+                text = "${p10Label(hi, "ग्रेस टिप्पणी", "Grace")}: ${draft.graceRemark} (${draft.graceApprovedByName})",
+                style = MaterialTheme.typography.bodySmall,
+                color = colors.secondaryAccent
+            )
+        }
+
+        if (canEdit) {
+            FlowRow(
+                horizontalArrangement = Arrangement.spacedBy(6.dp),
+                verticalArrangement = Arrangement.spacedBy(6.dp)
+            ) {
+                listOf(
+                    PromotionDecision.PROMOTED,
+                    PromotionDecision.PROMOTED_BY_GRACE,
+                    PromotionDecision.DETAINED,
+                    PromotionDecision.LEFT,
+                    PromotionDecision.PASSED_OUT
+                ).forEach { opt ->
+                    GlassChip(
+                        label = p10Label(hi, opt.labelHi, opt.labelEn),
+                        selected = draft.decision == opt,
+                        onClick = { onSelectDecision(opt) }
                     )
-                    if (canEdit) {
-                        TextButton(onClick = onEditSectionRoll, modifier = Modifier.heightIn(min = 48.dp)) {
-                            Text(p10Label(hi, "सेक्शन/रोल बदलें", "Edit Sec/Roll"))
-                        }
-                    }
-                }
-            } else if (draft.decision == PromotionDecision.PASSED_OUT) {
-                Text(
-                    text = "→ ${p10Label(hi, "उत्तीर्ण / पूर्व छात्र (Alumni)", "Passed Out / Alumni")}",
-                    style = MaterialTheme.typography.bodySmall,
-                    color = MaterialTheme.colorScheme.primary,
-                    fontWeight = FontWeight.SemiBold
-                )
-            }
-
-            if (draft.decision == PromotionDecision.PROMOTED_BY_GRACE && draft.graceRemark.isNotBlank()) {
-                Text(
-                    text = "${p10Label(hi, "ग्रेस टिप्पणी", "Grace")}: ${draft.graceRemark} (${draft.graceApprovedByName})",
-                    style = MaterialTheme.typography.bodySmall,
-                    color = MaterialTheme.colorScheme.tertiary
-                )
-            }
-
-            if (canEdit) {
-                FlowRow(
-                    horizontalArrangement = Arrangement.spacedBy(6.dp),
-                    verticalArrangement = Arrangement.spacedBy(4.dp)
-                ) {
-                    listOf(
-                        PromotionDecision.PROMOTED,
-                        PromotionDecision.PROMOTED_BY_GRACE,
-                        PromotionDecision.DETAINED,
-                        PromotionDecision.LEFT,
-                        PromotionDecision.PASSED_OUT
-                    ).forEach { opt ->
-                        FilterChip(
-                            selected = draft.decision == opt,
-                            onClick = { onSelectDecision(opt) },
-                            label = { Text(p10Label(hi, opt.labelHi, opt.labelEn), maxLines = 1) },
-                            modifier = Modifier.heightIn(min = 48.dp)
-                        )
-                    }
                 }
             }
         }
@@ -1371,16 +1347,10 @@ internal fun BoxNoAccessPhase14(message: String) {
         verticalArrangement = Arrangement.Center,
         horizontalAlignment = Alignment.CenterHorizontally
     ) {
-        Icon(
-            imageVector = Icons.Default.History,
-            contentDescription = null,
-            modifier = Modifier.size(48.dp),
-            tint = MaterialTheme.colorScheme.onSurfaceVariant
-        )
-        Spacer(Modifier.height(12.dp))
-        Text(
-            text = message,
-            style = MaterialTheme.typography.bodyLarge
+        EmptyState(
+            icon = Icons.Default.History,
+            title = "Restricted",
+            message = message
         )
     }
 }

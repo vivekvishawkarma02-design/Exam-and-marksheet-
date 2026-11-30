@@ -17,7 +17,9 @@ import com.example.domain.FeeHeadType
 import com.example.domain.FeeReceiptRecord
 import com.example.domain.OptionalItemSalesRow
 import com.example.domain.PaymentMode
+import com.example.domain.ResolvedDocumentSignatures
 import com.example.domain.SessionMonthCode
+import com.example.domain.SignatureSlot
 import com.example.domain.StudentDueCellBreakdown
 import com.example.domain.StudentDuesListRow
 import com.example.domain.StudentFeeAccountSummary
@@ -28,7 +30,8 @@ import java.util.Locale
 data class FeeReceiptPdfBundle(
     val school: SchoolEntity,
     val receipt: FeeReceiptRecord,
-    val totalStudentRemainingDueAfterReceipt: Int? = null
+    val totalStudentRemainingDueAfterReceipt: Int? = null,
+    val signatures: ResolvedDocumentSignatures? = null
 )
 
 data class StudentDuesSlipPdfBundle(
@@ -73,13 +76,15 @@ data class AdmissionFormPdfBundle(
     val school: SchoolEntity,
     val session: String,
     val student: StudentEntity,
-    val siblingNamesSummary: String = ""
+    val siblingNamesSummary: String = "",
+    val signatures: ResolvedDocumentSignatures? = null
 )
 
 data class StudentIdCardsPdfBundle(
     val school: SchoolEntity,
     val session: String,
-    val students: List<StudentEntity>
+    val students: List<StudentEntity>,
+    val signatures: ResolvedDocumentSignatures? = null
 )
 
 /**
@@ -386,6 +391,28 @@ object Phase9PdfGenerator {
         drawScaledText(canvas, "Computer generated fee receipt • Offline-First Sync", tLeft + 4f, sigY, footP)
         val sigRightP = textPaint(7.2f, COLOR_TEXT, bold = true, align = Paint.Align.RIGHT)
         drawScaledText(canvas, "Cashier / Authorized Signatory", tRight - 4f, sigY, sigRightP)
+
+        val sigs = bundle.signatures
+        if (sigs != null && sigs.printEnabled) {
+            val nonSealSlot = sigs.configuredSlots.firstOrNull { !it.isSeal } ?: SignatureSlot.FEE_CLERK
+            SignaturePdfDrawHelper.drawSignatureAboveLine(
+                canvas = canvas,
+                signatures = sigs,
+                slot = nonSealSlot,
+                anchorX = tRight - 52f,
+                lineY = sigY - 9f,
+                maxWidthPt = 78f,
+                maxHeightPt = 22f,
+                centerAroundX = true
+            )
+            SignaturePdfDrawHelper.drawSchoolSeal(
+                canvas = canvas,
+                signatures = sigs,
+                centerX = (tLeft + tRight) * 0.56f,
+                centerY = sigY - 15f,
+                diameterPt = 34f
+            )
+        }
     }
 
     // =========================================================================
@@ -1309,6 +1336,43 @@ object Phase9PdfGenerator {
 
         canvas.drawLine(right - 165f, sigY, right - 24f, sigY, borderPaint)
         drawScaledText(canvas, "Principal Signature & Seal", right - 152f, sigY + 13f, labelP)
+
+        val sigs = bundle.signatures
+        if (sigs != null && sigs.printEnabled) {
+            if (sigs.hasSlotConfigured(SignatureSlot.FEE_CLERK) || sigs.hasSlotConfigured(SignatureSlot.CUSTOM)) {
+                val clerkSlot = if (sigs.hasSlotConfigured(SignatureSlot.FEE_CLERK)) SignatureSlot.FEE_CLERK else SignatureSlot.CUSTOM
+                SignaturePdfDrawHelper.drawSignatureAboveLine(
+                    canvas = canvas,
+                    signatures = sigs,
+                    slot = clerkSlot,
+                    anchorX = left + 290f,
+                    lineY = sigY,
+                    maxWidthPt = 88f,
+                    maxHeightPt = 28f,
+                    centerAroundX = true
+                )
+            }
+            val rightSlot = sigs.configuredSlots.firstOrNull {
+                !it.isSeal && it != SignatureSlot.FEE_CLERK
+            } ?: SignatureSlot.PRINCIPAL
+            SignaturePdfDrawHelper.drawSignatureAboveLine(
+                canvas = canvas,
+                signatures = sigs,
+                slot = rightSlot,
+                anchorX = right - 94f,
+                lineY = sigY,
+                maxWidthPt = 92f,
+                maxHeightPt = 28f,
+                centerAroundX = true
+            )
+            SignaturePdfDrawHelper.drawSchoolSeal(
+                canvas = canvas,
+                signatures = sigs,
+                centerX = right - 185f,
+                centerY = sigY - 14f,
+                diameterPt = 42f
+            )
+        }
     }
 
     // =========================================================================
@@ -1381,6 +1445,7 @@ object Phase9PdfGenerator {
                 session = st.session.ifBlank { bundle.session },
                 student = st,
                 logoBmp = logoBmp,
+                signatures = bundle.signatures,
                 left = cLeft,
                 top = cTop,
                 width = cardW,
@@ -1397,6 +1462,7 @@ object Phase9PdfGenerator {
         session: String,
         student: StudentEntity,
         logoBmp: Bitmap?,
+        signatures: ResolvedDocumentSignatures?,
         left: Float,
         top: Float,
         width: Float,
@@ -1500,6 +1566,28 @@ object Phase9PdfGenerator {
         val footRightP = textPaint(6.2f, COLOR_BAND, bold = true, align = Paint.Align.RIGHT)
         drawScaledText(canvas, if (student.usesTransport) "TRANSPORT PASS" else "REGULAR STUDENT", left + 8f, bottom - 5f, footLeftP)
         drawScaledText(canvas, "Principal Signatory", right - 8f, bottom - 5f, footRightP)
+
+        if (signatures != null && signatures.printEnabled) {
+            val idSlot = signatures.configuredSlots.firstOrNull { !it.isSeal } ?: SignatureSlot.PRINCIPAL
+            SignaturePdfDrawHelper.drawSignatureAboveLine(
+                canvas = canvas,
+                signatures = signatures,
+                slot = idSlot,
+                anchorX = right - 38f,
+                lineY = footTop - 0.5f,
+                maxWidthPt = 52f,
+                maxHeightPt = 15f,
+                centerAroundX = true,
+                verticalGapAboveLinePt = 0.5f
+            )
+            SignaturePdfDrawHelper.drawSchoolSeal(
+                canvas = canvas,
+                signatures = signatures,
+                centerX = right - 78f,
+                centerY = footTop - 8f,
+                diameterPt = 20f
+            )
+        }
     }
 
     // =========================================================================

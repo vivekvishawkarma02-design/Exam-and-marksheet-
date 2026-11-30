@@ -20,6 +20,7 @@ import com.example.domain.Phase10AccessEvaluator
 import com.example.domain.Phase11AccessEvaluator
 import com.example.domain.Phase6DateUtils
 import com.example.domain.SeatingAllocationMode
+import com.example.domain.SignatureDocumentType
 import com.example.domain.StockEngine
 import com.example.domain.StockTransactionRecord
 import com.example.domain.StockTransactionType
@@ -491,20 +492,54 @@ fun SchoolViewModel.generateExamTimetablePdf(exam: ExamScheduleRecord, className
 fun SchoolViewModel.generateClassAdmitCardsPdf(
     exam: ExamScheduleRecord,
     className: String,
-    printableStudents: List<AdmitCardStudentItem>
+    printableStudents: List<AdmitCardStudentItem>,
+    printSignaturesOverride: Boolean? = null
 ) {
     if (printableStudents.isEmpty()) {
         emitMessage("No eligible students to print admit cards.")
         return
     }
     val state = uiState.value
-    val schoolLongId = state.schoolRecordsByDocId[exam.schoolId]?.stableId ?: state.activeSchool.id
+    val schoolDocId = exam.schoolId.ifBlank { state.activeSchoolDocId }
+    val schoolLongId = state.schoolRecordsByDocId[schoolDocId]?.stableId ?: state.activeSchool.id
     val school = state.schoolById(schoolLongId) ?: state.activeSchool
-    val bundle = AdmitCardsPdfBundle(school = school, exam = exam, className = className, items = printableStudents)
+    val firstSection = printableStudents.firstOrNull()?.student?.section ?: "A"
+    val today = Phase6DateUtils.todayIso()
+    val sigSummary = state.resolveDocumentSignaturesForPrint(
+        documentType = SignatureDocumentType.ADMIT_CARD,
+        documentDateIso = today,
+        schoolDocId = schoolDocId,
+        className = className,
+        section = firstSection,
+        printEnabledOverride = printSignaturesOverride,
+        decodeBitmaps = false
+    )
     launchPhase9PdfJob(
         title = "Admit Cards • ${exam.title} (Class $className, ${printableStudents.size} students)",
-        sizeLabel = "A4 Portrait (2/page)"
+        sizeLabel = "A4 Portrait (2/page)",
+        supportsSignatureToggle = true,
+        printSignaturesEnabled = sigSummary.printEnabled,
+        signatureSummaryLine = sigSummary.summaryLine(state.phase10HindiLabels),
+        onTogglePrintSignatures = { enabled ->
+            generateClassAdmitCardsPdf(exam, className, printableStudents, printSignaturesOverride = enabled)
+        }
     ) {
+        val resolvedSigs = state.resolveDocumentSignaturesForPrint(
+            documentType = SignatureDocumentType.ADMIT_CARD,
+            documentDateIso = today,
+            schoolDocId = schoolDocId,
+            className = className,
+            section = firstSection,
+            printEnabledOverride = printSignaturesOverride,
+            decodeBitmaps = true
+        )
+        val bundle = AdmitCardsPdfBundle(
+            school = school,
+            exam = exam,
+            className = className,
+            items = printableStudents,
+            signatures = resolvedSigs
+        )
         Phase11PdfGenerator.generateAdmitCardsPdf(appContext, bundle)
     }
 }

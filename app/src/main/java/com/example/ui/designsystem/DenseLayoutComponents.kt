@@ -1,6 +1,7 @@
 package com.example.ui.designsystem
 
 import androidx.compose.animation.AnimatedVisibility
+import androidx.compose.animation.core.FastOutSlowInEasing
 import androidx.compose.animation.expandVertically
 import androidx.compose.animation.fadeIn
 import androidx.compose.animation.fadeOut
@@ -340,12 +341,28 @@ fun CollapsibleGlassSection(
         val enterTransition = if (motion.reduceMotion) {
             androidx.compose.animation.EnterTransition.None
         } else {
-            fadeIn(tween(motion.durationOrZero(180))) + expandVertically(tween(motion.durationOrZero(200)))
+            val fadeSpec = tween<Float>(
+                durationMillis = motion.collapseFadeDurationMs(),
+                easing = FastOutSlowInEasing
+            )
+            val sizeSpec = tween<androidx.compose.ui.unit.IntSize>(
+                durationMillis = motion.collapseExpandDurationMs(),
+                easing = FastOutSlowInEasing
+            )
+            fadeIn(fadeSpec) + expandVertically(sizeSpec)
         }
         val exitTransition = if (motion.reduceMotion) {
             androidx.compose.animation.ExitTransition.None
         } else {
-            fadeOut(tween(motion.durationOrZero(150))) + shrinkVertically(tween(motion.durationOrZero(180)))
+            val fadeSpec = tween<Float>(
+                durationMillis = motion.collapseFadeDurationMs(),
+                easing = FastOutSlowInEasing
+            )
+            val sizeSpec = tween<androidx.compose.ui.unit.IntSize>(
+                durationMillis = motion.collapseExpandDurationMs(),
+                easing = FastOutSlowInEasing
+            )
+            fadeOut(fadeSpec) + shrinkVertically(sizeSpec)
         }
 
         AnimatedVisibility(

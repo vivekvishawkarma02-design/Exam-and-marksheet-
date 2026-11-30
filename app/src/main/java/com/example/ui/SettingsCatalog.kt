@@ -250,7 +250,8 @@ enum class SettingsJumpAction {
     OPEN_REMARK_CATEGORIES,
     OPEN_BIRTHDAY_SETTINGS,
     OPEN_ZIP_BACKUP_EXPORT,
-    OPEN_SUBSCRIPTION
+    OPEN_SUBSCRIPTION,
+    OPEN_SIGNATURES_AND_SEAL
 }
 
 data class SettingsEntryMeta(
@@ -304,6 +305,23 @@ object SettingsCatalog {
             testTag = "settings_entry_manage_schools_profile",
             icon = Icons.Default.School,
             action = SettingsJumpAction.OPEN_SCHOOLS
+        ),
+        SettingsEntryMeta(
+            id = "school_signatures_and_seal",
+            group = SettingsGroupId.SCHOOL_PROFILE,
+            titleEn = "Signatures & Seal",
+            titleHi = "हस्ताक्षर और स्कूल मुहर",
+            helperEn = "Upload principal, fee clerk, exam in-charge, class teacher signatures and school seal once to print on documents.",
+            helperHi = "प्रधानाचार्य, शुल्क लिपिक, परीक्षा प्रभारी, कक्षा शिक्षक के हस्ताक्षर और स्कूल मुहर अपलोड करें व दस्तावेज़ प्रिंट नियम सेट करें।",
+            keywordsEn = "signatures school seal stamp principal class teacher fee clerk report card receipt tc certificate",
+            keywordsHi = "हस्ताक्षर स्कूल मुहर स्टाम्प प्रधानाचार्य कक्षा शिक्षक रसीद प्रमाणपत्र",
+            controllingModule = AppModule.SETTINGS,
+            isScatteredConfigLink = false,
+            testTag = "settings_entry_signatures_and_seal",
+            icon = Icons.Default.EditNote,
+            action = SettingsJumpAction.OPEN_SIGNATURES_AND_SEAL,
+            canAccess = { it.canView(AppModule.SETTINGS) || it.isAdmin },
+            canEdit = { it.canManageSignatures }
         ),
 
         // ==================== GROUP 2: ACADEMIC YEAR ====================

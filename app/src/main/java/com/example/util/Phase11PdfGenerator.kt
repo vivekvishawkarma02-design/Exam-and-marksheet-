@@ -44,7 +44,8 @@ data class AdmitCardsPdfBundle(
     val school: SchoolEntity,
     val exam: ExamScheduleRecord,
     val className: String,
-    val items: List<AdmitCardStudentItem>
+    val items: List<AdmitCardStudentItem>,
+    val signatures: com.example.domain.ResolvedDocumentSignatures? = null
 )
 
 data class RoomSeatingPdfBundle(
@@ -212,7 +213,7 @@ object Phase11PdfGenerator {
         try {
             pairs.forEachIndexed { idx, pair ->
                 val page = pdf.startPage(PdfDocument.PageInfo.Builder(A4_W, A4_H, idx + 1).create())
-                drawAdmitCardPage(page.canvas, bundle.school, bundle.exam, pair)
+                drawAdmitCardPage(page.canvas, bundle.school, bundle.exam, pair, bundle.signatures)
                 pdf.finishPage(page)
             }
             FileOutputStream(outFile).use { pdf.writeTo(it) }
@@ -230,7 +231,7 @@ object Phase11PdfGenerator {
             canvas.drawColor(Color.WHITE)
             canvas.save()
             canvas.scale(scale.toFloat(), scale.toFloat())
-            drawAdmitCardPage(canvas, bundle.school, bundle.exam, pair)
+            drawAdmitCardPage(canvas, bundle.school, bundle.exam, pair, bundle.signatures)
             canvas.restore()
             bmp
         }
@@ -240,14 +241,15 @@ object Phase11PdfGenerator {
         canvas: Canvas,
         school: SchoolEntity,
         exam: ExamScheduleRecord,
-        pair: List<AdmitCardStudentItem>
+        pair: List<AdmitCardStudentItem>,
+        signatures: com.example.domain.ResolvedDocumentSignatures? = null
     ) {
         val cardTop1 = 18f
         val cardH = 392f
         val cardTop2 = 432f
 
         if (pair.isNotEmpty()) {
-            drawSingleAdmitCard(canvas, school, exam, pair[0], cardTop1, cardH)
+            drawSingleAdmitCard(canvas, school, exam, pair[0], cardTop1, cardH, signatures)
         }
         // Dashed cut line in middle
         val dashPaint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
@@ -260,7 +262,7 @@ object Phase11PdfGenerator {
         drawScaledText(canvas, "✂ CUT HERE", A4_W / 2f, 419f, makeTextPaint(7f, COLOR_MUTED, align = Paint.Align.CENTER))
 
         if (pair.size > 1) {
-            drawSingleAdmitCard(canvas, school, exam, pair[1], cardTop2, cardH)
+            drawSingleAdmitCard(canvas, school, exam, pair[1], cardTop2, cardH, signatures)
         }
     }
 
@@ -270,7 +272,8 @@ object Phase11PdfGenerator {
         exam: ExamScheduleRecord,
         item: AdmitCardStudentItem,
         topY: Float,
-        cardH: Float
+        cardH: Float,
+        signatures: com.example.domain.ResolvedDocumentSignatures? = null
     ) {
         val left = 20f
         val right = A4_W - 20f
@@ -420,12 +423,46 @@ object Phase11PdfGenerator {
         drawScaledText(canvas, truncateText("Note: $firstInstr", 92), left + 10f, instrY, makeTextPaint(7.2f, COLOR_MUTED))
 
         val linePaint = Paint().apply { color = COLOR_BORDER; strokeWidth = 0.7f }
+        SignaturePdfDrawHelper.drawSignatureAboveLine(
+            canvas = canvas,
+            signatures = signatures,
+            slot = com.example.domain.SignatureSlot.CLASS_TEACHER,
+            anchorX = left + 70f,
+            lineY = sigY - 11f,
+            maxWidthPt = 100f,
+            maxHeightPt = 20f
+        )
         canvas.drawLine(left + 14f, sigY - 11f, left + 125f, sigY - 11f, linePaint)
         drawScaledText(canvas, "Class Teacher", left + 70f, sigY, makeTextPaint(7.8f, COLOR_TEXT, bold = true, align = Paint.Align.CENTER))
 
+        SignaturePdfDrawHelper.drawSignatureAboveLine(
+            canvas = canvas,
+            signatures = signatures,
+            slot = com.example.domain.SignatureSlot.EXAM_INCHARGE,
+            anchorX = left + cardW / 2f,
+            lineY = sigY - 11f,
+            maxWidthPt = 100f,
+            maxHeightPt = 20f
+        )
         canvas.drawLine(left + cardW / 2f - 55f, sigY - 11f, left + cardW / 2f + 55f, sigY - 11f, linePaint)
         drawScaledText(canvas, "Exam Controller", left + cardW / 2f, sigY, makeTextPaint(7.8f, COLOR_TEXT, bold = true, align = Paint.Align.CENTER))
 
+        SignaturePdfDrawHelper.drawSignatureAboveLine(
+            canvas = canvas,
+            signatures = signatures,
+            slot = com.example.domain.SignatureSlot.PRINCIPAL,
+            anchorX = right - 70f,
+            lineY = sigY - 11f,
+            maxWidthPt = 100f,
+            maxHeightPt = 20f
+        )
+        SignaturePdfDrawHelper.drawSchoolSeal(
+            canvas = canvas,
+            signatures = signatures,
+            centerX = right - 148f,
+            centerY = sigY - 18f,
+            diameterPt = 30f
+        )
         canvas.drawLine(right - 125f, sigY - 11f, right - 14f, sigY - 11f, linePaint)
         drawScaledText(canvas, "Principal Signature", right - 70f, sigY, makeTextPaint(7.8f, COLOR_TEXT, bold = true, align = Paint.Align.CENTER))
     }

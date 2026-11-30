@@ -1,13 +1,11 @@
 package com.example.ui
 
 import androidx.activity.compose.BackHandler
-import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
-import androidx.compose.foundation.layout.ExperimentalLayoutApi
-import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
@@ -15,34 +13,22 @@ import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
-import androidx.compose.foundation.layout.size
-import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.rememberScrollState
-import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.ArrowBack
+import androidx.compose.material.icons.automirrored.filled.KeyboardArrowRight
 import androidx.compose.material.icons.filled.Clear
 import androidx.compose.material.icons.filled.DeleteOutline
 import androidx.compose.material.icons.filled.Gavel
 import androidx.compose.material.icons.filled.HelpOutline
-import androidx.compose.material.icons.filled.Info
-import androidx.compose.material.icons.filled.Palette
 import androidx.compose.material.icons.filled.PrivacyTip
 import androidx.compose.material.icons.filled.Search
-import androidx.compose.material3.AlertDialog
-import androidx.compose.material3.Button
-import androidx.compose.material3.Card
-import androidx.compose.material3.CardDefaults
-import androidx.compose.material3.FilterChip
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.OutlinedButton
-import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.RadioButton
 import androidx.compose.material3.Text
-import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
@@ -57,8 +43,8 @@ import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextDecoration
+import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
-import com.example.BuildConfig
 import com.example.R
 import com.example.data.LegacyBackupPayload
 import com.example.data.LegacyImportTarget
@@ -480,100 +466,110 @@ internal fun LegacyBackupMigrationDialog(
     }
 }
 
-@OptIn(ExperimentalLayoutApi::class)
+@Suppress("UNUSED_PARAMETER")
 @Composable
 fun SettingsAboutAndLegalCard(
-    versionName: String,
-    versionCode: Int,
+    versionName: String = "",
+    versionCode: Int = 0,
     onOpenLegalDoc: (LegalDocType) -> Unit,
     modifier: Modifier = Modifier
 ) {
     val colors = AppTheme.colors
+    val spacing = AppTheme.spacing
+    val uriHandler = LocalUriHandler.current
+
     GlassCard(
         modifier = modifier
             .fillMaxWidth()
             .testTag("settings_about_card")
     ) {
-        Row(
-            verticalAlignment = Alignment.CenterVertically,
-            horizontalArrangement = Arrangement.spacedBy(8.dp)
-        ) {
-            Icon(
-                imageVector = Icons.Default.Info,
-                contentDescription = null,
-                tint = colors.primaryAccent
-            )
-            Column(modifier = Modifier.weight(1f)) {
-                AdaptiveTitleText(
-                    text = "About ${stringResource(R.string.app_name)}",
-                    style = MaterialTheme.typography.titleMedium,
-                    color = colors.primaryAccent
-                )
-                Text(
-                    text = "Version $versionName (Build $versionCode)",
-                    style = MaterialTheme.typography.bodySmall,
-                    color = colors.textSecondary,
-                    modifier = Modifier.testTag("settings_about_version_text")
-                )
-            }
-        }
+        AdaptiveTitleText(
+            text = stringResource(R.string.app_name),
+            style = MaterialTheme.typography.titleMedium,
+            color = colors.textPrimary,
+            modifier = Modifier
+                .fillMaxWidth()
+                .testTag("settings_about_app_name")
+        )
 
-        val uriHandler = LocalUriHandler.current
-        Column(verticalArrangement = Arrangement.spacedBy(2.dp)) {
+        Box(
+            modifier = Modifier
+                .fillMaxWidth()
+                .heightIn(min = 48.dp)
+                .clickable {
+                    runCatching {
+                        uriHandler.openUri("mailto:${LegalConfig.CONTACT_EMAIL_PLACEHOLDER}")
+                    }
+                }
+                .testTag("settings_about_contact_email_link"),
+            contentAlignment = Alignment.CenterStart
+        ) {
             Text(
-                text = "Support contact: ${LegalConfig.CONTACT_EMAIL_PLACEHOLDER}",
+                text = LegalConfig.CONTACT_EMAIL_PLACEHOLDER,
                 style = MaterialTheme.typography.bodySmall.copy(
                     textDecoration = TextDecoration.Underline
                 ),
                 color = colors.primaryAccent,
-                modifier = Modifier
-                    .heightIn(min = 48.dp)
-                    .testTag("settings_about_contact_email_link")
-                    .clickable {
-                        runCatching {
-                            uriHandler.openUri("mailto:${LegalConfig.CONTACT_EMAIL_PLACEHOLDER}")
-                        }
-                    }
-                    .padding(vertical = 12.dp)
-            )
-            Text(
-                text = "Last updated: ${LegalConfig.LAST_UPDATED_EN} (${LegalConfig.LAST_UPDATED_HI})",
-                style = MaterialTheme.typography.labelSmall,
-                color = colors.textSecondary
+                maxLines = 1,
+                softWrap = false,
+                overflow = TextOverflow.Ellipsis
             )
         }
 
-        FlowRow(
+        Column(
             modifier = Modifier.fillMaxWidth(),
-            horizontalArrangement = Arrangement.spacedBy(8.dp),
-            verticalArrangement = Arrangement.spacedBy(8.dp)
+            verticalArrangement = Arrangement.spacedBy(spacing.sm)
         ) {
-            GlassButton(
-                text = "Privacy Policy",
-                onClick = { onOpenLegalDoc(LegalDocType.PRIVACY_POLICY) },
-                variant = GlassButtonVariant.Secondary,
+            GlassListItem(
+                headline = "Privacy Policy",
                 leadingIcon = Icons.Default.PrivacyTip,
+                trailingContent = {
+                    Icon(
+                        imageVector = Icons.AutoMirrored.Filled.KeyboardArrowRight,
+                        contentDescription = null,
+                        tint = colors.textSecondary
+                    )
+                },
+                onClick = { onOpenLegalDoc(LegalDocType.PRIVACY_POLICY) },
                 modifier = Modifier.testTag("settings_about_privacy_button")
             )
-            GlassButton(
-                text = "Support & Help",
-                onClick = { onOpenLegalDoc(LegalDocType.SUPPORT) },
-                variant = GlassButtonVariant.Secondary,
+            GlassListItem(
+                headline = "Support & Help",
                 leadingIcon = Icons.Default.HelpOutline,
+                trailingContent = {
+                    Icon(
+                        imageVector = Icons.AutoMirrored.Filled.KeyboardArrowRight,
+                        contentDescription = null,
+                        tint = colors.textSecondary
+                    )
+                },
+                onClick = { onOpenLegalDoc(LegalDocType.SUPPORT) },
                 modifier = Modifier.testTag("settings_about_support_button")
             )
-            GlassButton(
-                text = "Terms",
-                onClick = { onOpenLegalDoc(LegalDocType.TERMS_OF_SERVICE) },
-                variant = GlassButtonVariant.Secondary,
+            GlassListItem(
+                headline = "Terms of Service",
                 leadingIcon = Icons.Default.Gavel,
+                trailingContent = {
+                    Icon(
+                        imageVector = Icons.AutoMirrored.Filled.KeyboardArrowRight,
+                        contentDescription = null,
+                        tint = colors.textSecondary
+                    )
+                },
+                onClick = { onOpenLegalDoc(LegalDocType.TERMS_OF_SERVICE) },
                 modifier = Modifier.testTag("settings_about_terms_button")
             )
-            GlassButton(
-                text = "Delete Account Info",
-                onClick = { onOpenLegalDoc(LegalDocType.DELETE_ACCOUNT) },
-                variant = GlassButtonVariant.Secondary,
+            GlassListItem(
+                headline = "Delete Account Info",
                 leadingIcon = Icons.Default.DeleteOutline,
+                trailingContent = {
+                    Icon(
+                        imageVector = Icons.AutoMirrored.Filled.KeyboardArrowRight,
+                        contentDescription = null,
+                        tint = colors.textSecondary
+                    )
+                },
+                onClick = { onOpenLegalDoc(LegalDocType.DELETE_ACCOUNT) },
                 modifier = Modifier.testTag("settings_about_delete_account_button")
             )
         }

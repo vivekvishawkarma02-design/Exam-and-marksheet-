@@ -20,6 +20,7 @@ import com.example.domain.PaymentMode
 import com.example.domain.Phase10AccessEvaluator
 import com.example.domain.Phase6DateUtils
 import com.example.domain.SchoolCertificateRecord
+import com.example.domain.SignatureDocumentType
 import com.example.util.CashBookCategoryExpensePdfBundle
 import com.example.util.CashBookDayBookPdfBundle
 import com.example.util.CashBookMonthSummaryPdfBundle
@@ -197,15 +198,53 @@ fun SchoolViewModel.markStudentLeftAfterTc(
     }
 }
 
-fun SchoolViewModel.generateCertificateA4Pdf(cert: SchoolCertificateRecord) {
+fun SchoolViewModel.generateCertificateA4Pdf(
+    cert: SchoolCertificateRecord,
+    printSignaturesOverride: Boolean? = null
+) {
     val state = uiState.value
-    val schoolLongId = state.schoolRecordsByDocId[cert.schoolId]?.stableId ?: state.activeSchool.id
+    val schoolDocId = cert.schoolId.ifBlank { state.activeSchoolDocId }
+    val schoolLongId = state.schoolRecordsByDocId[schoolDocId]?.stableId ?: state.activeSchool.id
     val school = state.schoolById(schoolLongId) ?: state.activeSchool
-    val bundle = CertificatePdfBundle(school = school, certificate = cert)
+    val sigDocType = if (cert.certificateType == CertificateType.TC) {
+        SignatureDocumentType.TRANSFER_CERTIFICATE
+    } else {
+        SignatureDocumentType.CERTIFICATE_GENERAL
+    }
+    val docDate = cert.issueDateIso.ifBlank { Phase6DateUtils.todayIso() }
+    val sigSummary = state.resolveDocumentSignaturesForPrint(
+        documentType = sigDocType,
+        documentDateIso = docDate,
+        schoolDocId = schoolDocId,
+        className = cert.className,
+        section = cert.section,
+        printEnabledOverride = printSignaturesOverride,
+        decodeBitmaps = false
+    )
     launchPhase9PdfJob(
         title = "${cert.certificateType.englishTitle} • ${cert.certificateNumber}",
-        sizeLabel = "A4 Portrait"
+        sizeLabel = "A4 Portrait",
+        supportsSignatureToggle = true,
+        printSignaturesEnabled = sigSummary.printEnabled,
+        signatureSummaryLine = sigSummary.summaryLine(state.phase10HindiLabels),
+        onTogglePrintSignatures = { enabled ->
+            generateCertificateA4Pdf(cert, printSignaturesOverride = enabled)
+        }
     ) {
+        val resolvedSigs = state.resolveDocumentSignaturesForPrint(
+            documentType = sigDocType,
+            documentDateIso = docDate,
+            schoolDocId = schoolDocId,
+            className = cert.className,
+            section = cert.section,
+            printEnabledOverride = printSignaturesOverride,
+            decodeBitmaps = true
+        )
+        val bundle = CertificatePdfBundle(
+            school = school,
+            certificate = cert,
+            signatures = resolvedSigs
+        )
         Phase10PdfGenerator.generateCertificatePdf(appContext, bundle)
     }
 }

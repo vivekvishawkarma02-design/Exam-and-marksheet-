@@ -8,12 +8,12 @@ import androidx.compose.foundation.gestures.detectTransformGestures
 import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.ExperimentalLayoutApi
 import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
-import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
@@ -28,36 +28,29 @@ import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.automirrored.filled.ArrowBack
 import androidx.compose.material.icons.automirrored.filled.Undo
+import androidx.compose.material.icons.filled.Add
 import androidx.compose.material.icons.filled.AutoAwesome
 import androidx.compose.material.icons.filled.CheckCircle
 import androidx.compose.material.icons.filled.Close
 import androidx.compose.material.icons.filled.ContentCopy
 import androidx.compose.material.icons.filled.DeleteOutline
 import androidx.compose.material.icons.filled.ErrorOutline
+import androidx.compose.material.icons.filled.GridView
 import androidx.compose.material.icons.filled.Lock
 import androidx.compose.material.icons.filled.LockOpen
 import androidx.compose.material.icons.filled.Print
+import androidx.compose.material.icons.filled.ViewAgenda
 import androidx.compose.material.icons.filled.WarningAmber
 import androidx.compose.material.icons.filled.ZoomIn
 import androidx.compose.material.icons.filled.ZoomOut
-import androidx.compose.material3.AlertDialog
-import androidx.compose.material3.Button
-import androidx.compose.material3.ButtonDefaults
-import androidx.compose.material3.Card
-import androidx.compose.material3.CardDefaults
 import androidx.compose.material3.Checkbox
-import androidx.compose.material3.FilterChip
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.OutlinedButton
-import androidx.compose.material3.ScrollableTabRow
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Switch
-import androidx.compose.material3.Tab
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.material3.minimumInteractiveComponentSize
@@ -71,8 +64,8 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
-import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.input.pointer.pointerInput
+import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
@@ -89,16 +82,25 @@ import com.example.domain.TeacherSlotAvailability
 import com.example.domain.TimetableCell
 import com.example.domain.TimetableConflictNotice
 import com.example.domain.TimetableEngine
-import com.example.domain.TimetableGridRow
 import com.example.domain.TimetableHardConflict
-import com.example.ui.theme.AbsentAmber
-import com.example.ui.theme.AbsentAmberContainer
-import com.example.ui.theme.FailRed
-import com.example.ui.theme.FailRedContainer
-import com.example.ui.theme.NavyPrimary
-import com.example.ui.theme.PassGreen
-import com.example.ui.theme.PassGreenContainer
-import com.example.ui.theme.SurfaceMist
+import com.example.ui.designsystem.AdaptiveActionItem
+import com.example.ui.designsystem.AdaptiveActionRow
+import com.example.ui.designsystem.AdaptiveLayoutRules
+import com.example.ui.designsystem.AdaptiveTitleText
+import com.example.ui.designsystem.AppIcons
+import com.example.ui.designsystem.CollapsibleGlassSection
+import com.example.ui.designsystem.EmptyState
+import com.example.ui.designsystem.GlassBackdropCanvas
+import com.example.ui.designsystem.GlassButton
+import com.example.ui.designsystem.GlassButtonVariant
+import com.example.ui.designsystem.GlassCard
+import com.example.ui.designsystem.GlassChip
+import com.example.ui.designsystem.GlassDialog
+import com.example.ui.designsystem.GlassIntensity
+import com.example.ui.designsystem.GlassScrollableTabStrip
+import com.example.ui.designsystem.GlassSurface
+import com.example.ui.designsystem.GlassTopBar
+import com.example.ui.theme.AppTheme
 
 private enum class TimetableTab(val label: String, val tag: String) {
     CLASS("Class", "tt_tab_class"),
@@ -128,6 +130,9 @@ fun TimetableScreen(
     onInitialJumpConsumed: () -> Unit = {},
     modifier: Modifier = Modifier
 ) {
+    val colors = AppTheme.colors
+    val radii = AppTheme.radii
+    val fontScale = LocalDensity.current.fontScale
     val canEdit = uiState.canEdit(AppModule.TIMETABLE)
     val pdfState by viewModel.timetablePdfState.collectAsStateWithLifecycle()
     val autoGenProgress by viewModel.autoGenerateProgress.collectAsStateWithLifecycle()
@@ -151,7 +156,6 @@ fun TimetableScreen(
         }
     }
 
-    // School / Class / Section / Teacher selection scoped for Timetable
     val accessibleSchools = remember(uiState.activeSchools) { uiState.activeSchools }
     var selectedSchoolDocId by remember(uiState.activeSchoolDocId) {
         mutableStateOf(
@@ -215,7 +219,6 @@ fun TimetableScreen(
         }
     }
 
-    // Live Post-Sync Clash Report across ALL schools of the org for this session
     val allClashes = remember(
         uiState.activeSessionTimetableCells,
         uiState.teachers,
@@ -262,102 +265,72 @@ fun TimetableScreen(
         }
     }
 
-    Column(
-        modifier = modifier
-            .fillMaxSize()
-            .background(MaterialTheme.colorScheme.background)
-    ) {
-        // Top Header Bar
-        Surface(
-            color = MaterialTheme.colorScheme.surface,
-            tonalElevation = 1.dp,
-            shadowElevation = 1.dp
-        ) {
-            Column {
-                Row(
-                    modifier = Modifier
-                        .fillMaxWidth()
-                        .padding(horizontal = 8.dp, vertical = 6.dp),
-                    verticalAlignment = Alignment.CenterVertically
-                ) {
-                    IconButton(
-                        onClick = onBack,
-                        modifier = Modifier.testTag("tt_back_button")
-                    ) {
-                        Icon(
-                            imageVector = Icons.AutoMirrored.Filled.ArrowBack,
-                            contentDescription = "Back"
-                        )
-                    }
-                    Column(modifier = Modifier.weight(1f)) {
-                        Text(
-                            text = "Timetable",
-                            style = MaterialTheme.typography.titleLarge,
-                            color = MaterialTheme.colorScheme.primary,
-                            maxLines = 1,
-                            overflow = TextOverflow.Ellipsis
-                        )
-                        Text(
-                            text = "Session ${uiState.filter.session} • ${if (canEdit) "Edit mode" else "View only"}",
-                            style = MaterialTheme.typography.labelSmall,
-                            color = MaterialTheme.colorScheme.onSurfaceVariant,
-                            maxLines = 1,
-                            overflow = TextOverflow.Ellipsis
-                        )
-                    }
+    GlassBackdropCanvas(modifier = modifier.fillMaxSize()) {
+        BoxWithConstraints(modifier = Modifier.fillMaxSize()) {
+            val isTightHeader = AdaptiveLayoutRules.isTightLayout(maxWidth, fontScale)
 
-                    // Clash Report Badge Button
-                    Surface(
-                        shape = RoundedCornerShape(20.dp),
-                        color = if (allClashes.isNotEmpty()) FailRedContainer else PassGreenContainer,
-                        border = BorderStroke(
-                            1.dp,
-                            if (allClashes.isNotEmpty()) FailRed.copy(alpha = 0.55f) else PassGreen.copy(alpha = 0.45f)
-                        ),
-                        modifier = Modifier
-                            .minimumInteractiveComponentSize()
-                            .testTag("tt_clash_report_button")
-                            .clickable { showClashReportDialog = true }
-                    ) {
-                        Row(
-                            modifier = Modifier.padding(horizontal = 10.dp, vertical = 6.dp),
-                            verticalAlignment = Alignment.CenterVertically,
-                            horizontalArrangement = Arrangement.spacedBy(4.dp)
+            Column(modifier = Modifier.fillMaxSize()) {
+                GlassTopBar(
+                    title = "Timetable",
+                    subtitle = "Session ${uiState.filter.session} • ${if (canEdit) "Edit mode" else "View only"}",
+                    onNavigationClick = onBack,
+                    backTestTag = "tt_back_button",
+                    applyStatusBarInsets = false,
+                    actions = {
+                        if (!isTightHeader) {
+                            ClashReportBadgePill(
+                                clashCount = allClashes.size,
+                                onClick = { showClashReportDialog = true },
+                                modifier = Modifier.testTag("tt_clash_report_button")
+                            )
+                        }
+                        IconButton(
+                            onClick = { showPrintHubDialog = true },
+                            modifier = Modifier
+                                .minimumInteractiveComponentSize()
+                                .testTag("tt_print_button")
                         ) {
                             Icon(
-                                imageVector = if (allClashes.isNotEmpty()) Icons.Default.WarningAmber else Icons.Default.CheckCircle,
-                                contentDescription = "Clash report",
-                                tint = if (allClashes.isNotEmpty()) FailRed else PassGreen,
-                                modifier = Modifier.size(16.dp)
-                            )
-                            Text(
-                                text = if (allClashes.isNotEmpty()) "${allClashes.size} Clash${if (allClashes.size > 1) "es" else ""}" else "0 Clashes",
-                                style = MaterialTheme.typography.labelSmall,
-                                fontWeight = FontWeight.Bold,
-                                color = if (allClashes.isNotEmpty()) FailRed else PassGreen
+                                imageVector = Icons.Default.Print,
+                                contentDescription = "Print or export timetable PDF",
+                                tint = colors.primaryAccent
                             )
                         }
                     }
+                )
 
-                    Spacer(modifier = Modifier.width(4.dp))
-
-                    // Print / Export PDF Hub Button
-                    IconButton(
-                        onClick = { showPrintHubDialog = true },
-                        modifier = Modifier.testTag("tt_print_button")
+                if (isTightHeader) {
+                    GlassSurface(
+                        shape = RoundedCornerShape(0.dp),
+                        intensity = GlassIntensity.Regular,
+                        modifier = Modifier.fillMaxWidth()
                     ) {
-                        Icon(
-                            imageVector = Icons.Default.Print,
-                            contentDescription = "Print or export timetable PDF",
-                            tint = MaterialTheme.colorScheme.primary
-                        )
+                        Row(
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .padding(horizontal = 12.dp, vertical = 6.dp),
+                            verticalAlignment = Alignment.CenterVertically,
+                            horizontalArrangement = Arrangement.SpaceBetween
+                        ) {
+                            Text(
+                                text = "Conflict Check",
+                                style = MaterialTheme.typography.labelMedium,
+                                color = colors.textSecondary
+                            )
+                            ClashReportBadgePill(
+                                clashCount = allClashes.size,
+                                onClick = { showClashReportDialog = true },
+                                modifier = Modifier.testTag("tt_clash_report_button")
+                            )
+                        }
                     }
                 }
 
-                // Latest-edit-wins notice banner (offline sync overwrite alert)
                 if (uiState.timetableConflicts.isNotEmpty()) {
-                    Surface(
-                        color = AbsentAmberContainer,
+                    GlassSurface(
+                        shape = RoundedCornerShape(0.dp),
+                        intensity = GlassIntensity.Regular,
+                        tintOverride = colors.warningMoneyDueContainer,
                         modifier = Modifier
                             .fillMaxWidth()
                             .testTag("tt_conflict_notice_banner")
@@ -370,31 +343,33 @@ fun TimetableScreen(
                             Icon(
                                 imageVector = Icons.Default.WarningAmber,
                                 contentDescription = "Sync overwrite notice",
-                                tint = AbsentAmber,
+                                tint = colors.warningMoneyDue,
                                 modifier = Modifier.size(18.dp)
                             )
                             Text(
-                                text = "Some of your timetable changes were replaced by newer ones (${uiState.timetableConflicts.size}).",
+                                text = "Some timetable changes were replaced (${uiState.timetableConflicts.size}).",
                                 style = MaterialTheme.typography.bodySmall,
-                                color = Color(0xFF4E2D00),
+                                color = colors.textPrimary,
                                 modifier = Modifier.weight(1f)
                             )
                             TextButton(
                                 onClick = { showConflictNoticeDialog = true },
-                                modifier = Modifier.testTag("tt_conflict_view_button")
+                                modifier = Modifier
+                                    .minimumInteractiveComponentSize()
+                                    .testTag("tt_conflict_view_button")
                             ) {
-                                Text("Details", color = AbsentAmber, fontWeight = FontWeight.Bold)
+                                Text("Details", color = colors.warningMoneyDue, fontWeight = FontWeight.Bold)
                             }
                             IconButton(
                                 onClick = viewModel::dismissTimetableConflictBanner,
                                 modifier = Modifier
-                                    .size(36.dp)
+                                    .minimumInteractiveComponentSize()
                                     .testTag("tt_conflict_dismiss_button")
                             ) {
                                 Icon(
                                     imageVector = Icons.Default.Close,
                                     contentDescription = "Dismiss notice",
-                                    tint = AbsentAmber,
+                                    tint = colors.warningMoneyDue,
                                     modifier = Modifier.size(18.dp)
                                 )
                             }
@@ -402,160 +377,152 @@ fun TimetableScreen(
                     }
                 }
 
-                // 5 Timetable View Tabs (Scrollable for clean mobile fit)
-                ScrollableTabRow(
+                GlassScrollableTabStrip(
                     selectedTabIndex = activeTab.ordinal,
-                    edgePadding = 8.dp
-                ) {
-                    TimetableTab.entries.forEach { tab ->
+                    tabs = TimetableTab.entries.map { tab ->
                         val tabLabel = if (tab == TimetableTab.LEAVE_SUBS && canEdit && uiState.pendingLeaveRequestCount > 0) {
                             "${tab.label} (${uiState.pendingLeaveRequestCount})"
                         } else {
                             tab.label
                         }
-                        Tab(
-                            selected = activeTab == tab,
-                            onClick = { activeTab = tab },
-                            text = { Text(tabLabel, maxLines = 1, overflow = TextOverflow.Ellipsis) },
-                            modifier = Modifier.testTag(tab.tag)
+                        tabLabel to tab.tag
+                    },
+                    onSelectTab = { idx -> activeTab = TimetableTab.entries[idx] }
+                )
+
+                if (canEdit && (activeTab == TimetableTab.CLASS || activeTab == TimetableTab.MASTER)) {
+                    val undoSnap = uiState.latestUndoSnapshotForSchool(selectedSchoolDocId)
+                    GlassSurface(
+                        shape = RoundedCornerShape(0.dp),
+                        intensity = GlassIntensity.Subtle,
+                        modifier = Modifier.fillMaxWidth()
+                    ) {
+                        val actionItems = buildList {
+                            add(
+                                AdaptiveActionItem(
+                                    id = "autogen",
+                                    label = "Auto-generate",
+                                    icon = Icons.Default.AutoAwesome,
+                                    variant = GlassButtonVariant.Primary,
+                                    testTag = "tt_autogen_button",
+                                    onClick = { showAutoGenerateConfigDialog = true }
+                                )
+                            )
+                            if (undoSnap != null) {
+                                add(
+                                    AdaptiveActionItem(
+                                        id = "undo_autogen",
+                                        label = "Undo",
+                                        icon = Icons.AutoMirrored.Filled.Undo,
+                                        variant = GlassButtonVariant.Secondary,
+                                        testTag = "tt_undo_autogen_button",
+                                        onClick = { viewModel.undoAutoGenerate(selectedSchoolDocId) }
+                                    )
+                                )
+                            }
+                        }
+                        AdaptiveActionRow(
+                            actions = actionItems,
+                            modifier = Modifier.padding(horizontal = 12.dp, vertical = 8.dp)
                         )
                     }
                 }
 
-                // Phase 6 Auto-Generate & 1-Tap Undo Bar (shown for Timetable editors on Class & Master tabs)
-                if (canEdit && (activeTab == TimetableTab.CLASS || activeTab == TimetableTab.MASTER)) {
-                    val undoSnap = uiState.latestUndoSnapshotForSchool(selectedSchoolDocId)
-                    Row(
-                        modifier = Modifier
-                            .fillMaxWidth()
-                            .padding(horizontal = 12.dp, vertical = 6.dp),
-                        horizontalArrangement = Arrangement.spacedBy(8.dp),
-                        verticalAlignment = Alignment.CenterVertically
-                    ) {
-                        Button(
-                            onClick = { showAutoGenerateConfigDialog = true },
-                            modifier = Modifier
-                                .weight(1f)
-                                .heightIn(min = 48.dp)
-                                .testTag("tt_autogen_button")
-                        ) {
-                            Icon(Icons.Default.AutoAwesome, contentDescription = null, modifier = Modifier.size(18.dp))
-                            Spacer(modifier = Modifier.width(6.dp))
-                            Text("Auto-generate", maxLines = 1)
+                Box(modifier = Modifier.weight(1f)) {
+                    when (activeTab) {
+                        TimetableTab.CLASS -> {
+                            ClassTimetableTab(
+                                uiState = uiState,
+                                canEdit = canEdit,
+                                selectedSchoolDocId = selectedSchoolDocId,
+                                onSelectSchoolDocId = { selectedSchoolDocId = it },
+                                selectedClassName = selectedClassName,
+                                onSelectClassName = { selectedClassName = it },
+                                selectedSection = selectedSection,
+                                onSelectSection = { selectedSection = it },
+                                sectionsForClass = sectionsForClass,
+                                clashCellIds = clashCellIds,
+                                onCellClick = { target -> editingTarget = target }
+                            )
                         }
-                        if (undoSnap != null) {
-                            OutlinedButton(
-                                onClick = { viewModel.undoAutoGenerate(selectedSchoolDocId) },
-                                modifier = Modifier
-                                    .heightIn(min = 48.dp)
-                                    .testTag("tt_undo_autogen_button")
-                            ) {
-                                Icon(Icons.AutoMirrored.Filled.Undo, contentDescription = null, modifier = Modifier.size(18.dp))
-                                Spacer(modifier = Modifier.width(4.dp))
-                                Text("Undo", maxLines = 1)
-                            }
+
+                        TimetableTab.TEACHER -> {
+                            TeacherTimetableTab(
+                                uiState = uiState,
+                                selectedTeacherId = selectedTeacherId,
+                                onSelectTeacherId = { selectedTeacherId = it },
+                                clashCellIds = clashCellIds,
+                                onJumpToCell = { cell -> jumpToCell(cell, openEditorImmediately = canEdit) },
+                                onPrintTeacher = {
+                                    if (selectedTeacherId.isNotBlank()) {
+                                        viewModel.generateTeacherTimetablePdf(selectedTeacherId)
+                                    }
+                                }
+                            )
+                        }
+
+                        TimetableTab.MASTER -> {
+                            MasterTimetableTab(
+                                uiState = uiState,
+                                selectedSchoolDocId = selectedSchoolDocId,
+                                onSelectSchoolDocId = { selectedSchoolDocId = it },
+                                clashCellIds = clashCellIds,
+                                onJumpToClassSection = { cls, sec ->
+                                    selectedClassName = cls
+                                    selectedSection = sec
+                                    activeTab = TimetableTab.CLASS
+                                },
+                                onJumpToCell = { cell -> jumpToCell(cell, openEditorImmediately = canEdit) },
+                                onPrintMaster = {
+                                    if (selectedSchoolDocId.isNotBlank()) {
+                                        viewModel.generateMasterTimetablePdf(selectedSchoolDocId)
+                                    }
+                                }
+                            )
+                        }
+
+                        TimetableTab.FREE -> {
+                            FreePeriodsTab(
+                                uiState = uiState,
+                                selectedSchoolDocId = selectedSchoolDocId,
+                                onSelectSchoolDocId = { selectedSchoolDocId = it }
+                            )
+                        }
+
+                        TimetableTab.LEAVE_SUBS -> {
+                            Phase6LeaveAndSubsTab(
+                                uiState = uiState,
+                                viewModel = viewModel,
+                                canEdit = canEdit,
+                                selectedSchoolDocId = selectedSchoolDocId,
+                                onSelectSchoolDocId = { selectedSchoolDocId = it },
+                                initialDateIso = pendingSubDate,
+                                onInitialDateConsumed = { pendingSubDate = null }
+                            )
                         }
                     }
                 }
-            }
-        }
 
-        // Active Tab Body
-        Box(modifier = Modifier.weight(1f)) {
-            when (activeTab) {
-                TimetableTab.CLASS -> {
-                    ClassTimetableTab(
-                        uiState = uiState,
-                        canEdit = canEdit,
-                        selectedSchoolDocId = selectedSchoolDocId,
-                        onSelectSchoolDocId = { selectedSchoolDocId = it },
-                        selectedClassName = selectedClassName,
-                        onSelectClassName = { selectedClassName = it },
-                        selectedSection = selectedSection,
-                        onSelectSection = { selectedSection = it },
-                        sectionsForClass = sectionsForClass,
-                        clashCellIds = clashCellIds,
-                        onCellClick = { target -> editingTarget = target }
-                    )
-                }
-
-                TimetableTab.TEACHER -> {
-                    TeacherTimetableTab(
-                        uiState = uiState,
-                        selectedTeacherId = selectedTeacherId,
-                        onSelectTeacherId = { selectedTeacherId = it },
-                        clashCellIds = clashCellIds,
-                        onJumpToCell = { cell -> jumpToCell(cell, openEditorImmediately = canEdit) },
-                        onPrintTeacher = {
-                            if (selectedTeacherId.isNotBlank()) {
-                                viewModel.generateTeacherTimetablePdf(selectedTeacherId)
-                            }
-                        }
-                    )
-                }
-
-                TimetableTab.MASTER -> {
-                    MasterTimetableTab(
-                        uiState = uiState,
-                        selectedSchoolDocId = selectedSchoolDocId,
-                        onSelectSchoolDocId = { selectedSchoolDocId = it },
-                        clashCellIds = clashCellIds,
-                        onJumpToClassSection = { cls, sec ->
-                            selectedClassName = cls
-                            selectedSection = sec
-                            activeTab = TimetableTab.CLASS
-                        },
-                        onJumpToCell = { cell -> jumpToCell(cell, openEditorImmediately = canEdit) },
-                        onPrintMaster = {
-                            if (selectedSchoolDocId.isNotBlank()) {
-                                viewModel.generateMasterTimetablePdf(selectedSchoolDocId)
-                            }
-                        }
-                    )
-                }
-
-                TimetableTab.FREE -> {
-                    FreePeriodsTab(
-                        uiState = uiState,
-                        selectedSchoolDocId = selectedSchoolDocId,
-                        onSelectSchoolDocId = { selectedSchoolDocId = it }
-                    )
-                }
-
-                TimetableTab.LEAVE_SUBS -> {
-                    Phase6LeaveAndSubsTab(
-                        uiState = uiState,
-                        viewModel = viewModel,
-                        canEdit = canEdit,
-                        selectedSchoolDocId = selectedSchoolDocId,
-                        onSelectSchoolDocId = { selectedSchoolDocId = it },
-                        initialDateIso = pendingSubDate,
-                        onInitialDateConsumed = { pendingSubDate = null }
+                val allowTimetableBannerNow = activeTab != TimetableTab.LEAVE_SUBS &&
+                    editingTarget == null &&
+                    !showAutoGenerateConfigDialog &&
+                    !autoGenProgress.isRunning &&
+                    autoGenResult == null &&
+                    pdfState.generatedFile == null &&
+                    pdfState.generatedZipFile == null &&
+                    !pdfState.isGenerating
+                if (allowTimetableBannerNow) {
+                    AdaptiveAdBannerSlot(
+                        eligibility = adsUiState.bannerEligibility(com.example.domain.AdScreenSurface.TIMETABLE_VIEW),
+                        canRequestAds = adsUiState.canRequestAdsFromConsent,
+                        bannerUnitId = adsUiState.unitIds.bannerId,
+                        testTagPrefix = "timetable_view"
                     )
                 }
             }
-        }
-
-        // Phase 16B: ONE adaptive banner at bottom of Timetable view tabs only (never on Leave & Subs, edit dialogs, or open PDF)
-        val allowTimetableBannerNow = activeTab != TimetableTab.LEAVE_SUBS &&
-            editingTarget == null &&
-            !showAutoGenerateConfigDialog &&
-            !autoGenProgress.isRunning &&
-            autoGenResult == null &&
-            pdfState.generatedFile == null &&
-            pdfState.generatedZipFile == null &&
-            !pdfState.isGenerating
-        if (allowTimetableBannerNow) {
-            AdaptiveAdBannerSlot(
-                eligibility = adsUiState.bannerEligibility(com.example.domain.AdScreenSurface.TIMETABLE_VIEW),
-                canRequestAds = adsUiState.canRequestAdsFromConsent,
-                bannerUnitId = adsUiState.unitIds.bannerId,
-                testTagPrefix = "timetable_view"
-            )
         }
     }
 
-    // Phase 6 Auto-Generate Dialogs
     if (showAutoGenerateConfigDialog && canEdit) {
         val lockedCount = uiState.activeSessionTimetableCells.count {
             it.schoolId == selectedSchoolDocId && it.locked
@@ -591,7 +558,6 @@ fun TimetableScreen(
         )
     }
 
-    // Cell Editor / Read-only Detail Dialog
     editingTarget?.let { target ->
         val freshCell = uiState.activeSessionTimetableCells.firstOrNull {
             it.schoolId == target.schoolDocId &&
@@ -642,7 +608,6 @@ fun TimetableScreen(
         )
     }
 
-    // Clash Report Dialog
     if (showClashReportDialog) {
         TimetableClashReportDialog(
             clashes = allClashes,
@@ -655,7 +620,6 @@ fun TimetableScreen(
         )
     }
 
-    // Latest-edit-wins notice details dialog
     if (showConflictNoticeDialog) {
         TimetableConflictNoticeDialog(
             conflicts = uiState.timetableConflicts,
@@ -668,7 +632,6 @@ fun TimetableScreen(
         )
     }
 
-    // Print & Batch Export Hub Dialog
     if (showPrintHubDialog) {
         TimetablePrintHubDialog(
             schoolName = uiState.schoolNameByDocId(selectedSchoolDocId),
@@ -702,7 +665,6 @@ fun TimetableScreen(
         )
     }
 
-    // Live PDF Preview & Offline Print/Save/Share Dialog
     if (pdfState.isGenerating || pdfState.generatedFile != null || pdfState.error != null) {
         TimetablePdfPreviewDialog(
             pdfState = pdfState,
@@ -710,6 +672,47 @@ fun TimetableScreen(
             onSaveZipToUri = viewModel::saveTimetableZipToUri,
             onDismiss = viewModel::clearTimetablePdfPreview
         )
+    }
+}
+
+@Composable
+private fun ClashReportBadgePill(
+    clashCount: Int,
+    onClick: () -> Unit,
+    modifier: Modifier = Modifier
+) {
+    val colors = AppTheme.colors
+    val radii = AppTheme.radii
+    Surface(
+        shape = RoundedCornerShape(radii.pill),
+        color = if (clashCount > 0) colors.negativeAmountContainer else colors.positiveAmountContainer,
+        border = BorderStroke(
+            1.dp,
+            if (clashCount > 0) colors.negativeAmount.copy(alpha = 0.55f) else colors.positiveAmount.copy(alpha = 0.45f)
+        ),
+        modifier = modifier
+            .minimumInteractiveComponentSize()
+            .clickable(onClick = onClick)
+    ) {
+        Row(
+            modifier = Modifier.padding(horizontal = 10.dp, vertical = 6.dp),
+            verticalAlignment = Alignment.CenterVertically,
+            horizontalArrangement = Arrangement.spacedBy(4.dp)
+        ) {
+            Icon(
+                imageVector = if (clashCount > 0) Icons.Default.WarningAmber else Icons.Default.CheckCircle,
+                contentDescription = "Clash report",
+                tint = if (clashCount > 0) colors.negativeAmount else colors.positiveAmount,
+                modifier = Modifier.size(16.dp)
+            )
+            Text(
+                text = if (clashCount > 0) "$clashCount Clash${if (clashCount > 1) "es" else ""}" else "0 Clashes",
+                style = MaterialTheme.typography.labelSmall,
+                fontWeight = FontWeight.Bold,
+                color = if (clashCount > 0) colors.negativeAmount else colors.positiveAmount,
+                maxLines = 1
+            )
+        }
     }
 }
 
@@ -728,6 +731,8 @@ private fun ClassTimetableTab(
     clashCellIds: Set<String>,
     onCellClick: (CellEditTarget) -> Unit
 ) {
+    val colors = AppTheme.colors
+    val fontScale = LocalDensity.current.fontScale
     val schoolLongId = uiState.schoolDocIdByLongId.entries.firstOrNull { it.value == selectedSchoolDocId }?.key
         ?: uiState.activeSchool.id
     val classesInSchool = remember(schoolLongId, uiState.schoolClasses) { uiState.classesForSchool(schoolLongId) }
@@ -793,297 +798,501 @@ private fun ClassTimetableTab(
     }
 
     var zoomScale by remember { mutableFloatStateOf(1f) }
+    var forceMatrixView by remember { mutableStateOf(false) }
+    var selectedDayCard by remember(workingDays) { mutableStateOf(workingDays.first()) }
+    LaunchedEffect(workingDays) {
+        if (selectedDayCard !in workingDays) selectedDayCard = workingDays.first()
+    }
+
     val hScroll = rememberScrollState()
     val vScroll = rememberScrollState()
 
-    Column(modifier = Modifier.fillMaxSize()) {
-        // Controls & Weekly Progress Summary
-        Surface(
-            color = MaterialTheme.colorScheme.surface,
-            tonalElevation = 1.dp
-        ) {
-            Column(
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .padding(horizontal = 12.dp, vertical = 10.dp),
-                verticalArrangement = Arrangement.spacedBy(8.dp)
+    BoxWithConstraints(modifier = Modifier.fillMaxSize()) {
+        val useCardsByDefault = maxWidth < 460.dp || fontScale > AdaptiveLayoutRules.LARGE_FONT_SCALE_THRESHOLD
+        val showMatrix = !useCardsByDefault || forceMatrixView
+
+        Column(modifier = Modifier.fillMaxSize()) {
+            GlassCard(
+                intensity = GlassIntensity.Regular,
+                contentPadding = PaddingValues(horizontal = 12.dp, vertical = 10.dp),
+                modifier = Modifier.padding(horizontal = 12.dp, vertical = 8.dp)
             ) {
-                Row(
-                    modifier = Modifier.fillMaxWidth(),
-                    horizontalArrangement = Arrangement.spacedBy(8.dp),
-                    verticalAlignment = Alignment.CenterVertically
-                ) {
-                    if (uiState.activeSchools.size > 1) {
-                        val schoolOptions = uiState.activeSchools.map { it.name }
-                        val currentSchoolName = uiState.schoolNameByDocId(selectedSchoolDocId)
-                        Box(modifier = Modifier.weight(1.3f)) {
-                            CompactDropdownSelector(
-                                label = "School",
-                                selectedValue = currentSchoolName,
-                                options = schoolOptions,
-                                onSelect = { picked ->
-                                    val sch = uiState.activeSchools.firstOrNull { it.name == picked }
-                                    sch?.let { s -> uiState.schoolDocIdByLongId[s.id]?.let(onSelectSchoolDocId) }
-                                },
-                                testTag = "tt_school_picker"
-                            )
+                BoxWithConstraints(modifier = Modifier.fillMaxWidth()) {
+                    val stackPickers = AdaptiveLayoutRules.isTightLayout(maxWidth, fontScale)
+                    if (stackPickers) {
+                        Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                            if (uiState.activeSchools.size > 1) {
+                                val schoolOptions = uiState.activeSchools.map { it.name }
+                                val currentSchoolName = uiState.schoolNameByDocId(selectedSchoolDocId)
+                                CompactDropdownSelector(
+                                    label = "School",
+                                    selectedValue = currentSchoolName,
+                                    options = schoolOptions,
+                                    onSelect = { picked ->
+                                        val sch = uiState.activeSchools.firstOrNull { it.name == picked }
+                                        sch?.let { s -> uiState.schoolDocIdByLongId[s.id]?.let(onSelectSchoolDocId) }
+                                    },
+                                    testTag = "tt_school_picker"
+                                )
+                            }
+                            Row(
+                                modifier = Modifier.fillMaxWidth(),
+                                horizontalArrangement = Arrangement.spacedBy(8.dp)
+                            ) {
+                                Box(modifier = Modifier.weight(1f)) {
+                                    CompactDropdownSelector(
+                                        label = "Class",
+                                        selectedValue = selectedClassName.ifBlank { "—" },
+                                        options = classesInSchool.map { it.name }.ifEmpty { listOf("—") },
+                                        onSelect = onSelectClassName,
+                                        testTag = "tt_class_picker"
+                                    )
+                                }
+                                Box(modifier = Modifier.weight(0.8f)) {
+                                    CompactDropdownSelector(
+                                        label = "Sec",
+                                        selectedValue = selectedSection,
+                                        options = sectionsForClass,
+                                        onSelect = onSelectSection,
+                                        testTag = "tt_section_picker"
+                                    )
+                                }
+                            }
                         }
-                    }
-                    Box(modifier = Modifier.weight(1f)) {
-                        CompactDropdownSelector(
-                            label = "Class",
-                            selectedValue = selectedClassName.ifBlank { "—" },
-                            options = classesInSchool.map { it.name }.ifEmpty { listOf("—") },
-                            onSelect = onSelectClassName,
-                            testTag = "tt_class_picker"
-                        )
-                    }
-                    Box(modifier = Modifier.weight(0.75f)) {
-                        CompactDropdownSelector(
-                            label = "Sec",
-                            selectedValue = selectedSection,
-                            options = sectionsForClass,
-                            onSelect = onSelectSection,
-                            testTag = "tt_section_picker"
-                        )
+                    } else {
+                        Row(
+                            modifier = Modifier.fillMaxWidth(),
+                            horizontalArrangement = Arrangement.spacedBy(8.dp),
+                            verticalAlignment = Alignment.CenterVertically
+                        ) {
+                            if (uiState.activeSchools.size > 1) {
+                                val schoolOptions = uiState.activeSchools.map { it.name }
+                                val currentSchoolName = uiState.schoolNameByDocId(selectedSchoolDocId)
+                                Box(modifier = Modifier.weight(1.3f)) {
+                                    CompactDropdownSelector(
+                                        label = "School",
+                                        selectedValue = currentSchoolName,
+                                        options = schoolOptions,
+                                        onSelect = { picked ->
+                                            val sch = uiState.activeSchools.firstOrNull { it.name == picked }
+                                            sch?.let { s -> uiState.schoolDocIdByLongId[s.id]?.let(onSelectSchoolDocId) }
+                                        },
+                                        testTag = "tt_school_picker"
+                                    )
+                                }
+                            }
+                            Box(modifier = Modifier.weight(1f)) {
+                                CompactDropdownSelector(
+                                    label = "Class",
+                                    selectedValue = selectedClassName.ifBlank { "—" },
+                                    options = classesInSchool.map { it.name }.ifEmpty { listOf("—") },
+                                    onSelect = onSelectClassName,
+                                    testTag = "tt_class_picker"
+                                )
+                            }
+                            Box(modifier = Modifier.weight(0.75f)) {
+                                CompactDropdownSelector(
+                                    label = "Sec",
+                                    selectedValue = selectedSection,
+                                    options = sectionsForClass,
+                                    onSelect = onSelectSection,
+                                    testTag = "tt_section_picker"
+                                )
+                            }
+                        }
                     }
                 }
 
-                // Class Teacher + Zoom bar
-                Row(
+                FlowRow(
                     modifier = Modifier.fillMaxWidth(),
-                    verticalAlignment = Alignment.CenterVertically,
-                    horizontalArrangement = Arrangement.SpaceBetween
+                    horizontalArrangement = Arrangement.SpaceBetween,
+                    verticalArrangement = Arrangement.spacedBy(6.dp)
                 ) {
                     Text(
                         text = buildString {
                             append("Class $selectedClassName-$selectedSection")
                             if (classTeacherName.isNotBlank()) append(" • CT: $classTeacherName")
                         },
-                        style = MaterialTheme.typography.labelMedium,
-                        color = MaterialTheme.colorScheme.primary,
+                        style = MaterialTheme.typography.labelLarge,
+                        color = colors.primaryAccent,
                         fontWeight = FontWeight.SemiBold,
-                        maxLines = 1,
-                        overflow = TextOverflow.Ellipsis,
-                        modifier = Modifier.weight(1f)
+                        maxLines = 2,
+                        overflow = TextOverflow.Ellipsis
                     )
-                    TimetableZoomControls(
-                        zoomScale = zoomScale,
-                        onZoomChange = { zoomScale = it }
-                    )
-                }
-
-                // Weekly Subject Summary Chips ("Maths 4/6")
-                if (progressList.isNotEmpty()) {
                     Row(
-                        modifier = Modifier
-                            .fillMaxWidth()
-                            .horizontalScroll(rememberScrollState()),
-                        horizontalArrangement = Arrangement.spacedBy(6.dp)
+                        verticalAlignment = Alignment.CenterVertically,
+                        horizontalArrangement = Arrangement.spacedBy(4.dp)
                     ) {
-                        progressList.forEach { prog ->
-                            SubjectProgressPill(progress = prog)
+                        if (useCardsByDefault) {
+                            GlassChip(
+                                label = if (forceMatrixView) "Cards" else "Grid",
+                                selected = forceMatrixView,
+                                leadingIcon = if (forceMatrixView) Icons.Default.ViewAgenda else Icons.Default.GridView,
+                                onClick = { forceMatrixView = !forceMatrixView }
+                            )
                         }
-                    }
-                }
-            }
-        }
-
-        HorizontalDivider()
-
-        if (selectedClassName.isBlank() || gridRows.isEmpty()) {
-            Box(
-                modifier = Modifier
-                    .fillMaxSize()
-                    .padding(24.dp),
-                contentAlignment = Alignment.Center
-            ) {
-                Text(
-                    text = "Configure classes and period structure to view or edit the timetable.",
-                    style = MaterialTheme.typography.bodyMedium,
-                    color = MaterialTheme.colorScheme.onSurfaceVariant,
-                    textAlign = TextAlign.Center
-                )
-            }
-            return
-        }
-
-        // 2D Scrollable + Zoomable Grid with Sticky Top Header Row & Sticky Left Column
-        val timeColWidth = (88f * zoomScale).dp
-        val dayColWidth = (116f * zoomScale).dp
-        val headerHeight = 44.dp
-        val periodRowHeight = (66f * zoomScale).coerceAtLeast(52f).dp
-        val breakRowHeight = (36f * zoomScale).coerceAtLeast(30f).dp
-
-        Column(
-            modifier = Modifier
-                .fillMaxSize()
-                .pointerInput(Unit) {
-                    detectTransformGestures { _, _, zoom, _ ->
-                        if (zoom != 1f) {
-                            zoomScale = (zoomScale * zoom).coerceIn(0.75f, 1.5f)
-                        }
-                    }
-                }
-                .testTag("tt_class_grid")
-        ) {
-            // Sticky Header Row (Corner + Horizontally Scrolled Day Headers)
-            Row(
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .background(NavyPrimary)
-            ) {
-                Box(
-                    modifier = Modifier
-                        .width(timeColWidth)
-                        .height(headerHeight)
-                        .border(0.5.dp, Color.White.copy(alpha = 0.25f)),
-                    contentAlignment = Alignment.Center
-                ) {
-                    Text(
-                        text = "Period",
-                        style = MaterialTheme.typography.labelSmall,
-                        fontWeight = FontWeight.Bold,
-                        color = Color.White,
-                        maxLines = 1
-                    )
-                }
-                Row(
-                    modifier = Modifier
-                        .weight(1f)
-                        .horizontalScroll(hScroll)
-                ) {
-                    workingDays.forEach { day ->
-                        Box(
-                            modifier = Modifier
-                                .width(dayColWidth)
-                                .height(headerHeight)
-                                .border(0.5.dp, Color.White.copy(alpha = 0.25f)),
-                            contentAlignment = Alignment.Center
-                        ) {
-                            Text(
-                                text = day.shortLabel.uppercase(),
-                                style = MaterialTheme.typography.labelMedium,
-                                fontWeight = FontWeight.Bold,
-                                color = Color.White,
-                                maxLines = 1
+                        if (showMatrix) {
+                            TimetableZoomControls(
+                                zoomScale = zoomScale,
+                                onZoomChange = { zoomScale = it }
                             )
                         }
                     }
                 }
-            }
 
-            // Vertically Scrolled Body (Sticky Left Time Column + Horizontally Scrolled Cells)
-            Row(
-                modifier = Modifier
-                    .weight(1f)
-                    .verticalScroll(vScroll)
-            ) {
-                // Sticky Left Period/Time Column
-                Column(modifier = Modifier.width(timeColWidth)) {
-                    gridRows.forEach { row ->
-                        val rowH = if (row.isEditablePeriodRow) periodRowHeight else breakRowHeight
-                        val bg = if (row.isEditablePeriodRow) SurfaceMist else MaterialTheme.colorScheme.surfaceVariant
-                        Box(
-                            modifier = Modifier
-                                .width(timeColWidth)
-                                .height(rowH)
-                                .background(bg)
-                                .border(0.5.dp, MaterialTheme.colorScheme.outlineVariant)
-                                .padding(horizontal = 4.dp, vertical = 2.dp),
-                            contentAlignment = Alignment.Center
+                if (progressList.isNotEmpty()) {
+                    CollapsibleGlassSection(
+                        title = "Weekly Subject Allocation",
+                        badgeText = "${progressList.size}",
+                        initiallyExpanded = false
+                    ) {
+                        FlowRow(
+                            horizontalArrangement = Arrangement.spacedBy(6.dp),
+                            verticalArrangement = Arrangement.spacedBy(6.dp)
                         ) {
-                            Column(horizontalAlignment = Alignment.CenterHorizontally) {
-                                Text(
-                                    text = row.label,
-                                    style = MaterialTheme.typography.labelSmall,
-                                    fontWeight = FontWeight.Bold,
-                                    color = MaterialTheme.colorScheme.onSurface,
-                                    maxLines = 1,
-                                    overflow = TextOverflow.Ellipsis,
-                                    fontSize = (11f * zoomScale.coerceIn(0.85f, 1.2f)).sp
-                                )
-                                Text(
-                                    text = row.timeLabel,
-                                    style = MaterialTheme.typography.labelSmall,
-                                    color = MaterialTheme.colorScheme.onSurfaceVariant,
-                                    maxLines = 1,
-                                    overflow = TextOverflow.Ellipsis,
-                                    fontSize = (9.5f * zoomScale.coerceIn(0.85f, 1.15f)).sp
-                                )
+                            progressList.forEach { prog ->
+                                SubjectProgressPill(progress = prog)
                             }
                         }
                     }
                 }
+            }
 
-                // Horizontally Scrolled Day Cells
+            if (selectedClassName.isBlank() || gridRows.isEmpty()) {
+                EmptyState(
+                    icon = AppIcons.Timetable,
+                    title = "Timetable not configured",
+                    message = "Configure classes and period structure to view or edit the timetable.",
+                    modifier = Modifier.weight(1f)
+                )
+                return@Column
+            }
+
+            if (!showMatrix) {
+                // Readable stacked day cards on phones / large fonts
                 Column(
                     modifier = Modifier
                         .weight(1f)
-                        .horizontalScroll(hScroll)
+                        .fillMaxWidth()
+                        .testTag("tt_class_grid")
                 ) {
-                    gridRows.forEach { row ->
-                        val rowH = if (row.isEditablePeriodRow) periodRowHeight else breakRowHeight
-                        if (!row.isEditablePeriodRow) {
-                            // Fixed non-editable shaded assembly / break / lunch row
-                            Box(
-                                modifier = Modifier
-                                    .width(dayColWidth * workingDays.size)
-                                    .height(rowH)
-                                    .background(MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.72f))
-                                    .border(0.5.dp, MaterialTheme.colorScheme.outlineVariant),
-                                contentAlignment = Alignment.Center
-                            ) {
-                                Text(
-                                    text = "${row.label}  (${row.timeLabel})",
-                                    style = MaterialTheme.typography.labelSmall,
-                                    fontWeight = FontWeight.SemiBold,
-                                    color = MaterialTheme.colorScheme.onSurfaceVariant,
-                                    maxLines = 1,
-                                    overflow = TextOverflow.Ellipsis
-                                )
-                            }
-                        } else {
-                            Row {
-                                workingDays.forEach { day ->
-                                    val daySlot = row.slotByDay[day]
-                                    val cell = daySlot?.let { cellLookup[day to it.id] }
-                                    val hasClash = cell != null && cell.id in clashCellIds
-                                    val resolvedTeacherLabel = if (cell != null) {
-                                        if (cell.teacherId.isNotBlank() || cell.teacherName.isNotBlank()) {
-                                            entityLookup.resolveTeacher(cell.teacherId, cell.teacherName).displayNameWithStatus
-                                        } else {
-                                            ""
-                                        }
-                                    } else {
-                                        ""
+                    Row(
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .horizontalScroll(rememberScrollState())
+                            .padding(horizontal = 12.dp, vertical = 4.dp),
+                        horizontalArrangement = Arrangement.spacedBy(6.dp)
+                    ) {
+                        workingDays.forEach { day ->
+                            GlassChip(
+                                label = day.shortLabel,
+                                selected = selectedDayCard == day,
+                                onClick = { selectedDayCard = day }
+                            )
+                        }
+                    }
+
+                    LazyColumn(
+                        modifier = Modifier
+                            .weight(1f)
+                            .fillMaxWidth(),
+                        contentPadding = PaddingValues(horizontal = 12.dp, vertical = 8.dp),
+                        verticalArrangement = Arrangement.spacedBy(8.dp)
+                    ) {
+                        items(gridRows, key = { "card_${selectedDayCard.wireValue}_${it.rowIndex}" }) { row ->
+                            val daySlot = row.slotByDay[selectedDayCard]
+                            val cell = daySlot?.let { cellLookup[selectedDayCard to it.id] }
+                            val hasClash = cell != null && cell.id in clashCellIds
+                            val resolvedTeacherLabel = if (cell != null && (cell.teacherId.isNotBlank() || cell.teacherName.isNotBlank())) {
+                                entityLookup.resolveTeacher(cell.teacherId, cell.teacherName).displayNameWithStatus
+                            } else ""
+
+                            if (!row.isEditablePeriodRow) {
+                                GlassSurface(
+                                    shape = RoundedCornerShape(AppTheme.radii.md),
+                                    intensity = GlassIntensity.Subtle,
+                                    tintOverride = colors.solidSubtleSurface,
+                                    modifier = Modifier.fillMaxWidth()
+                                ) {
+                                    Row(
+                                        modifier = Modifier
+                                            .fillMaxWidth()
+                                            .padding(horizontal = 14.dp, vertical = 10.dp),
+                                        horizontalArrangement = Arrangement.SpaceBetween,
+                                        verticalAlignment = Alignment.CenterVertically
+                                    ) {
+                                        Text(
+                                            text = row.label,
+                                            style = MaterialTheme.typography.labelLarge,
+                                            fontWeight = FontWeight.SemiBold,
+                                            color = colors.textSecondary
+                                        )
+                                        Text(
+                                            text = row.timeLabel,
+                                            style = MaterialTheme.typography.labelSmall,
+                                            color = colors.textSecondary
+                                        )
                                     }
-                                    ClassTimetableGridCell(
-                                        daySlot = daySlot,
-                                        cell = cell,
-                                        resolvedTeacherLabel = resolvedTeacherLabel,
-                                        hasClash = hasClash,
-                                        canEdit = canEdit,
-                                        zoomScale = zoomScale,
-                                        width = dayColWidth,
-                                        height = rowH,
-                                        testTag = "tt_cell_${day.wireValue}_${row.rowIndex}",
-                                        onClick = {
-                                            if (daySlot != null) {
-                                                onCellClick(
-                                                    CellEditTarget(
-                                                        schoolDocId = selectedSchoolDocId,
-                                                        className = selectedClassName,
-                                                        section = selectedSection,
-                                                        day = day,
-                                                        slot = daySlot,
-                                                        rowIndex = row.rowIndex,
-                                                        existingCell = cell
+                                }
+                            } else {
+                                GlassCard(
+                                    onClick = if (daySlot != null) {
+                                        {
+                                            onCellClick(
+                                                CellEditTarget(
+                                                    schoolDocId = selectedSchoolDocId,
+                                                    className = selectedClassName,
+                                                    section = selectedSection,
+                                                    day = selectedDayCard,
+                                                    slot = daySlot,
+                                                    rowIndex = row.rowIndex,
+                                                    existingCell = cell
+                                                )
+                                            )
+                                        }
+                                    } else null,
+                                    intensity = GlassIntensity.Regular,
+                                    tintOverride = if (hasClash) colors.negativeAmountContainer else null,
+                                    borderOverride = when {
+                                        hasClash -> BorderStroke(1.2.dp, colors.negativeAmount)
+                                        cell?.locked == true -> BorderStroke(1.2.dp, colors.primaryAccent)
+                                        else -> null
+                                    },
+                                    modifier = if (daySlot != null) {
+                                        Modifier.testTag("tt_cell_${selectedDayCard.wireValue}_${row.rowIndex}")
+                                    } else Modifier
+                                ) {
+                                    Row(
+                                        modifier = Modifier.fillMaxWidth(),
+                                        verticalAlignment = Alignment.CenterVertically,
+                                        horizontalArrangement = Arrangement.SpaceBetween
+                                    ) {
+                                        Column(modifier = Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(2.dp)) {
+                                            Text(
+                                                text = "${row.label} • ${row.timeLabel}",
+                                                style = MaterialTheme.typography.labelSmall,
+                                                color = colors.textSecondary
+                                            )
+                                            when {
+                                                daySlot == null -> Text(
+                                                    text = "Not scheduled",
+                                                    style = MaterialTheme.typography.bodyMedium,
+                                                    color = colors.textSecondary
+                                                )
+                                                cell == null -> Text(
+                                                    text = if (canEdit) "+ Tap to assign period" else "Free period",
+                                                    style = MaterialTheme.typography.titleSmall,
+                                                    color = colors.primaryAccent
+                                                )
+                                                else -> {
+                                                    AdaptiveTitleText(
+                                                        text = cell.subjectName,
+                                                        style = MaterialTheme.typography.titleSmall,
+                                                        fontWeight = FontWeight.Bold,
+                                                        color = if (hasClash) colors.negativeAmount else colors.textPrimary,
+                                                        maxLines = 2
                                                     )
+                                                    Text(
+                                                        text = resolvedTeacherLabel.ifBlank {
+                                                            cell.teacherName.ifBlank { TimetableEngine.shortTeacherName(cell.teacherId) }
+                                                        },
+                                                        style = MaterialTheme.typography.bodySmall,
+                                                        color = if (hasClash) colors.negativeAmount else colors.textSecondary
+                                                    )
+                                                }
+                                            }
+                                        }
+                                        Row(horizontalArrangement = Arrangement.spacedBy(4.dp)) {
+                                            if (hasClash) {
+                                                Icon(
+                                                    imageVector = Icons.Default.ErrorOutline,
+                                                    contentDescription = "Clash detected",
+                                                    tint = colors.negativeAmount
+                                                )
+                                            }
+                                            if (cell?.locked == true) {
+                                                Icon(
+                                                    imageVector = Icons.Default.Lock,
+                                                    contentDescription = "Locked",
+                                                    tint = colors.primaryAccent
                                                 )
                                             }
                                         }
+                                    }
+                                }
+                            }
+                        }
+                    }
+                }
+            } else {
+                // 2D Scrollable + Zoomable Grid
+                val timeColWidth = (88f * zoomScale).dp
+                val dayColWidth = (116f * zoomScale).dp
+                val headerHeight = 44.dp
+                val periodRowHeight = (66f * zoomScale).coerceAtLeast(52f).dp
+                val breakRowHeight = (36f * zoomScale).coerceAtLeast(30f).dp
+
+                Column(
+                    modifier = Modifier
+                        .weight(1f)
+                        .fillMaxWidth()
+                        .pointerInput(Unit) {
+                            detectTransformGestures { _, _, zoom, _ ->
+                                if (zoom != 1f) {
+                                    zoomScale = (zoomScale * zoom).coerceIn(0.75f, 1.5f)
+                                }
+                            }
+                        }
+                        .testTag("tt_class_grid")
+                ) {
+                    Row(
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .background(MaterialTheme.colorScheme.primary)
+                    ) {
+                        Box(
+                            modifier = Modifier
+                                .width(timeColWidth)
+                                .height(headerHeight)
+                                .border(0.5.dp, MaterialTheme.colorScheme.onPrimary.copy(alpha = 0.25f)),
+                            contentAlignment = Alignment.Center
+                        ) {
+                            Text(
+                                text = "Period",
+                                style = MaterialTheme.typography.labelSmall,
+                                fontWeight = FontWeight.Bold,
+                                color = MaterialTheme.colorScheme.onPrimary,
+                                maxLines = 1
+                            )
+                        }
+                        Row(
+                            modifier = Modifier
+                                .weight(1f)
+                                .horizontalScroll(hScroll)
+                        ) {
+                            workingDays.forEach { day ->
+                                Box(
+                                    modifier = Modifier
+                                        .width(dayColWidth)
+                                        .height(headerHeight)
+                                        .border(0.5.dp, MaterialTheme.colorScheme.onPrimary.copy(alpha = 0.25f)),
+                                    contentAlignment = Alignment.Center
+                                ) {
+                                    Text(
+                                        text = day.shortLabel.uppercase(),
+                                        style = MaterialTheme.typography.labelMedium,
+                                        fontWeight = FontWeight.Bold,
+                                        color = MaterialTheme.colorScheme.onPrimary,
+                                        maxLines = 1
                                     )
+                                }
+                            }
+                        }
+                    }
+
+                    Row(
+                        modifier = Modifier
+                            .weight(1f)
+                            .verticalScroll(vScroll)
+                    ) {
+                        Column(modifier = Modifier.width(timeColWidth)) {
+                            gridRows.forEach { row ->
+                                val rowH = if (row.isEditablePeriodRow) periodRowHeight else breakRowHeight
+                                val bg = if (row.isEditablePeriodRow) colors.solidSurface else colors.solidSubtleSurface
+                                Box(
+                                    modifier = Modifier
+                                        .width(timeColWidth)
+                                        .height(rowH)
+                                        .background(bg)
+                                        .border(0.5.dp, colors.solidBorder)
+                                        .padding(horizontal = 4.dp, vertical = 2.dp),
+                                    contentAlignment = Alignment.Center
+                                ) {
+                                    Column(horizontalAlignment = Alignment.CenterHorizontally) {
+                                        Text(
+                                            text = row.label,
+                                            style = MaterialTheme.typography.labelSmall,
+                                            fontWeight = FontWeight.Bold,
+                                            color = colors.textPrimary,
+                                            maxLines = 1,
+                                            overflow = TextOverflow.Ellipsis,
+                                            fontSize = (11f * zoomScale.coerceIn(0.85f, 1.2f)).sp
+                                        )
+                                        Text(
+                                            text = row.timeLabel,
+                                            style = MaterialTheme.typography.labelSmall,
+                                            color = colors.textSecondary,
+                                            maxLines = 1,
+                                            overflow = TextOverflow.Ellipsis,
+                                            fontSize = (9.5f * zoomScale.coerceIn(0.85f, 1.15f)).sp
+                                        )
+                                    }
+                                }
+                            }
+                        }
+
+                        Column(
+                            modifier = Modifier
+                                .weight(1f)
+                                .horizontalScroll(hScroll)
+                        ) {
+                            gridRows.forEach { row ->
+                                val rowH = if (row.isEditablePeriodRow) periodRowHeight else breakRowHeight
+                                if (!row.isEditablePeriodRow) {
+                                    Box(
+                                        modifier = Modifier
+                                            .width(dayColWidth * workingDays.size)
+                                            .height(rowH)
+                                            .background(colors.solidSubtleSurface.copy(alpha = 0.8f))
+                                            .border(0.5.dp, colors.solidBorder),
+                                        contentAlignment = Alignment.Center
+                                    ) {
+                                        Text(
+                                            text = "${row.label}  (${row.timeLabel})",
+                                            style = MaterialTheme.typography.labelSmall,
+                                            fontWeight = FontWeight.SemiBold,
+                                            color = colors.textSecondary,
+                                            maxLines = 1,
+                                            overflow = TextOverflow.Ellipsis
+                                        )
+                                    }
+                                } else {
+                                    Row {
+                                        workingDays.forEach { day ->
+                                            val daySlot = row.slotByDay[day]
+                                            val cell = daySlot?.let { cellLookup[day to it.id] }
+                                            val hasClash = cell != null && cell.id in clashCellIds
+                                            val resolvedTeacherLabel = if (cell != null && (cell.teacherId.isNotBlank() || cell.teacherName.isNotBlank())) {
+                                                entityLookup.resolveTeacher(cell.teacherId, cell.teacherName).displayNameWithStatus
+                                            } else ""
+                                            ClassTimetableGridCell(
+                                                daySlot = daySlot,
+                                                cell = cell,
+                                                resolvedTeacherLabel = resolvedTeacherLabel,
+                                                hasClash = hasClash,
+                                                canEdit = canEdit,
+                                                zoomScale = zoomScale,
+                                                width = dayColWidth,
+                                                height = rowH,
+                                                testTag = "tt_cell_${day.wireValue}_${row.rowIndex}",
+                                                onClick = {
+                                                    if (daySlot != null) {
+                                                        onCellClick(
+                                                            CellEditTarget(
+                                                                schoolDocId = selectedSchoolDocId,
+                                                                className = selectedClassName,
+                                                                section = selectedSection,
+                                                                day = day,
+                                                                slot = daySlot,
+                                                                rowIndex = row.rowIndex,
+                                                                existingCell = cell
+                                                            )
+                                                        )
+                                                    }
+                                                }
+                                            )
+                                        }
+                                    }
                                 }
                             }
                         }
@@ -1107,16 +1316,17 @@ private fun ClassTimetableGridCell(
     testTag: String,
     onClick: () -> Unit
 ) {
+    val colors = AppTheme.colors
     val bgColor = when {
-        daySlot == null -> MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.45f)
-        hasClash -> FailRedContainer
-        cell != null -> MaterialTheme.colorScheme.surface
-        else -> MaterialTheme.colorScheme.background
+        daySlot == null -> colors.solidSubtleSurface.copy(alpha = 0.5f)
+        hasClash -> colors.negativeAmountContainer
+        cell != null -> colors.solidSurface
+        else -> colors.solidSubtleSurface.copy(alpha = 0.25f)
     }
     val borderColor = when {
-        hasClash -> FailRed
-        cell?.locked == true -> MaterialTheme.colorScheme.primary
-        else -> MaterialTheme.colorScheme.outlineVariant
+        hasClash -> colors.negativeAmount
+        cell?.locked == true -> colors.primaryAccent
+        else -> colors.solidBorder
     }
     val borderWidth = if (hasClash || cell?.locked == true) 1.2.dp else 0.5.dp
 
@@ -1142,7 +1352,7 @@ private fun ClassTimetableGridCell(
                 Text(
                     text = "—",
                     style = MaterialTheme.typography.bodySmall,
-                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    color = colors.textSecondary,
                     modifier = Modifier.align(Alignment.Center)
                 )
             }
@@ -1151,7 +1361,7 @@ private fun ClassTimetableGridCell(
                 Text(
                     text = if (canEdit) "+ Add" else "Free",
                     style = MaterialTheme.typography.labelSmall,
-                    color = MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.65f),
+                    color = colors.textSecondary,
                     modifier = Modifier.align(Alignment.Center)
                 )
             }
@@ -1166,7 +1376,7 @@ private fun ClassTimetableGridCell(
                         text = cell.subjectName,
                         style = MaterialTheme.typography.labelMedium,
                         fontWeight = FontWeight.Bold,
-                        color = if (hasClash) FailRed else MaterialTheme.colorScheme.onSurface,
+                        color = if (hasClash) colors.negativeAmount else colors.textPrimary,
                         maxLines = 1,
                         overflow = TextOverflow.Ellipsis,
                         fontSize = (12f * zoomScale.coerceIn(0.85f, 1.25f)).sp,
@@ -1177,7 +1387,7 @@ private fun ClassTimetableGridCell(
                             cell.teacherName.ifBlank { TimetableEngine.shortTeacherName(cell.teacherId) }
                         },
                         style = MaterialTheme.typography.labelSmall,
-                        color = if (hasClash) FailRed else MaterialTheme.colorScheme.onSurfaceVariant,
+                        color = if (hasClash) colors.negativeAmount else colors.textSecondary,
                         maxLines = 1,
                         overflow = TextOverflow.Ellipsis,
                         fontSize = (10.5f * zoomScale.coerceIn(0.85f, 1.2f)).sp,
@@ -1188,7 +1398,7 @@ private fun ClassTimetableGridCell(
                     Icon(
                         imageVector = Icons.Default.Lock,
                         contentDescription = "Locked",
-                        tint = MaterialTheme.colorScheme.primary,
+                        tint = colors.primaryAccent,
                         modifier = Modifier
                             .size(13.dp)
                             .align(Alignment.TopEnd)
@@ -1198,7 +1408,7 @@ private fun ClassTimetableGridCell(
                     Icon(
                         imageVector = Icons.Default.ErrorOutline,
                         contentDescription = "Clash detected",
-                        tint = FailRed,
+                        tint = colors.negativeAmount,
                         modifier = Modifier
                             .size(14.dp)
                             .align(Alignment.TopStart)
@@ -1208,7 +1418,7 @@ private fun ClassTimetableGridCell(
                         modifier = Modifier
                             .size(6.dp)
                             .clip(CircleShape)
-                            .background(AbsentAmber)
+                            .background(colors.warningMoneyDue)
                             .align(Alignment.TopStart)
                     )
                 }
@@ -1222,6 +1432,7 @@ internal fun TimetableZoomControls(
     zoomScale: Float,
     onZoomChange: (Float) -> Unit
 ) {
+    val colors = AppTheme.colors
     Row(
         verticalAlignment = Alignment.CenterVertically,
         horizontalArrangement = Arrangement.spacedBy(2.dp)
@@ -1229,7 +1440,7 @@ internal fun TimetableZoomControls(
         IconButton(
             onClick = { onZoomChange((zoomScale - 0.15f).coerceIn(0.75f, 1.5f)) },
             modifier = Modifier
-                .size(44.dp)
+                .minimumInteractiveComponentSize()
                 .testTag("tt_zoom_out")
         ) {
             Icon(Icons.Default.ZoomOut, contentDescription = "Zoom out", modifier = Modifier.size(20.dp))
@@ -1238,7 +1449,7 @@ internal fun TimetableZoomControls(
             text = "${(zoomScale * 100).toInt()}%",
             style = MaterialTheme.typography.labelSmall,
             fontWeight = FontWeight.SemiBold,
-            color = MaterialTheme.colorScheme.onSurfaceVariant,
+            color = colors.textSecondary,
             modifier = Modifier
                 .clickable { onZoomChange(1f) }
                 .padding(horizontal = 4.dp)
@@ -1246,7 +1457,7 @@ internal fun TimetableZoomControls(
         IconButton(
             onClick = { onZoomChange((zoomScale + 0.15f).coerceIn(0.75f, 1.5f)) },
             modifier = Modifier
-                .size(44.dp)
+                .minimumInteractiveComponentSize()
                 .testTag("tt_zoom_in")
         ) {
             Icon(Icons.Default.ZoomIn, contentDescription = "Zoom in", modifier = Modifier.size(20.dp))
@@ -1256,14 +1467,15 @@ internal fun TimetableZoomControls(
 
 @Composable
 private fun SubjectProgressPill(progress: SubjectWeeklyProgress) {
+    val colors = AppTheme.colors
     val (bg, fg) = when {
-        progress.isExactMatch -> PassGreenContainer to PassGreen
-        progress.isOver -> FailRedContainer to FailRed
-        progress.assignedCount > 0 && progress.placedCount > 0 -> AbsentAmberContainer to AbsentAmber
-        else -> SurfaceMist to MaterialTheme.colorScheme.onSurfaceVariant
+        progress.isExactMatch -> colors.positiveAmountContainer to colors.positiveAmount
+        progress.isOver -> colors.negativeAmountContainer to colors.negativeAmount
+        progress.assignedCount > 0 && progress.placedCount > 0 -> colors.warningMoneyDueContainer to colors.warningMoneyDue
+        else -> colors.solidSubtleSurface to colors.textSecondary
     }
     Surface(
-        shape = RoundedCornerShape(14.dp),
+        shape = RoundedCornerShape(AppTheme.radii.pill),
         color = bg,
         border = BorderStroke(0.8.dp, fg.copy(alpha = 0.35f))
     ) {
@@ -1290,6 +1502,8 @@ private fun TimetableCellEditorDialog(
     onCopyToDays: (subjectName: String, teacherId: String, targetDays: Collection<DayOfWeekCode>, onDone: (Int, List<String>) -> Unit) -> Unit,
     onDismiss: () -> Unit
 ) {
+    val colors = AppTheme.colors
+    val radii = AppTheme.radii
     val existing = target.existingCell
     val schoolLongId = uiState.schoolDocIdByLongId.entries.firstOrNull { it.value == target.schoolDocId }?.key
         ?: uiState.activeSchool.id
@@ -1357,7 +1571,6 @@ private fun TimetableCellEditorDialog(
         )
     }
 
-    // Auto-select assigned teacher when picking a subject in an empty cell
     LaunchedEffect(selectedSubject) {
         if (existing == null && selectedTeacherId.isBlank()) {
             val assignedFree = teacherOptions.firstOrNull {
@@ -1369,7 +1582,6 @@ private fun TimetableCellEditorDialog(
         }
     }
 
-    // Live Hard Conflict & Soft Warning check
     val selectedTeacherName = remember(selectedTeacherId, teacherOptions) {
         teacherOptions.firstOrNull { it.teacher.id == selectedTeacherId }?.teacher?.name.orEmpty()
     }
@@ -1413,296 +1625,261 @@ private fun TimetableCellEditorDialog(
 
     val isLockedForEdit = existing?.locked == true && lockedFlag
 
-    AlertDialog(
+    GlassDialog(
         onDismissRequest = onDismiss,
-        title = {
-            Column {
-                Text(
-                    text = "${target.className}-${target.section} • ${target.day.fullLabel}",
-                    style = MaterialTheme.typography.titleMedium,
-                    fontWeight = FontWeight.Bold
-                )
-                Text(
-                    text = "${target.slot.label} (${target.slot.startTimeFormatted}–${target.slot.endTimeFormatted})",
-                    style = MaterialTheme.typography.labelMedium,
-                    color = MaterialTheme.colorScheme.onSurfaceVariant
-                )
+        title = "${target.className}-${target.section} • ${target.day.fullLabel}",
+        subtitle = "${target.slot.label} (${target.slot.startTimeFormatted}–${target.slot.endTimeFormatted})",
+        confirmLabel = if (!canEdit) "Close" else if (validation.softWarnings.isNotEmpty()) "Save Anyway" else "Save",
+        onConfirm = {
+            if (canEdit) {
+                onSave(selectedSubject, selectedTeacherId, lockedFlag)
+            } else {
+                onDismiss()
             }
         },
-        text = {
-            Column(
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .heightIn(max = 460.dp)
-                    .verticalScroll(rememberScrollState()),
-                verticalArrangement = Arrangement.spacedBy(10.dp)
-            ) {
-                if (!canEdit) {
-                    if (existing == null) {
-                        Text("This period is currently free.", style = MaterialTheme.typography.bodyMedium)
-                    } else {
-                        val entityLookup = rememberEntityLookup(uiState, schoolDocId = target.schoolDocId)
-                        val resolvedExistingTeacher = if (existing.teacherId.isNotBlank() || existing.teacherName.isNotBlank()) {
-                            entityLookup.resolveTeacher(existing.teacherId, existing.teacherName).displayNameWithStatus
-                        } else {
-                            "Unassigned"
-                        }
-                        Text("Subject: ${existing.subjectName}", style = MaterialTheme.typography.titleSmall)
-                        Text(
-                            "Teacher: $resolvedExistingTeacher",
-                            style = MaterialTheme.typography.bodyMedium
-                        )
-                        if (existing.locked) {
-                            Text("Status: Locked", style = MaterialTheme.typography.labelMedium, color = MaterialTheme.colorScheme.primary)
-                        }
-                    }
-                    return@Column
+        confirmEnabled = !canEdit || (!isLockedForEdit && selectedSubject.isNotBlank() && validation.canSave),
+        dismissLabel = if (canEdit) "Cancel" else null,
+        onDismiss = if (canEdit) onDismiss else null,
+        confirmTestTag = "tt_editor_save_button"
+    ) {
+        if (!canEdit) {
+            if (existing == null) {
+                Text("This period is currently free.", style = MaterialTheme.typography.bodyMedium, color = colors.textPrimary)
+            } else {
+                val entityLookup = rememberEntityLookup(uiState, schoolDocId = target.schoolDocId)
+                val resolvedExistingTeacher = if (existing.teacherId.isNotBlank() || existing.teacherName.isNotBlank()) {
+                    entityLookup.resolveTeacher(existing.teacherId, existing.teacherName).displayNameWithStatus
+                } else {
+                    "Unassigned"
                 }
-
-                // Lock toggle when editing an existing cell
-                if (existing != null) {
-                    Surface(
-                        shape = RoundedCornerShape(12.dp),
-                        color = SurfaceMist,
-                        modifier = Modifier.fillMaxWidth()
+                Text("Subject: ${existing.subjectName}", style = MaterialTheme.typography.titleSmall, color = colors.textPrimary)
+                Text("Teacher: $resolvedExistingTeacher", style = MaterialTheme.typography.bodyMedium, color = colors.textSecondary)
+                if (existing.locked) {
+                    Text("Status: Locked", style = MaterialTheme.typography.labelMedium, color = colors.primaryAccent)
+                }
+            }
+        } else {
+            if (existing != null) {
+                GlassSurface(
+                    shape = RoundedCornerShape(radii.md),
+                    intensity = GlassIntensity.Subtle,
+                    modifier = Modifier.fillMaxWidth()
+                ) {
+                    Row(
+                        modifier = Modifier.padding(horizontal = 12.dp, vertical = 6.dp),
+                        verticalAlignment = Alignment.CenterVertically,
+                        horizontalArrangement = Arrangement.SpaceBetween
                     ) {
                         Row(
-                            modifier = Modifier.padding(horizontal = 12.dp, vertical = 6.dp),
                             verticalAlignment = Alignment.CenterVertically,
-                            horizontalArrangement = Arrangement.SpaceBetween
+                            horizontalArrangement = Arrangement.spacedBy(8.dp),
+                            modifier = Modifier.weight(1f)
                         ) {
-                            Row(
-                                verticalAlignment = Alignment.CenterVertically,
-                                horizontalArrangement = Arrangement.spacedBy(8.dp)
-                            ) {
-                                Icon(
-                                    imageVector = if (lockedFlag) Icons.Default.Lock else Icons.Default.LockOpen,
-                                    contentDescription = null,
-                                    tint = MaterialTheme.colorScheme.primary,
-                                    modifier = Modifier.size(18.dp)
-                                )
-                                Text(
-                                    text = if (lockedFlag) "Locked (unlock to change)" else "Unlocked",
-                                    style = MaterialTheme.typography.labelLarge
-                                )
-                            }
-                            Switch(
-                                checked = lockedFlag,
-                                onCheckedChange = { newLocked ->
-                                    lockedFlag = newLocked
-                                    onToggleLock(existing)
-                                },
-                                modifier = Modifier.testTag("tt_editor_lock_switch")
+                            Icon(
+                                imageVector = if (lockedFlag) Icons.Default.Lock else Icons.Default.LockOpen,
+                                contentDescription = null,
+                                tint = colors.primaryAccent,
+                                modifier = Modifier.size(18.dp)
+                            )
+                            Text(
+                                text = if (lockedFlag) "Locked (unlock to change)" else "Unlocked",
+                                style = MaterialTheme.typography.labelLarge,
+                                color = colors.textPrimary
                             )
                         }
+                        Switch(
+                            checked = lockedFlag,
+                            onCheckedChange = { newLocked ->
+                                lockedFlag = newLocked
+                                onToggleLock(existing)
+                            },
+                            modifier = Modifier.testTag("tt_editor_lock_switch")
+                        )
                     }
                 }
+            }
 
-                // Step 1: Subject Picker
+            Text(
+                text = "1. Select Subject",
+                style = MaterialTheme.typography.labelLarge,
+                color = colors.primaryAccent
+            )
+            if (classSubjects.isEmpty()) {
                 Text(
-                    text = "1. Select Subject",
-                    style = MaterialTheme.typography.labelLarge,
-                    color = MaterialTheme.colorScheme.primary
+                    text = "No subjects configured for Class ${target.className}.",
+                    style = MaterialTheme.typography.bodySmall,
+                    color = colors.negativeAmount
                 )
-                if (classSubjects.isEmpty()) {
-                    Text(
-                        text = "No subjects configured for Class ${target.className}.",
-                        style = MaterialTheme.typography.bodySmall,
-                        color = FailRed
-                    )
-                } else {
-                    FlowRow(
-                        horizontalArrangement = Arrangement.spacedBy(6.dp),
+            } else {
+                FlowRow(
+                    horizontalArrangement = Arrangement.spacedBy(6.dp),
+                    verticalArrangement = Arrangement.spacedBy(6.dp)
+                ) {
+                    classSubjects.forEach { subj ->
+                        GlassChip(
+                            label = subj,
+                            selected = selectedSubject.equals(subj, ignoreCase = true),
+                            enabled = !isLockedForEdit,
+                            onClick = {
+                                selectedSubject = subj
+                                val assigned = teacherOptions.firstOrNull {
+                                    it.tier == 0 && it.availability == TeacherSlotAvailability.FREE
+                                }
+                                if (existing == null && assigned != null) {
+                                    selectedTeacherId = assigned.teacher.id
+                                }
+                            }
+                        )
+                    }
+                }
+            }
+
+            Text(
+                text = "2. Select Teacher (${teacherOptions.size})",
+                style = MaterialTheme.typography.labelLarge,
+                color = colors.primaryAccent
+            )
+            if (teacherOptions.isEmpty()) {
+                Text(
+                    text = "No teachers found yet. Add teachers in Teachers & Setup first.",
+                    style = MaterialTheme.typography.bodySmall,
+                    color = colors.textSecondary
+                )
+            } else {
+                Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
+                    var lastTier = -1
+                    teacherOptions.forEach { opt ->
+                        if (opt.tier != lastTier) {
+                            lastTier = opt.tier
+                            val sectionTitle = when (opt.tier) {
+                                0 -> "Assigned to ${target.className}-${target.section} • $selectedSubject"
+                                1 -> "Others who can teach $selectedSubject"
+                                else -> "Other teachers"
+                            }
+                            Text(
+                                text = sectionTitle,
+                                style = MaterialTheme.typography.labelSmall,
+                                color = colors.textSecondary,
+                                fontWeight = FontWeight.Bold,
+                                modifier = Modifier.padding(top = 4.dp)
+                            )
+                        }
+                        TeacherPickerRow(
+                            option = opt,
+                            selected = selectedTeacherId == opt.teacher.id,
+                            enabled = !isLockedForEdit,
+                            onClick = { selectedTeacherId = opt.teacher.id }
+                        )
+                    }
+                }
+            }
+
+            if (validation.hardConflicts.isNotEmpty()) {
+                GlassSurface(
+                    shape = RoundedCornerShape(radii.md),
+                    intensity = GlassIntensity.Regular,
+                    tintOverride = colors.negativeAmountContainer,
+                    borderOverride = BorderStroke(1.dp, colors.negativeAmount.copy(alpha = 0.55f)),
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .testTag("tt_editor_hard_conflict_box")
+                ) {
+                    Column(
+                        modifier = Modifier.padding(10.dp),
                         verticalArrangement = Arrangement.spacedBy(4.dp)
                     ) {
-                        classSubjects.forEach { subj ->
-                            FilterChip(
-                                selected = selectedSubject.equals(subj, ignoreCase = true),
-                                enabled = !isLockedForEdit,
-                                onClick = {
-                                    selectedSubject = subj
-                                    val assigned = teacherOptions.firstOrNull {
-                                        it.tier == 0 && it.availability == TeacherSlotAvailability.FREE
-                                    }
-                                    if (existing == null && assigned != null) {
-                                        selectedTeacherId = assigned.teacher.id
-                                    }
-                                },
-                                label = { Text(subj, maxLines = 1) }
+                        Row(
+                            verticalAlignment = Alignment.CenterVertically,
+                            horizontalArrangement = Arrangement.spacedBy(6.dp)
+                        ) {
+                            Icon(Icons.Default.ErrorOutline, contentDescription = null, tint = colors.negativeAmount, modifier = Modifier.size(18.dp))
+                            Text(
+                                text = "Hard Conflict — Cannot Save",
+                                style = MaterialTheme.typography.labelLarge,
+                                color = colors.negativeAmount,
+                                fontWeight = FontWeight.Bold
                             )
                         }
-                    }
-                }
-
-                // Step 2: Teacher Picker (Assigned first -> Can teach subject -> Others, with Free/Busy/Off-day badge)
-                Text(
-                    text = "2. Select Teacher (${teacherOptions.size})",
-                    style = MaterialTheme.typography.labelLarge,
-                    color = MaterialTheme.colorScheme.primary
-                )
-                if (teacherOptions.isEmpty()) {
-                    Text(
-                        text = "No teachers found yet. Add teachers in Teachers & Setup first.",
-                        style = MaterialTheme.typography.bodySmall,
-                        color = MaterialTheme.colorScheme.onSurfaceVariant
-                    )
-                } else {
-                    Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
-                        var lastTier = -1
-                        teacherOptions.forEach { opt ->
-                            if (opt.tier != lastTier) {
-                                lastTier = opt.tier
-                                val sectionTitle = when (opt.tier) {
-                                    0 -> "Assigned to ${target.className}-${target.section} • $selectedSubject"
-                                    1 -> "Others who can teach $selectedSubject"
-                                    else -> "Other teachers"
-                                }
-                                Text(
-                                    text = sectionTitle,
-                                    style = MaterialTheme.typography.labelSmall,
-                                    color = MaterialTheme.colorScheme.onSurfaceVariant,
-                                    fontWeight = FontWeight.Bold,
-                                    modifier = Modifier.padding(top = 4.dp)
-                                )
-                            }
-                            TeacherPickerRow(
-                                option = opt,
-                                selected = selectedTeacherId == opt.teacher.id,
-                                enabled = !isLockedForEdit,
-                                onClick = { selectedTeacherId = opt.teacher.id }
+                        validation.hardConflicts.forEach { hc ->
+                            Text(
+                                text = "• ${hc.message}",
+                                style = MaterialTheme.typography.bodySmall,
+                                color = colors.negativeAmount
                             )
-                        }
-                    }
-                }
-
-                // Hard Conflicts (Blocks Save)
-                if (validation.hardConflicts.isNotEmpty()) {
-                    Surface(
-                        shape = RoundedCornerShape(12.dp),
-                        color = FailRedContainer,
-                        border = BorderStroke(1.dp, FailRed.copy(alpha = 0.55f)),
-                        modifier = Modifier
-                            .fillMaxWidth()
-                            .testTag("tt_editor_hard_conflict_box")
-                    ) {
-                        Column(
-                            modifier = Modifier.padding(10.dp),
-                            verticalArrangement = Arrangement.spacedBy(4.dp)
-                        ) {
-                            Row(
-                                verticalAlignment = Alignment.CenterVertically,
-                                horizontalArrangement = Arrangement.spacedBy(6.dp)
-                            ) {
-                                Icon(Icons.Default.ErrorOutline, contentDescription = null, tint = FailRed, modifier = Modifier.size(18.dp))
-                                Text(
-                                    text = "Hard Conflict — Cannot Save",
-                                    style = MaterialTheme.typography.labelLarge,
-                                    color = FailRed,
-                                    fontWeight = FontWeight.Bold
-                                )
-                            }
-                            validation.hardConflicts.forEach { hc ->
-                                Text(
-                                    text = "• ${hc.message}",
-                                    style = MaterialTheme.typography.bodySmall,
-                                    color = Color(0xFF5A1212)
-                                )
-                            }
-                        }
-                    }
-                }
-
-                // Soft Warnings (Allows Save)
-                if (validation.softWarnings.isNotEmpty()) {
-                    Surface(
-                        shape = RoundedCornerShape(12.dp),
-                        color = AbsentAmberContainer,
-                        border = BorderStroke(1.dp, AbsentAmber.copy(alpha = 0.45f)),
-                        modifier = Modifier
-                            .fillMaxWidth()
-                            .testTag("tt_editor_soft_warning_box")
-                    ) {
-                        Column(
-                            modifier = Modifier.padding(10.dp),
-                            verticalArrangement = Arrangement.spacedBy(4.dp)
-                        ) {
-                            Row(
-                                verticalAlignment = Alignment.CenterVertically,
-                                horizontalArrangement = Arrangement.spacedBy(6.dp)
-                            ) {
-                                Icon(Icons.Default.WarningAmber, contentDescription = null, tint = AbsentAmber, modifier = Modifier.size(18.dp))
-                                Text(
-                                    text = "Soft Warning (Save Allowed)",
-                                    style = MaterialTheme.typography.labelLarge,
-                                    color = AbsentAmber,
-                                    fontWeight = FontWeight.Bold
-                                )
-                            }
-                            validation.softWarnings.forEach { sw ->
-                                Text(
-                                    text = "• ${sw.message}",
-                                    style = MaterialTheme.typography.bodySmall,
-                                    color = Color(0xFF5A3700)
-                                )
-                            }
-                        }
-                    }
-                }
-
-                // Secondary Actions: Copy to other days & Clear Cell
-                if (existing != null || (selectedSubject.isNotBlank() && validation.canSave)) {
-                    Row(
-                        modifier = Modifier.fillMaxWidth(),
-                        horizontalArrangement = Arrangement.spacedBy(8.dp)
-                    ) {
-                        OutlinedButton(
-                            onClick = { showCopyDialog = true },
-                            enabled = selectedSubject.isNotBlank() && validation.canSave,
-                            modifier = Modifier
-                                .weight(1f)
-                                .testTag("tt_editor_copy_button")
-                        ) {
-                            Icon(Icons.Default.ContentCopy, contentDescription = null, modifier = Modifier.size(16.dp))
-                            Spacer(modifier = Modifier.width(4.dp))
-                            Text("Copy Days", maxLines = 1)
-                        }
-                        if (existing != null) {
-                            OutlinedButton(
-                                onClick = { onClear(existing) },
-                                enabled = !existing.locked,
-                                colors = ButtonDefaults.outlinedButtonColors(contentColor = FailRed),
-                                modifier = Modifier
-                                    .weight(1f)
-                                    .testTag("tt_editor_clear_button")
-                            ) {
-                                Icon(Icons.Default.DeleteOutline, contentDescription = null, modifier = Modifier.size(16.dp))
-                                Spacer(modifier = Modifier.width(4.dp))
-                                Text("Clear Cell", maxLines = 1)
-                            }
                         }
                     }
                 }
             }
-        },
-        confirmButton = {
-            if (canEdit) {
-                Button(
-                    onClick = { onSave(selectedSubject, selectedTeacherId, lockedFlag) },
-                    enabled = !isLockedForEdit && selectedSubject.isNotBlank() && validation.canSave,
-                    modifier = Modifier.testTag("tt_editor_save_button")
+
+            if (validation.softWarnings.isNotEmpty()) {
+                GlassSurface(
+                    shape = RoundedCornerShape(radii.md),
+                    intensity = GlassIntensity.Regular,
+                    tintOverride = colors.warningMoneyDueContainer,
+                    borderOverride = BorderStroke(1.dp, colors.warningMoneyDue.copy(alpha = 0.45f)),
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .testTag("tt_editor_soft_warning_box")
                 ) {
-                    Text(if (validation.softWarnings.isNotEmpty()) "Save Anyway" else "Save")
+                    Column(
+                        modifier = Modifier.padding(10.dp),
+                        verticalArrangement = Arrangement.spacedBy(4.dp)
+                    ) {
+                        Row(
+                            verticalAlignment = Alignment.CenterVertically,
+                            horizontalArrangement = Arrangement.spacedBy(6.dp)
+                        ) {
+                            Icon(Icons.Default.WarningAmber, contentDescription = null, tint = colors.warningMoneyDue, modifier = Modifier.size(18.dp))
+                            Text(
+                                text = "Soft Warning (Save Allowed)",
+                                style = MaterialTheme.typography.labelLarge,
+                                color = colors.warningMoneyDue,
+                                fontWeight = FontWeight.Bold
+                            )
+                        }
+                        validation.softWarnings.forEach { sw ->
+                            Text(
+                                text = "• ${sw.message}",
+                                style = MaterialTheme.typography.bodySmall,
+                                color = colors.textPrimary
+                            )
+                        }
+                    }
                 }
-            } else {
-                Button(onClick = onDismiss) { Text("Close") }
             }
-        },
-        dismissButton = {
-            if (canEdit) {
-                TextButton(onClick = onDismiss) { Text("Cancel") }
+
+            if (existing != null || (selectedSubject.isNotBlank() && validation.canSave)) {
+                val secondaryActions = buildList {
+                    add(
+                        AdaptiveActionItem(
+                            id = "copy_days",
+                            label = "Copy Days",
+                            icon = Icons.Default.ContentCopy,
+                            variant = GlassButtonVariant.Secondary,
+                            enabled = selectedSubject.isNotBlank() && validation.canSave,
+                            testTag = "tt_editor_copy_button",
+                            onClick = { showCopyDialog = true }
+                        )
+                    )
+                    if (existing != null) {
+                        add(
+                            AdaptiveActionItem(
+                                id = "clear_cell",
+                                label = "Clear Cell",
+                                icon = Icons.Default.DeleteOutline,
+                                variant = GlassButtonVariant.Secondary,
+                                enabled = !existing.locked,
+                                isDestructive = true,
+                                testTag = "tt_editor_clear_button",
+                                onClick = { onClear(existing) }
+                            )
+                        )
+                    }
+                }
+                AdaptiveActionRow(actions = secondaryActions)
             }
         }
-    )
+    }
 
     if (showCopyDialog) {
         val structure = uiState.periodStructureForSchool(target.schoolDocId)
@@ -1729,28 +1906,30 @@ private fun TeacherPickerRow(
     enabled: Boolean,
     onClick: () -> Unit
 ) {
+    val colors = AppTheme.colors
+    val radii = AppTheme.radii
     val (badgeBg, badgeFg) = when (option.availability) {
-        TeacherSlotAvailability.FREE -> PassGreenContainer to PassGreen
-        TeacherSlotAvailability.BUSY -> FailRedContainer to FailRed
-        TeacherSlotAvailability.OFF_DAY -> AbsentAmberContainer to AbsentAmber
-        TeacherSlotAvailability.DAILY_LIMIT_REACHED -> FailRedContainer to FailRed
-        TeacherSlotAvailability.INACTIVE -> SurfaceMist to MaterialTheme.colorScheme.onSurfaceVariant
+        TeacherSlotAvailability.FREE -> colors.positiveAmountContainer to colors.positiveAmount
+        TeacherSlotAvailability.BUSY -> colors.negativeAmountContainer to colors.negativeAmount
+        TeacherSlotAvailability.OFF_DAY -> colors.warningMoneyDueContainer to colors.warningMoneyDue
+        TeacherSlotAvailability.DAILY_LIMIT_REACHED -> colors.negativeAmountContainer to colors.negativeAmount
+        TeacherSlotAvailability.INACTIVE -> colors.solidSubtleSurface to colors.textSecondary
     }
 
-    Surface(
-        shape = RoundedCornerShape(10.dp),
-        color = if (selected) MaterialTheme.colorScheme.primaryContainer.copy(alpha = 0.55f) else MaterialTheme.colorScheme.surface,
-        border = BorderStroke(
+    GlassCard(
+        onClick = onClick,
+        enabled = enabled,
+        intensity = GlassIntensity.Subtle,
+        shape = RoundedCornerShape(radii.sm),
+        contentPadding = PaddingValues(horizontal = 10.dp, vertical = 8.dp),
+        tintOverride = if (selected) MaterialTheme.colorScheme.primaryContainer.copy(alpha = 0.55f) else null,
+        borderOverride = BorderStroke(
             width = if (selected) 1.5.dp else 0.8.dp,
-            color = if (selected) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.outlineVariant
-        ),
-        modifier = Modifier
-            .fillMaxWidth()
-            .minimumInteractiveComponentSize()
-            .clickable(enabled = enabled, onClick = onClick)
+            color = if (selected) colors.primaryAccent else colors.solidBorder
+        )
     ) {
         Row(
-            modifier = Modifier.padding(horizontal = 10.dp, vertical = 8.dp),
+            modifier = Modifier.fillMaxWidth(),
             verticalAlignment = Alignment.CenterVertically,
             horizontalArrangement = Arrangement.spacedBy(8.dp)
         ) {
@@ -1759,6 +1938,7 @@ private fun TeacherPickerRow(
                     text = option.teacher.name,
                     style = MaterialTheme.typography.bodyMedium,
                     fontWeight = if (selected) FontWeight.Bold else FontWeight.Medium,
+                    color = colors.textPrimary,
                     maxLines = 1,
                     overflow = TextOverflow.Ellipsis
                 )
@@ -1771,7 +1951,7 @@ private fun TeacherPickerRow(
                 )
             }
             Surface(
-                shape = RoundedCornerShape(10.dp),
+                shape = RoundedCornerShape(radii.xs),
                 color = badgeBg
             ) {
                 Text(
@@ -1801,58 +1981,47 @@ private fun CopyCellToDaysDialog(
     onConfirmCopy: (Set<DayOfWeekCode>) -> Unit,
     onDismiss: () -> Unit
 ) {
+    val colors = AppTheme.colors
     var selectedDays by remember { mutableStateOf(emptySet<DayOfWeekCode>()) }
 
-    AlertDialog(
+    GlassDialog(
         onDismissRequest = onDismiss,
-        title = { Text("Copy Cell to Other Days") },
-        text = {
-            Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
-                Text(
-                    text = "Copy $subjectName${if (teacherName.isNotBlank()) " ($teacherName)" else ""} from ${sourceDay.fullLabel} to the same period slot on:",
-                    style = MaterialTheme.typography.bodySmall,
-                    color = MaterialTheme.colorScheme.onSurfaceVariant
-                )
-                candidateDays.forEach { day ->
-                    val checked = day in selectedDays
-                    Row(
-                        modifier = Modifier
-                            .fillMaxWidth()
-                            .minimumInteractiveComponentSize()
-                            .clickable {
-                                selectedDays = if (checked) selectedDays - day else selectedDays + day
-                            },
-                        verticalAlignment = Alignment.CenterVertically
-                    ) {
-                        Checkbox(
-                            checked = checked,
-                            onCheckedChange = {
-                                selectedDays = if (it) selectedDays + day else selectedDays - day
-                            }
-                        )
-                        Text(day.fullLabel, style = MaterialTheme.typography.bodyMedium)
-                    }
-                }
-                Text(
-                    text = "Days with hard conflicts or locked cells will be skipped automatically.",
-                    style = MaterialTheme.typography.labelSmall,
-                    color = MaterialTheme.colorScheme.onSurfaceVariant
-                )
-            }
-        },
-        confirmButton = {
-            Button(
-                onClick = { onConfirmCopy(selectedDays) },
-                enabled = selectedDays.isNotEmpty(),
-                modifier = Modifier.testTag("tt_copy_confirm_button")
+        title = "Copy Cell to Other Days",
+        subtitle = "Copy $subjectName${if (teacherName.isNotBlank()) " ($teacherName)" else ""} from ${sourceDay.fullLabel}",
+        icon = Icons.Default.ContentCopy,
+        confirmLabel = "Copy (${selectedDays.size})",
+        onConfirm = { onConfirmCopy(selectedDays) },
+        confirmEnabled = selectedDays.isNotEmpty(),
+        dismissLabel = "Cancel",
+        onDismiss = onDismiss,
+        confirmTestTag = "tt_copy_confirm_button"
+    ) {
+        candidateDays.forEach { day ->
+            val checked = day in selectedDays
+            Row(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .heightIn(min = 48.dp)
+                    .clickable {
+                        selectedDays = if (checked) selectedDays - day else selectedDays + day
+                    },
+                verticalAlignment = Alignment.CenterVertically
             ) {
-                Text("Copy (${selectedDays.size})")
+                Checkbox(
+                    checked = checked,
+                    onCheckedChange = {
+                        selectedDays = if (it) selectedDays + day else selectedDays - day
+                    }
+                )
+                Text(day.fullLabel, style = MaterialTheme.typography.bodyMedium, color = colors.textPrimary)
             }
-        },
-        dismissButton = {
-            TextButton(onClick = onDismiss) { Text("Cancel") }
         }
-    )
+        Text(
+            text = "Days with hard conflicts or locked cells will be skipped automatically.",
+            style = MaterialTheme.typography.labelSmall,
+            color = colors.textSecondary
+        )
+    }
 }
 
 @Composable
@@ -1862,97 +2031,76 @@ private fun TimetableClashReportDialog(
     onJumpToCell: (TimetableCell) -> Unit,
     onDismiss: () -> Unit
 ) {
-    AlertDialog(
+    val colors = AppTheme.colors
+    GlassDialog(
         onDismissRequest = onDismiss,
-        title = {
-            Row(
-                verticalAlignment = Alignment.CenterVertically,
-                horizontalArrangement = Arrangement.spacedBy(8.dp)
+        title = if (clashes.isNotEmpty()) "Clash Report (${clashes.size})" else "No Timetable Clashes",
+        icon = if (clashes.isNotEmpty()) Icons.Default.WarningAmber else Icons.Default.CheckCircle,
+        confirmLabel = "Close",
+        onConfirm = onDismiss,
+        dismissLabel = null,
+        onDismiss = null
+    ) {
+        if (clashes.isEmpty()) {
+            Text(
+                text = "All scheduled periods across every school in this organisation pass hard conflict checks (no double-booked teachers, no class overlaps, no off-day or daily-limit violations).",
+                style = MaterialTheme.typography.bodyMedium,
+                color = colors.textPrimary
+            )
+        } else {
+            LazyColumn(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .heightIn(max = 360.dp),
+                verticalArrangement = Arrangement.spacedBy(10.dp)
             ) {
-                Icon(
-                    imageVector = if (clashes.isNotEmpty()) Icons.Default.WarningAmber else Icons.Default.CheckCircle,
-                    contentDescription = null,
-                    tint = if (clashes.isNotEmpty()) FailRed else PassGreen
-                )
-                Text(
-                    text = if (clashes.isNotEmpty()) "Clash Report (${clashes.size})" else "No Timetable Clashes",
-                    fontWeight = FontWeight.Bold
-                )
-            }
-        },
-        text = {
-            if (clashes.isEmpty()) {
-                Text(
-                    text = "All scheduled periods across every school in this organisation pass hard conflict checks (no double-booked teachers, no class overlaps, no off-day or daily-limit violations).",
-                    style = MaterialTheme.typography.bodyMedium
-                )
-            } else {
-                LazyColumn(
-                    modifier = Modifier
-                        .fillMaxWidth()
-                        .heightIn(max = 420.dp),
-                    verticalArrangement = Arrangement.spacedBy(10.dp)
-                ) {
-                    items(clashes) { clash ->
-                        Card(
-                            shape = RoundedCornerShape(12.dp),
-                            colors = CardDefaults.cardColors(containerColor = FailRedContainer),
-                            border = BorderStroke(1.dp, FailRed.copy(alpha = 0.45f))
-                        ) {
-                            Column(
-                                modifier = Modifier.padding(10.dp),
-                                verticalArrangement = Arrangement.spacedBy(6.dp)
-                            ) {
-                                Text(
-                                    text = clash.type.label,
-                                    style = MaterialTheme.typography.labelLarge,
-                                    color = FailRed,
-                                    fontWeight = FontWeight.Bold
+                items(clashes) { clash ->
+                    GlassCard(
+                        intensity = GlassIntensity.Regular,
+                        tintOverride = colors.negativeAmountContainer,
+                        borderOverride = BorderStroke(1.dp, colors.negativeAmount.copy(alpha = 0.45f))
+                    ) {
+                        Text(
+                            text = clash.type.label,
+                            style = MaterialTheme.typography.labelLarge,
+                            color = colors.negativeAmount,
+                            fontWeight = FontWeight.Bold
+                        )
+                        Text(
+                            text = clash.message,
+                            style = MaterialTheme.typography.bodySmall,
+                            color = colors.textPrimary
+                        )
+                        val jumpActions = buildList {
+                            clash.primaryCell?.let { cellA ->
+                                add(
+                                    AdaptiveActionItem(
+                                        id = "fix_a",
+                                        label = if (canEdit) "Fix ${cellA.classSectionLabel}" else "View ${cellA.classSectionLabel}",
+                                        variant = GlassButtonVariant.Secondary,
+                                        onClick = { onJumpToCell(cellA) }
+                                    )
                                 )
-                                Text(
-                                    text = clash.message,
-                                    style = MaterialTheme.typography.bodySmall,
-                                    color = Color(0xFF5A1212)
-                                )
-                                Row(
-                                    horizontalArrangement = Arrangement.spacedBy(8.dp),
-                                    modifier = Modifier.fillMaxWidth()
-                                ) {
-                                    clash.primaryCell?.let { cellA ->
-                                        OutlinedButton(
-                                            onClick = { onJumpToCell(cellA) },
-                                            modifier = Modifier.weight(1f)
-                                        ) {
-                                            Text(
-                                                text = if (canEdit) "Fix ${cellA.classSectionLabel}" else "View ${cellA.classSectionLabel}",
-                                                maxLines = 1,
-                                                overflow = TextOverflow.Ellipsis
-                                            )
-                                        }
-                                    }
-                                    clash.conflictingCell?.let { cellB ->
-                                        OutlinedButton(
-                                            onClick = { onJumpToCell(cellB) },
-                                            modifier = Modifier.weight(1f)
-                                        ) {
-                                            Text(
-                                                text = if (canEdit) "Fix ${cellB.classSectionLabel}" else "View ${cellB.classSectionLabel}",
-                                                maxLines = 1,
-                                                overflow = TextOverflow.Ellipsis
-                                            )
-                                        }
-                                    }
-                                }
                             }
+                            clash.conflictingCell?.let { cellB ->
+                                add(
+                                    AdaptiveActionItem(
+                                        id = "fix_b",
+                                        label = if (canEdit) "Fix ${cellB.classSectionLabel}" else "View ${cellB.classSectionLabel}",
+                                        variant = GlassButtonVariant.Secondary,
+                                        onClick = { onJumpToCell(cellB) }
+                                    )
+                                )
+                            }
+                        }
+                        if (jumpActions.isNotEmpty()) {
+                            AdaptiveActionRow(actions = jumpActions)
                         }
                     }
                 }
             }
-        },
-        confirmButton = {
-            Button(onClick = onDismiss) { Text("Close") }
         }
-    )
+    }
 }
 
 @Composable
@@ -1962,52 +2110,46 @@ private fun TimetableConflictNoticeDialog(
     onDismiss: () -> Unit,
     onClearAll: () -> Unit
 ) {
-    AlertDialog(
+    val colors = AppTheme.colors
+    GlassDialog(
         onDismissRequest = onDismiss,
-        title = { Text("Replaced Offline Timetable Edits") },
-        text = {
-            LazyColumn(
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .heightIn(max = 360.dp),
-                verticalArrangement = Arrangement.spacedBy(8.dp)
-            ) {
-                items(conflicts) { c ->
-                    Card(
-                        shape = RoundedCornerShape(10.dp),
-                        colors = CardDefaults.cardColors(containerColor = AbsentAmberContainer)
-                    ) {
-                        Column(
-                            modifier = Modifier.padding(10.dp),
-                            verticalArrangement = Arrangement.spacedBy(3.dp)
-                        ) {
-                            Text(
-                                text = "${c.classSectionLabel} (${schoolNamesByDocId[c.schoolId] ?: c.schoolId}) • ${c.day.shortLabel}",
-                                style = MaterialTheme.typography.labelLarge,
-                                fontWeight = FontWeight.Bold,
-                                color = Color(0xFF4E2D00)
-                            )
-                            Text(
-                                text = "Your offline edit: ${c.yourSummary}",
-                                style = MaterialTheme.typography.bodySmall,
-                                color = Color(0xFF5A3700)
-                            )
-                            Text(
-                                text = "Newer edit kept (${c.winnerName}): ${c.winningSummary}",
-                                style = MaterialTheme.typography.bodySmall,
-                                fontWeight = FontWeight.SemiBold,
-                                color = Color(0xFF3E2200)
-                            )
-                        }
-                    }
+        title = "Replaced Offline Edits",
+        icon = Icons.Default.WarningAmber,
+        confirmLabel = "Acknowledge & Clear",
+        onConfirm = onClearAll,
+        dismissLabel = "Close",
+        onDismiss = onDismiss
+    ) {
+        LazyColumn(
+            modifier = Modifier
+                .fillMaxWidth()
+                .heightIn(max = 360.dp),
+            verticalArrangement = Arrangement.spacedBy(8.dp)
+        ) {
+            items(conflicts) { c ->
+                GlassCard(
+                    intensity = GlassIntensity.Regular,
+                    tintOverride = colors.warningMoneyDueContainer
+                ) {
+                    Text(
+                        text = "${c.classSectionLabel} (${schoolNamesByDocId[c.schoolId] ?: c.schoolId}) • ${c.day.shortLabel}",
+                        style = MaterialTheme.typography.labelLarge,
+                        fontWeight = FontWeight.Bold,
+                        color = colors.warningMoneyDue
+                    )
+                    Text(
+                        text = "Your offline edit: ${c.yourSummary}",
+                        style = MaterialTheme.typography.bodySmall,
+                        color = colors.textPrimary
+                    )
+                    Text(
+                        text = "Newer edit kept (${c.winnerName}): ${c.winningSummary}",
+                        style = MaterialTheme.typography.bodySmall,
+                        fontWeight = FontWeight.SemiBold,
+                        color = colors.textPrimary
+                    )
                 }
             }
-        },
-        confirmButton = {
-            Button(onClick = onClearAll) { Text("Acknowledge & Clear") }
-        },
-        dismissButton = {
-            TextButton(onClick = onDismiss) { Text("Close") }
         }
-    )
+    }
 }

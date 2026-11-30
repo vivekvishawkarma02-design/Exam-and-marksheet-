@@ -9,53 +9,48 @@ import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.ExperimentalLayoutApi
 import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
-import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
-import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
-import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.Send
+import androidx.compose.material.icons.filled.AccountBalanceWallet
+import androidx.compose.material.icons.filled.Campaign
 import androidx.compose.material.icons.filled.CheckCircle
 import androidx.compose.material.icons.filled.ContentCopy
 import androidx.compose.material.icons.filled.Delete
 import androidx.compose.material.icons.filled.Download
 import androidx.compose.material.icons.filled.Edit
+import androidx.compose.material.icons.filled.History
+import androidx.compose.material.icons.filled.LocalOffer
 import androidx.compose.material.icons.filled.PictureAsPdf
+import androidx.compose.material.icons.filled.ReceiptLong
 import androidx.compose.material.icons.filled.Save
 import androidx.compose.material.icons.filled.Share
+import androidx.compose.material.icons.filled.ShoppingBag
 import androidx.compose.material.icons.filled.Sms
 import androidx.compose.material.icons.filled.Warning
-import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.AssistChip
-import androidx.compose.material3.Button
-import androidx.compose.material3.Card
-import androidx.compose.material3.CardDefaults
-import androidx.compose.material3.Checkbox
-import androidx.compose.material3.ElevatedCard
-import androidx.compose.material3.FilterChip
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.OutlinedButton
-import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Switch
 import androidx.compose.material3.Text
-import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
@@ -64,12 +59,11 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.input.KeyboardType
-import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.example.domain.FeeHeadType
@@ -85,6 +79,22 @@ import com.example.domain.SendQueueGuardianRow
 import com.example.domain.StudentDueCellBreakdown
 import com.example.domain.StudentDuesListRow
 import com.example.domain.TransportEngine
+import com.example.ui.designsystem.AdaptiveLayoutRules
+import com.example.ui.designsystem.AdaptiveLabel
+import com.example.ui.designsystem.AdaptiveTitleText
+import com.example.ui.designsystem.CollapsibleGlassSection
+import com.example.ui.designsystem.EmptyState
+import com.example.ui.designsystem.GlassButton
+import com.example.ui.designsystem.GlassButtonVariant
+import com.example.ui.designsystem.GlassCard
+import com.example.ui.designsystem.GlassChip
+import com.example.ui.designsystem.GlassDialog
+import com.example.ui.designsystem.GlassIntensity
+import com.example.ui.designsystem.GlassSurface
+import com.example.ui.designsystem.GlassTextField
+import com.example.ui.designsystem.KeyNumberSummaryCard
+import com.example.ui.designsystem.SummaryDetailMetric
+import com.example.ui.theme.AppTheme
 import java.text.SimpleDateFormat
 import java.util.Date
 import java.util.Locale
@@ -104,6 +114,10 @@ fun Phase9FeeReportsTab(
 ) {
     val uiState by viewModel.uiState.collectAsStateWithLifecycle()
     val context = LocalContext.current
+    val colors = AppTheme.colors
+    val spacing = AppTheme.spacing
+    val radii = AppTheme.radii
+
     val schoolDocId = uiState.activeSchoolDocId
     val session = uiState.filter.session
     val structure = remember(uiState.feeStructures, schoolDocId, session, uiState.activeSchoolClassNames) {
@@ -112,11 +126,9 @@ fun Phase9FeeReportsTab(
 
     var activeSubView by remember { mutableStateOf(FeeReportSubView.DAY_COLLECTION) }
 
-    // Day Collection state
     var startDateIso by remember { mutableStateOf(Phase6DateUtils.todayIso()) }
     var endDateIso by remember { mutableStateOf(Phase6DateUtils.todayIso()) }
 
-    // Dues List filter state
     var duesClassFilter by remember { mutableStateOf<String?>(null) }
     var duesSectionFilter by remember { mutableStateOf<String?>(null) }
     var duesMonthFilter by remember { mutableStateOf<String?>(null) }
@@ -159,25 +171,22 @@ fun Phase9FeeReportsTab(
         modifier = Modifier
             .fillMaxSize()
             .testTag("phase9_fee_reports_tab"),
-        contentPadding = PaddingValues(12.dp),
-        verticalArrangement = Arrangement.spacedBy(12.dp)
+        contentPadding = PaddingValues(spacing.md),
+        verticalArrangement = Arrangement.spacedBy(spacing.md)
     ) {
-        // Sub-view switcher chips
         item {
             Row(
                 modifier = Modifier
                     .fillMaxWidth()
                     .horizontalScroll(rememberScrollState()),
-                horizontalArrangement = Arrangement.spacedBy(8.dp)
+                horizontalArrangement = Arrangement.spacedBy(spacing.sm)
             ) {
                 FeeReportSubView.entries.forEach { sub ->
-                    FilterChip(
+                    GlassChip(
+                        label = sub.label,
                         selected = activeSubView == sub,
                         onClick = { activeSubView = sub },
-                        label = { Text(sub.label) },
-                        modifier = Modifier
-                            .heightIn(min = 48.dp)
-                            .testTag("fee_report_sub_${sub.name.lowercase()}")
+                        modifier = Modifier.testTag("fee_report_sub_${sub.name.lowercase()}")
                     )
                 }
             }
@@ -193,143 +202,134 @@ fun Phase9FeeReportsTab(
                     endDateIso = endDateIso
                 )
                 item {
-                    ElevatedCard(modifier = Modifier.fillMaxWidth()) {
-                        Column(
-                            modifier = Modifier.padding(14.dp),
-                            verticalArrangement = Arrangement.spacedBy(10.dp)
-                        ) {
-                            Column(
-                                modifier = Modifier.fillMaxWidth(),
-                                verticalArrangement = Arrangement.spacedBy(8.dp)
-                            ) {
-                                Text(
-                                    text = "Day Collection Register",
-                                    style = MaterialTheme.typography.titleMedium,
-                                    fontWeight = FontWeight.Bold,
-                                    maxLines = 1,
-                                    overflow = TextOverflow.Ellipsis
-                                )
-                                Button(
-                                    onClick = {
-                                        viewModel.generateDayCollectionRegisterPdfPreview(
-                                            schoolDocId = schoolDocId,
-                                            startDateIso = startDateIso,
-                                            endDateIso = endDateIso
+                    KeyNumberSummaryCard(
+                        title = "Day Collection Register",
+                        subtitle = "$startDateIso to $endDateIso",
+                        leadingIcon = Icons.Default.AccountBalanceWallet,
+                        keyLabel = "Total Net Collected",
+                        keyValue = "Rs. ${summary.totalNetCollected}",
+                        badgeText = "${summary.activeReceipts.size} Receipts",
+                        keyColor = colors.positiveAmount,
+                        details = PaymentMode.entries.map { mode ->
+                            SummaryDetailMetric(mode.label, "Rs. ${summary.totalByMode[mode] ?: 0}")
+                        } + listOf(
+                            SummaryDetailMetric("Concession", "Rs. ${summary.totalConcessionGiven}"),
+                            SummaryDetailMetric("Cancelled", "${summary.cancelledReceipts.size}", accentColor = if (summary.cancelledReceipts.isNotEmpty()) colors.negativeAmount else null)
+                        ),
+                        extraContent = {
+                            BoxWithConstraints(modifier = Modifier.fillMaxWidth()) {
+                                val tight = AdaptiveLayoutRules.isTightLayout(maxWidth, LocalDensity.current.fontScale)
+                                if (tight) {
+                                    Column(verticalArrangement = Arrangement.spacedBy(spacing.xs)) {
+                                        GlassTextField(
+                                            value = startDateIso,
+                                            onValueChange = { startDateIso = it },
+                                            label = "From Date (YYYY-MM-DD)"
                                         )
-                                    },
-                                    modifier = Modifier
-                                        .fillMaxWidth()
-                                        .heightIn(min = 48.dp)
-                                        .testTag("fee_report_day_collection_pdf_button")
-                                ) {
-                                    Icon(Icons.Default.PictureAsPdf, contentDescription = null, modifier = Modifier.size(18.dp))
-                                    Spacer(modifier = Modifier.width(6.dp))
-                                    Text("A4 PDF Report", maxLines = 1, overflow = TextOverflow.Ellipsis)
-                                }
-                            }
-
-                            Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                                OutlinedTextField(
-                                    value = startDateIso,
-                                    onValueChange = { startDateIso = it },
-                                    label = { Text("From Date (YYYY-MM-DD)") },
-                                    singleLine = true,
-                                    modifier = Modifier.weight(1f)
-                                )
-                                OutlinedTextField(
-                                    value = endDateIso,
-                                    onValueChange = { endDateIso = it },
-                                    label = { Text("To Date (YYYY-MM-DD)") },
-                                    singleLine = true,
-                                    modifier = Modifier.weight(1f)
-                                )
-                            }
-
-                            // KPI Totals Box
-                            Surface(
-                                shape = RoundedCornerShape(8.dp),
-                                color = MaterialTheme.colorScheme.primaryContainer.copy(alpha = 0.6f),
-                                modifier = Modifier.fillMaxWidth()
-                            ) {
-                                Column(
-                                    modifier = Modifier.padding(12.dp),
-                                    verticalArrangement = Arrangement.spacedBy(4.dp)
-                                ) {
-                                    Text(
-                                        text = "Total Collected: Rs. ${summary.totalNetCollected} (${summary.activeReceipts.size} Issued Receipts)",
-                                        style = MaterialTheme.typography.titleMedium,
-                                        fontWeight = FontWeight.Bold
-                                    )
-                                    Text(
-                                        text = PaymentMode.entries.joinToString(" • ") { mode ->
-                                            "${mode.label}: Rs. ${summary.totalByMode[mode] ?: 0}"
-                                        },
-                                        style = MaterialTheme.typography.bodySmall,
-                                        fontWeight = FontWeight.SemiBold
-                                    )
-                                    Text(
-                                        text = "Total Concession Given: Rs. ${summary.totalConcessionGiven} • Cancelled Receipts: ${summary.cancelledReceipts.size}",
-                                        style = MaterialTheme.typography.bodySmall,
-                                        color = MaterialTheme.colorScheme.onSurfaceVariant
-                                    )
-                                }
-                            }
-
-                            Text("Issued Receipts (${summary.activeReceipts.size}):", fontWeight = FontWeight.Bold)
-                            if (summary.activeReceipts.isEmpty()) {
-                                Text(
-                                    "No issued receipts in this date range.",
-                                    style = MaterialTheme.typography.bodySmall,
-                                    color = MaterialTheme.colorScheme.onSurfaceVariant
-                                )
-                            } else {
-                                summary.activeReceipts.forEach { r ->
-                                    Row(
-                                        modifier = Modifier.fillMaxWidth(),
-                                        horizontalArrangement = Arrangement.SpaceBetween,
-                                        verticalAlignment = Alignment.CenterVertically
-                                    ) {
-                                        Column(modifier = Modifier.weight(1f)) {
-                                            Text(
-                                                "${r.receiptNumber} • ${r.studentName} (${r.className}-${r.section})",
-                                                fontWeight = FontWeight.SemiBold,
-                                                style = MaterialTheme.typography.bodyMedium
-                                            )
-                                            Text(
-                                                "${r.receiptDateIso} • ${r.paymentMode.label} • Conc: Rs.${r.concessionAmount} • by ${r.receivedByName}",
-                                                style = MaterialTheme.typography.labelSmall,
-                                                color = MaterialTheme.colorScheme.onSurfaceVariant
+                                        GlassTextField(
+                                            value = endDateIso,
+                                            onValueChange = { endDateIso = it },
+                                            label = "To Date (YYYY-MM-DD)"
+                                        )
+                                    }
+                                } else {
+                                    Row(horizontalArrangement = Arrangement.spacedBy(spacing.sm)) {
+                                        Box(modifier = Modifier.weight(1f)) {
+                                            GlassTextField(
+                                                value = startDateIso,
+                                                onValueChange = { startDateIso = it },
+                                                label = "From Date (YYYY-MM-DD)"
                                             )
                                         }
-                                        Row(verticalAlignment = Alignment.CenterVertically) {
-                                            Text(
-                                                "Rs. ${r.amountPaid}",
-                                                fontWeight = FontWeight.Bold,
-                                                color = Color(0xFF1B5E20)
+                                        Box(modifier = Modifier.weight(1f)) {
+                                            GlassTextField(
+                                                value = endDateIso,
+                                                onValueChange = { endDateIso = it },
+                                                label = "To Date (YYYY-MM-DD)"
                                             )
-                                            IconButton(onClick = { viewModel.generateFeeReceiptPdfPreview(r) }) {
-                                                Icon(Icons.Default.PictureAsPdf, contentDescription = "A5 Receipt PDF")
-                                            }
                                         }
                                     }
-                                    HorizontalDivider()
                                 }
                             }
-
-                            if (summary.cancelledReceipts.isNotEmpty()) {
-                                Spacer(modifier = Modifier.height(6.dp))
-                                Text(
-                                    "Cancelled Receipts Shown Separately (${summary.cancelledReceipts.size}):",
-                                    fontWeight = FontWeight.Bold,
-                                    color = Color(0xFFB71C1C)
-                                )
-                                summary.cancelledReceipts.forEach { r ->
-                                    Text(
-                                        text = "${r.receiptNumber} • ${r.studentName} (${r.className}-${r.section}) • Rs.${r.amountPaid} • Reason: ${r.cancelReason} (by ${r.cancelledByName})",
-                                        style = MaterialTheme.typography.bodySmall,
-                                        color = Color(0xFFB71C1C)
+                            GlassButton(
+                                text = "A4 PDF Report",
+                                leadingIcon = Icons.Default.PictureAsPdf,
+                                onClick = {
+                                    viewModel.generateDayCollectionRegisterPdfPreview(
+                                        schoolDocId = schoolDocId,
+                                        startDateIso = startDateIso,
+                                        endDateIso = endDateIso
                                     )
+                                },
+                                variant = GlassButtonVariant.Primary,
+                                modifier = Modifier
+                                    .fillMaxWidth()
+                                    .heightIn(min = 48.dp)
+                                    .testTag("fee_report_day_collection_pdf_button")
+                            )
+                        }
+                    )
+                }
+
+                item {
+                    GlassCard(intensity = GlassIntensity.Regular) {
+                        AdaptiveTitleText(
+                            text = "Issued Receipts (${summary.activeReceipts.size})",
+                            style = MaterialTheme.typography.titleSmall,
+                            fontWeight = FontWeight.Bold
+                        )
+                        if (summary.activeReceipts.isEmpty()) {
+                            EmptyState(
+                                title = "No Issued Receipts",
+                                message = "No receipts were issued in this date range.",
+                                icon = Icons.Default.ReceiptLong
+                            )
+                        } else {
+                            summary.activeReceipts.forEach { r ->
+                                Row(
+                                    modifier = Modifier.fillMaxWidth(),
+                                    horizontalArrangement = Arrangement.SpaceBetween,
+                                    verticalAlignment = Alignment.CenterVertically
+                                ) {
+                                    Column(modifier = Modifier.weight(1f)) {
+                                        Text(
+                                            "${r.receiptNumber} • ${r.studentName} (${r.className}-${r.section})",
+                                            fontWeight = FontWeight.SemiBold,
+                                            style = MaterialTheme.typography.bodyMedium
+                                        )
+                                        Text(
+                                            "${r.receiptDateIso} • ${r.paymentMode.label} • Conc: Rs.${r.concessionAmount} • by ${r.receivedByName}",
+                                            style = MaterialTheme.typography.labelSmall,
+                                            color = colors.textSecondary
+                                        )
+                                    }
+                                    Row(verticalAlignment = Alignment.CenterVertically) {
+                                        Text(
+                                            "Rs. ${r.amountPaid}",
+                                            fontWeight = FontWeight.Bold,
+                                            color = colors.positiveAmount
+                                        )
+                                        IconButton(onClick = { viewModel.generateFeeReceiptPdfPreview(r) }) {
+                                            Icon(Icons.Default.PictureAsPdf, contentDescription = "A5 Receipt PDF")
+                                        }
+                                    }
                                 }
+                                HorizontalDivider(color = colors.solidBorder.copy(alpha = 0.45f))
+                            }
+                        }
+
+                        if (summary.cancelledReceipts.isNotEmpty()) {
+                            Text(
+                                "Cancelled Receipts Shown Separately (${summary.cancelledReceipts.size}):",
+                                fontWeight = FontWeight.Bold,
+                                color = colors.negativeAmount
+                            )
+                            summary.cancelledReceipts.forEach { r ->
+                                Text(
+                                    text = "${r.receiptNumber} • ${r.studentName} (${r.className}-${r.section}) • Rs.${r.amountPaid} • Reason: ${r.cancelReason} (by ${r.cancelledByName})",
+                                    style = MaterialTheme.typography.bodySmall,
+                                    color = colors.negativeAmount
+                                )
                             }
                         }
                     }
@@ -352,230 +352,211 @@ fun Phase9FeeReportsTab(
                 val grandTotalDue = duesRows.sumOf { it.totalDueAmount }
 
                 item {
-                    ElevatedCard(modifier = Modifier.fillMaxWidth()) {
-                        Column(
-                            modifier = Modifier.padding(14.dp),
-                            verticalArrangement = Arrangement.spacedBy(10.dp)
+                    KeyNumberSummaryCard(
+                        title = "Dues List Report",
+                        subtitle = "${duesRows.size} Students matching filter",
+                        leadingIcon = Icons.Default.Warning,
+                        keyLabel = "Total Outstanding Dues",
+                        keyValue = "Rs. $grandTotalDue",
+                        isWarning = grandTotalDue > 0,
+                        keyColor = if (grandTotalDue > 0) colors.negativeAmount else colors.positiveAmount,
+                        extraContent = {
+                            FlowRow(
+                                horizontalArrangement = Arrangement.spacedBy(spacing.sm),
+                                verticalArrangement = Arrangement.spacedBy(spacing.xs),
+                                modifier = Modifier.fillMaxWidth()
+                            ) {
+                                GlassButton(
+                                    text = "Export CSV",
+                                    leadingIcon = Icons.Default.Download,
+                                    onClick = { exportDuesCsvLauncher.launch("fee_dues_${session}.csv") },
+                                    variant = GlassButtonVariant.Secondary,
+                                    modifier = Modifier
+                                        .heightIn(min = 48.dp)
+                                        .testTag("fee_report_dues_csv_button")
+                                )
+                                GlassButton(
+                                    text = "A4 Dues PDF",
+                                    leadingIcon = Icons.Default.PictureAsPdf,
+                                    onClick = {
+                                        viewModel.generateDuesListPdfPreview(
+                                            schoolDocId = schoolDocId,
+                                            classNameFilter = duesClassFilter,
+                                            sectionFilter = duesSectionFilter,
+                                            monthCodeFilter = duesMonthFilter,
+                                            headTypeFilter = duesHeadFilter
+                                        )
+                                    },
+                                    variant = GlassButtonVariant.Primary,
+                                    modifier = Modifier
+                                        .heightIn(min = 48.dp)
+                                        .testTag("fee_report_dues_pdf_button")
+                                )
+                            }
+                        }
+                    )
+                }
+
+                item {
+                    CollapsibleGlassSection(
+                        title = "Filter Dues List",
+                        subtitle = listOfNotNull(
+                            duesClassFilter ?: "All Classes",
+                            duesMonthFilter ?: "All Months",
+                            duesHeadFilter?.shortLabel ?: "All Heads"
+                        ).joinToString(" • "),
+                        initiallyExpanded = false
+                    ) {
+                        Row(
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .horizontalScroll(rememberScrollState()),
+                            horizontalArrangement = Arrangement.spacedBy(spacing.xs)
                         ) {
-                            Column(
+                            GlassChip(
+                                label = "All Classes",
+                                selected = duesClassFilter == null,
+                                onClick = { duesClassFilter = null }
+                            )
+                            uiState.activeSchoolClassNames.forEach { cls ->
+                                GlassChip(
+                                    label = cls,
+                                    selected = duesClassFilter.equals(cls, ignoreCase = true),
+                                    onClick = {
+                                        duesClassFilter = if (duesClassFilter.equals(cls, ignoreCase = true)) null else cls
+                                    }
+                                )
+                            }
+                        }
+                        Row(
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .horizontalScroll(rememberScrollState()),
+                            horizontalArrangement = Arrangement.spacedBy(spacing.xs)
+                        ) {
+                            GlassChip(
+                                label = "All Months",
+                                selected = duesMonthFilter == null,
+                                onClick = { duesMonthFilter = null }
+                            )
+                            structure.monthOrder.forEach { mCode ->
+                                GlassChip(
+                                    label = mCode,
+                                    selected = duesMonthFilter.equals(mCode, ignoreCase = true),
+                                    onClick = {
+                                        duesMonthFilter = if (duesMonthFilter.equals(mCode, ignoreCase = true)) null else mCode
+                                    }
+                                )
+                            }
+                        }
+                        Row(
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .horizontalScroll(rememberScrollState()),
+                            horizontalArrangement = Arrangement.spacedBy(spacing.xs)
+                        ) {
+                            GlassChip(
+                                label = "All Heads",
+                                selected = duesHeadFilter == null,
+                                onClick = { duesHeadFilter = null }
+                            )
+                            FeeHeadType.entries.forEach { ht ->
+                                GlassChip(
+                                    label = ht.shortLabel,
+                                    selected = duesHeadFilter == ht,
+                                    onClick = { duesHeadFilter = if (duesHeadFilter == ht) null else ht }
+                                )
+                            }
+                        }
+                    }
+                }
+
+                if (duesRows.isEmpty()) {
+                    item {
+                        EmptyState(
+                            title = "No Pending Dues",
+                            message = "All matching students are paid up for the selected filters.",
+                            icon = Icons.Default.CheckCircle
+                        )
+                    }
+                } else {
+                    items(duesRows.size, key = { idx -> duesRows[idx].studentDocId }) { idx ->
+                        val row = duesRows[idx]
+                        val prevSessionDue = row.dueByHead[FeeHeadType.PREVIOUS_SESSION_DUE] ?: 0
+                        val tuitionDue = row.dueByHead[FeeHeadType.TUITION] ?: 0
+                        val transportDue = row.dueByHead[FeeHeadType.TRANSPORT] ?: 0
+                        val examDue = FeeHeadType.examHeads.sumOf { row.dueByHead[it] ?: 0 }
+                        val dueMonthsLabel = row.dueMonths.joinToString(", ").ifBlank { "Current Session" }
+                        val msgText = FeeReportsAndQueueEngine.fillMessageTemplate(
+                            template = structure.messageTemplates.feeDueTemplate,
+                            guardianName = row.student.fatherName.ifBlank { row.student.motherName },
+                            studentName = row.student.name,
+                            classSection = "${row.student.className}-${row.student.section}",
+                            amountRs = row.totalDueAmount,
+                            monthsText = dueMonthsLabel,
+                            schoolName = uiState.activeSchool.name
+                        )
+
+                        GlassCard(intensity = GlassIntensity.Regular) {
+                            Row(
                                 modifier = Modifier.fillMaxWidth(),
-                                verticalArrangement = Arrangement.spacedBy(8.dp)
+                                horizontalArrangement = Arrangement.SpaceBetween,
+                                verticalAlignment = Alignment.CenterVertically
                             ) {
-                                Column(modifier = Modifier.fillMaxWidth()) {
-                                    Text(
-                                        text = "Dues List Report (${duesRows.size} Students)",
-                                        style = MaterialTheme.typography.titleMedium,
-                                        fontWeight = FontWeight.Bold,
-                                        maxLines = 1,
-                                        overflow = TextOverflow.Ellipsis
-                                    )
-                                    Text(
-                                        text = "Total Due: Rs. $grandTotalDue",
-                                        style = MaterialTheme.typography.bodyMedium,
-                                        fontWeight = FontWeight.Bold,
-                                        color = Color(0xFFB71C1C),
-                                        maxLines = 1,
-                                        overflow = TextOverflow.Ellipsis
-                                    )
-                                }
-                                Row(
-                                    modifier = Modifier.fillMaxWidth(),
-                                    horizontalArrangement = Arrangement.spacedBy(8.dp)
-                                ) {
-                                    OutlinedButton(
-                                        onClick = {
-                                            exportDuesCsvLauncher.launch("fee_dues_${session}.csv")
-                                        },
-                                        contentPadding = PaddingValues(horizontal = 10.dp, vertical = 8.dp),
-                                        modifier = Modifier
-                                            .weight(1f)
-                                            .heightIn(min = 48.dp)
-                                            .testTag("fee_report_dues_csv_button")
-                                    ) {
-                                        Icon(Icons.Default.Download, contentDescription = null, modifier = Modifier.size(16.dp))
-                                        Spacer(modifier = Modifier.width(4.dp))
-                                        Text("CSV", maxLines = 1, overflow = TextOverflow.Ellipsis)
-                                    }
-                                    Button(
-                                        onClick = {
-                                            viewModel.generateDuesListPdfPreview(
-                                                schoolDocId = schoolDocId,
-                                                classNameFilter = duesClassFilter,
-                                                sectionFilter = duesSectionFilter,
-                                                monthCodeFilter = duesMonthFilter,
-                                                headTypeFilter = duesHeadFilter
-                                            )
-                                        },
-                                        contentPadding = PaddingValues(horizontal = 10.dp, vertical = 8.dp),
-                                        modifier = Modifier
-                                            .weight(1f)
-                                            .heightIn(min = 48.dp)
-                                            .testTag("fee_report_dues_pdf_button")
-                                    ) {
-                                        Icon(Icons.Default.PictureAsPdf, contentDescription = null, modifier = Modifier.size(16.dp))
-                                        Spacer(modifier = Modifier.width(4.dp))
-                                        Text("A4 PDF", maxLines = 1, overflow = TextOverflow.Ellipsis)
-                                    }
-                                }
+                                Text(
+                                    "${row.student.name} (${row.student.className}-${row.student.section}, Adm ${row.student.admNo})",
+                                    fontWeight = FontWeight.Bold,
+                                    style = MaterialTheme.typography.titleSmall,
+                                    modifier = Modifier.weight(1f)
+                                )
+                                Text(
+                                    "Due: Rs. ${row.totalDueAmount}",
+                                    fontWeight = FontWeight.Bold,
+                                    color = colors.negativeAmount
+                                )
                             }
+                            val breakdownLine = buildString {
+                                if (prevSessionDue > 0) append("Prev. Session: Rs.$prevSessionDue • ")
+                                append("Tuition: Rs.$tuitionDue • Transport: Rs.$transportDue • Exam: Rs.$examDue")
+                            }
+                            Text(breakdownLine, style = MaterialTheme.typography.bodySmall)
+                            Text(
+                                "Months Due: $dueMonthsLabel • Guardian Mob: ${row.student.mobile.ifBlank { "—" }}",
+                                style = MaterialTheme.typography.labelSmall,
+                                color = colors.textSecondary
+                            )
 
-                            // Class Filter
-                            Row(
-                                modifier = Modifier
-                                    .fillMaxWidth()
-                                    .horizontalScroll(rememberScrollState()),
-                                horizontalArrangement = Arrangement.spacedBy(6.dp)
+                            FlowRow(
+                                horizontalArrangement = Arrangement.spacedBy(spacing.xs),
+                                verticalArrangement = Arrangement.spacedBy(spacing.xs)
                             ) {
-                                FilterChip(
-                                    selected = duesClassFilter == null,
-                                    onClick = { duesClassFilter = null },
-                                    label = { Text("All Classes") }
+                                AssistChip(
+                                    onClick = { viewModel.generateStudentDuesSlipPdfPreview(row.student) },
+                                    label = { Text("A5 Dues Slip") },
+                                    leadingIcon = { Icon(Icons.Default.PictureAsPdf, contentDescription = null, modifier = Modifier.size(16.dp)) },
+                                    modifier = Modifier.heightIn(min = 48.dp)
                                 )
-                                uiState.activeSchoolClassNames.forEach { cls ->
-                                    FilterChip(
-                                        selected = duesClassFilter.equals(cls, ignoreCase = true),
-                                        onClick = {
-                                            duesClassFilter = if (duesClassFilter.equals(cls, ignoreCase = true)) null else cls
-                                        },
-                                        label = { Text(cls) }
-                                    )
-                                }
-                            }
-
-                            // Month Filter
-                            Row(
-                                modifier = Modifier
-                                    .fillMaxWidth()
-                                    .horizontalScroll(rememberScrollState()),
-                                horizontalArrangement = Arrangement.spacedBy(6.dp)
-                            ) {
-                                FilterChip(
-                                    selected = duesMonthFilter == null,
-                                    onClick = { duesMonthFilter = null },
-                                    label = { Text("All Months") }
+                                AssistChip(
+                                    onClick = {
+                                        copyTextToClipboard(context, "Fee Dues Reminder", msgText)
+                                        viewModel.emitMessage("Copied dues message for ${row.student.name}")
+                                    },
+                                    label = { Text("Copy Message") },
+                                    leadingIcon = { Icon(Icons.Default.ContentCopy, contentDescription = null, modifier = Modifier.size(16.dp)) },
+                                    modifier = Modifier.heightIn(min = 48.dp)
                                 )
-                                structure.monthOrder.forEach { mCode ->
-                                    FilterChip(
-                                        selected = duesMonthFilter.equals(mCode, ignoreCase = true),
-                                        onClick = {
-                                            duesMonthFilter = if (duesMonthFilter.equals(mCode, ignoreCase = true)) null else mCode
-                                        },
-                                        label = { Text(mCode) }
-                                    )
-                                }
-                            }
-
-                            // Fee Head Filter
-                            Row(
-                                modifier = Modifier
-                                    .fillMaxWidth()
-                                    .horizontalScroll(rememberScrollState()),
-                                horizontalArrangement = Arrangement.spacedBy(6.dp)
-                            ) {
-                                FilterChip(
-                                    selected = duesHeadFilter == null,
-                                    onClick = { duesHeadFilter = null },
-                                    label = { Text("All Fee Heads") }
-                                )
-                                FeeHeadType.entries.forEach { ht ->
-                                    FilterChip(
-                                        selected = duesHeadFilter == ht,
-                                        onClick = { duesHeadFilter = if (duesHeadFilter == ht) null else ht },
-                                        label = { Text(ht.shortLabel) }
-                                    )
-                                }
-                            }
-
-                            HorizontalDivider()
-
-                            duesRows.forEach { row ->
-                                val prevSessionDue = row.dueByHead[FeeHeadType.PREVIOUS_SESSION_DUE] ?: 0
-                                val tuitionDue = row.dueByHead[FeeHeadType.TUITION] ?: 0
-                                val transportDue = row.dueByHead[FeeHeadType.TRANSPORT] ?: 0
-                                val examDue = FeeHeadType.examHeads.sumOf { row.dueByHead[it] ?: 0 }
-                                val dueMonthsLabel = row.dueMonths.joinToString(", ").ifBlank { "Current Session" }
-                                val msgText = FeeReportsAndQueueEngine.fillMessageTemplate(
-                                    template = structure.messageTemplates.feeDueTemplate,
-                                    guardianName = row.student.fatherName.ifBlank { row.student.motherName },
-                                    studentName = row.student.name,
-                                    classSection = "${row.student.className}-${row.student.section}",
-                                    amountRs = row.totalDueAmount,
-                                    monthsText = dueMonthsLabel,
-                                    schoolName = uiState.activeSchool.name
-                                )
-
-                                Card(
-                                    modifier = Modifier.fillMaxWidth(),
-                                    colors = CardDefaults.cardColors(
-                                        containerColor = MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.45f)
-                                    )
-                                ) {
-                                    Column(
-                                        modifier = Modifier.padding(10.dp),
-                                        verticalArrangement = Arrangement.spacedBy(4.dp)
-                                    ) {
-                                        Row(
-                                            modifier = Modifier.fillMaxWidth(),
-                                            horizontalArrangement = Arrangement.SpaceBetween
-                                        ) {
-                                            Text(
-                                                "${row.student.name} (${row.student.className}-${row.student.section}, Adm ${row.student.admNo})",
-                                                fontWeight = FontWeight.Bold
-                                            )
-                                            Text(
-                                                "Due: Rs. ${row.totalDueAmount}",
-                                                fontWeight = FontWeight.Bold,
-                                                color = Color(0xFFB71C1C)
-                                            )
+                                AssistChip(
+                                    onClick = {
+                                        val smsIntent = Intent(Intent.ACTION_SENDTO).apply {
+                                            data = Uri.parse("smsto:${Uri.encode(row.student.mobile)}")
+                                            putExtra("sms_body", msgText)
                                         }
-                                        val breakdownLine = buildString {
-                                            if (prevSessionDue > 0) append("Prev. Session: Rs.$prevSessionDue • ")
-                                            append("Tuition: Rs.$tuitionDue • Transport: Rs.$transportDue • Exam: Rs.$examDue")
-                                        }
-                                        Text(
-                                            breakdownLine,
-                                            style = MaterialTheme.typography.bodySmall
-                                        )
-                                        Text(
-                                            "Months Due: $dueMonthsLabel • Guardian Mob: ${row.student.mobile.ifBlank { "—" }}",
-                                            style = MaterialTheme.typography.labelSmall,
-                                            color = MaterialTheme.colorScheme.onSurfaceVariant
-                                        )
-
-                                        FlowRow(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
-                                            AssistChip(
-                                                onClick = { viewModel.generateStudentDuesSlipPdfPreview(row.student) },
-                                                label = { Text("A5 Dues Slip") },
-                                                leadingIcon = {
-                                                    Icon(Icons.Default.PictureAsPdf, contentDescription = null, modifier = Modifier.size(16.dp))
-                                                }
-                                            )
-                                            AssistChip(
-                                                onClick = {
-                                                    copyTextToClipboard(context, "Fee Dues Reminder", msgText)
-                                                    viewModel.emitMessage("Copied dues message for ${row.student.name}")
-                                                },
-                                                label = { Text("Copy Message") },
-                                                leadingIcon = {
-                                                    Icon(Icons.Default.ContentCopy, contentDescription = null, modifier = Modifier.size(16.dp))
-                                                }
-                                            )
-                                            AssistChip(
-                                                onClick = {
-                                                    val smsIntent = Intent(Intent.ACTION_SENDTO).apply {
-                                                        data = Uri.parse("smsto:${Uri.encode(row.student.mobile)}")
-                                                        putExtra("sms_body", msgText)
-                                                    }
-                                                    runCatching { context.startActivity(smsIntent) }
-                                                },
-                                                label = { Text("SMS") },
-                                                leadingIcon = {
-                                                    Icon(Icons.Default.Sms, contentDescription = null, modifier = Modifier.size(16.dp))
-                                                }
-                                            )
-                                        }
-                                    }
-                                }
+                                        runCatching { context.startActivity(smsIntent) }
+                                    },
+                                    label = { Text("SMS") },
+                                    leadingIcon = { Icon(Icons.Default.Sms, contentDescription = null, modifier = Modifier.size(16.dp)) },
+                                    modifier = Modifier.heightIn(min = 48.dp)
+                                )
                             }
                         }
                     }
@@ -591,41 +572,37 @@ fun Phase9FeeReportsTab(
                 val totalConc = concRows.sumOf { it.concessionAmount }
 
                 item {
-                    ElevatedCard(modifier = Modifier.fillMaxWidth()) {
-                        Column(
-                            modifier = Modifier.padding(14.dp),
-                            verticalArrangement = Arrangement.spacedBy(10.dp)
-                        ) {
-                            Row(
-                                modifier = Modifier.fillMaxWidth(),
-                                horizontalArrangement = Arrangement.SpaceBetween,
-                                verticalAlignment = Alignment.CenterVertically
-                            ) {
-                                Column(modifier = Modifier.weight(1f)) {
-                                    Text(
-                                        text = "Concession Report (${concRows.size} Receipts)",
-                                        style = MaterialTheme.typography.titleMedium,
-                                        fontWeight = FontWeight.Bold
-                                    )
-                                    Text(
-                                        text = "Total Concession Granted: Rs. $totalConc",
-                                        style = MaterialTheme.typography.bodyMedium,
-                                        fontWeight = FontWeight.SemiBold,
-                                        color = Color(0xFF1B5E20)
-                                    )
-                                }
-                                Button(
-                                    onClick = { viewModel.generateConcessionReportPdfPreview(schoolDocId) },
-                                    modifier = Modifier
-                                        .heightIn(min = 48.dp)
-                                        .testTag("fee_report_concession_pdf_button")
-                                ) {
-                                    Icon(Icons.Default.PictureAsPdf, contentDescription = null, modifier = Modifier.size(18.dp))
-                                    Spacer(modifier = Modifier.width(6.dp))
-                                    Text("A4 PDF")
-                                }
-                            }
+                    KeyNumberSummaryCard(
+                        title = "Concession Report",
+                        subtitle = "${concRows.size} Receipts with concession",
+                        leadingIcon = Icons.Default.LocalOffer,
+                        keyLabel = "Total Concession Granted",
+                        keyValue = "Rs. $totalConc",
+                        keyColor = colors.positiveAmount,
+                        extraContent = {
+                            GlassButton(
+                                text = "A4 PDF Report",
+                                leadingIcon = Icons.Default.PictureAsPdf,
+                                onClick = { viewModel.generateConcessionReportPdfPreview(schoolDocId) },
+                                variant = GlassButtonVariant.Primary,
+                                modifier = Modifier
+                                    .fillMaxWidth()
+                                    .heightIn(min = 48.dp)
+                                    .testTag("fee_report_concession_pdf_button")
+                            )
+                        }
+                    )
+                }
 
+                item {
+                    GlassCard(intensity = GlassIntensity.Regular) {
+                        if (concRows.isEmpty()) {
+                            EmptyState(
+                                title = "No Concessions Recorded",
+                                message = "No concessions have been granted for this session.",
+                                icon = Icons.Default.LocalOffer
+                            )
+                        } else {
                             concRows.forEach { row ->
                                 Row(
                                     modifier = Modifier.fillMaxWidth(),
@@ -641,16 +618,16 @@ fun Phase9FeeReportsTab(
                                             "Remark: ${row.remark} • Given by: ${row.givenByName}" +
                                                 if (row.approvedByAdminName.isNotBlank()) " • Approved by: ${row.approvedByAdminName}" else "",
                                             style = MaterialTheme.typography.labelSmall,
-                                            color = MaterialTheme.colorScheme.onSurfaceVariant
+                                            color = colors.textSecondary
                                         )
                                     }
                                     Text(
                                         "Rs. ${row.concessionAmount}",
                                         fontWeight = FontWeight.Bold,
-                                        color = Color(0xFF1B5E20)
+                                        color = colors.positiveAmount
                                     )
                                 }
-                                HorizontalDivider()
+                                HorizontalDivider(color = colors.solidBorder.copy(alpha = 0.45f))
                             }
                         }
                     }
@@ -666,40 +643,36 @@ fun Phase9FeeReportsTab(
                 val totalRevenue = salesRows.sumOf { it.totalNetCollected }
 
                 item {
-                    ElevatedCard(modifier = Modifier.fillMaxWidth()) {
-                        Column(
-                            modifier = Modifier.padding(14.dp),
-                            verticalArrangement = Arrangement.spacedBy(10.dp)
-                        ) {
-                            Row(
-                                modifier = Modifier.fillMaxWidth(),
-                                horizontalArrangement = Arrangement.SpaceBetween,
-                                verticalAlignment = Alignment.CenterVertically
-                            ) {
-                                Column(modifier = Modifier.weight(1f)) {
-                                    Text(
-                                        text = "Optional-Item Sales Report",
-                                        style = MaterialTheme.typography.titleMedium,
-                                        fontWeight = FontWeight.Bold
-                                    )
-                                    Text(
-                                        text = "Total Sales Revenue: Rs. $totalRevenue",
-                                        style = MaterialTheme.typography.bodyMedium,
-                                        fontWeight = FontWeight.SemiBold
-                                    )
-                                }
-                                Button(
-                                    onClick = { viewModel.generateOptionalSalesReportPdfPreview(schoolDocId) },
-                                    modifier = Modifier
-                                        .heightIn(min = 48.dp)
-                                        .testTag("fee_report_optional_sales_pdf_button")
-                                ) {
-                                    Icon(Icons.Default.PictureAsPdf, contentDescription = null, modifier = Modifier.size(18.dp))
-                                    Spacer(modifier = Modifier.width(6.dp))
-                                    Text("A4 PDF")
-                                }
-                            }
+                    KeyNumberSummaryCard(
+                        title = "Optional-Item Sales Report",
+                        subtitle = "${salesRows.size} Catalogue items sold",
+                        leadingIcon = Icons.Default.ShoppingBag,
+                        keyLabel = "Total Sales Revenue",
+                        keyValue = "Rs. $totalRevenue",
+                        extraContent = {
+                            GlassButton(
+                                text = "A4 PDF Report",
+                                leadingIcon = Icons.Default.PictureAsPdf,
+                                onClick = { viewModel.generateOptionalSalesReportPdfPreview(schoolDocId) },
+                                variant = GlassButtonVariant.Primary,
+                                modifier = Modifier
+                                    .fillMaxWidth()
+                                    .heightIn(min = 48.dp)
+                                    .testTag("fee_report_optional_sales_pdf_button")
+                            )
+                        }
+                    )
+                }
 
+                item {
+                    GlassCard(intensity = GlassIntensity.Regular) {
+                        if (salesRows.isEmpty()) {
+                            EmptyState(
+                                title = "No Optional Sales Yet",
+                                message = "Catalogue and custom item sales appear here once collected.",
+                                icon = Icons.Default.ShoppingBag
+                            )
+                        } else {
                             salesRows.forEach { row ->
                                 Row(
                                     modifier = Modifier.fillMaxWidth(),
@@ -711,15 +684,12 @@ fun Phase9FeeReportsTab(
                                         Text(
                                             "Quantity Sold: ${row.totalQuantitySold} • Receipts: ${row.receiptCount}",
                                             style = MaterialTheme.typography.labelSmall,
-                                            color = MaterialTheme.colorScheme.onSurfaceVariant
+                                            color = colors.textSecondary
                                         )
                                     }
-                                    Text(
-                                        "Rs. ${row.totalNetCollected}",
-                                        fontWeight = FontWeight.Bold
-                                    )
+                                    Text("Rs. ${row.totalNetCollected}", fontWeight = FontWeight.Bold)
                                 }
-                                HorizontalDivider()
+                                HorizontalDivider(color = colors.solidBorder.copy(alpha = 0.45f))
                             }
                         }
                     }
@@ -729,16 +699,19 @@ fun Phase9FeeReportsTab(
             FeeReportSubView.AUDIT_LOG -> {
                 val logs = uiState.feeAuditLogs.filter { it.schoolId == schoolDocId }
                 item {
-                    ElevatedCard(modifier = Modifier.fillMaxWidth()) {
-                        Column(
-                            modifier = Modifier.padding(14.dp),
-                            verticalArrangement = Arrangement.spacedBy(8.dp)
-                        ) {
-                            Text(
-                                text = "Fee Audit Log (${logs.size} Entries)",
-                                style = MaterialTheme.typography.titleMedium,
-                                fontWeight = FontWeight.Bold
+                    GlassCard(intensity = GlassIntensity.Regular) {
+                        AdaptiveTitleText(
+                            text = "Fee Audit Log (${logs.size} Entries)",
+                            style = MaterialTheme.typography.titleMedium,
+                            fontWeight = FontWeight.Bold
+                        )
+                        if (logs.isEmpty()) {
+                            EmptyState(
+                                title = "Audit Log Empty",
+                                message = "Fee changes, receipts, and cancellations are logged here.",
+                                icon = Icons.Default.History
                             )
+                        } else {
                             val fmt = remember { SimpleDateFormat("dd MMM yyyy, hh:mm a", Locale.US) }
                             logs.forEach { log ->
                                 Column(verticalArrangement = Arrangement.spacedBy(2.dp)) {
@@ -755,10 +728,10 @@ fun Phase9FeeReportsTab(
                                     Text(
                                         text = "By $actorLabel at ${fmt.format(Date(log.clientCreatedAtMs))}",
                                         style = MaterialTheme.typography.labelSmall,
-                                        color = MaterialTheme.colorScheme.onSurfaceVariant
+                                        color = colors.textSecondary
                                     )
                                 }
-                                HorizontalDivider()
+                                HorizontalDivider(color = colors.solidBorder.copy(alpha = 0.45f))
                             }
                         }
                     }
@@ -769,7 +742,7 @@ fun Phase9FeeReportsTab(
 }
 
 // =============================================================================
-// PART D2: SEND QUEUE & NOTICES TAB (WhatsApp from user's phone via wa.me)
+// PART D2: SEND QUEUE & NOTICES TAB
 // =============================================================================
 
 @OptIn(ExperimentalLayoutApi::class)
@@ -784,6 +757,10 @@ fun Phase9SendQueueAndNoticesTab(
 ) {
     val uiState by viewModel.uiState.collectAsStateWithLifecycle()
     val context = LocalContext.current
+    val colors = AppTheme.colors
+    val spacing = AppTheme.spacing
+    val radii = AppTheme.radii
+
     val schoolDocId = uiState.activeSchoolDocId
     val session = uiState.filter.session
     val canEditFees = Phase9AccessEvaluator.canEditFees(uiState.accessProfile, schoolDocId) || uiState.canEditFees
@@ -797,7 +774,6 @@ fun Phase9SendQueueAndNoticesTab(
 
     var showNoticesMode by remember { mutableStateOf(false) }
 
-    // Send Queue Filters
     var queueMessageType by remember {
         mutableStateOf(
             if (initialMessageType == FeeMessageType.TRANSPORT_DUE_REMINDER) {
@@ -817,24 +793,16 @@ fun Phase9SendQueueAndNoticesTab(
     LaunchedEffect(initialMessageType, initialMonthFilter, initialRouteIdFilter, initialOpenTemplatesDialog) {
         if (initialMessageType != null || initialMonthFilter != null || initialRouteIdFilter != null || initialOpenTemplatesDialog) {
             showNoticesMode = false
-            if (initialMessageType != null) {
-                queueMessageType = initialMessageType
-            }
-            if (initialMonthFilter != null) {
-                filterMonth = initialMonthFilter
-            }
+            if (initialMessageType != null) queueMessageType = initialMessageType
+            if (initialMonthFilter != null) filterMonth = initialMonthFilter
             filterRouteId = initialRouteIdFilter
-            if (initialOpenTemplatesDialog) {
-                showEditTemplatesDialog = true
-            }
+            if (initialOpenTemplatesDialog) showEditTemplatesDialog = true
             onJumpConsumed()
         }
     }
 
-    // Post-WhatsApp return prompt ("Sent?")
     var pendingReturnSentRow by remember { mutableStateOf<SendQueueGuardianRow?>(null) }
 
-    // Notice Maker state
     var noticeTitle by remember { mutableStateOf("") }
     var noticeDateIso by remember { mutableStateOf(Phase6DateUtils.todayIso()) }
     var noticeBody by remember { mutableStateOf("") }
@@ -962,128 +930,89 @@ fun Phase9SendQueueAndNoticesTab(
         modifier = Modifier
             .fillMaxSize()
             .testTag("phase9_send_queue_and_notices_tab"),
-        contentPadding = PaddingValues(12.dp),
-        verticalArrangement = Arrangement.spacedBy(12.dp)
+        contentPadding = PaddingValues(spacing.md),
+        verticalArrangement = Arrangement.spacedBy(spacing.md)
     ) {
         item {
-            Row(
+            FlowRow(
                 modifier = Modifier.fillMaxWidth(),
-                horizontalArrangement = Arrangement.spacedBy(8.dp)
+                horizontalArrangement = Arrangement.spacedBy(spacing.sm),
+                verticalArrangement = Arrangement.spacedBy(spacing.xs)
             ) {
-                FilterChip(
+                GlassChip(
+                    label = "Send Queue ($pendingCount/$sentCount)",
                     selected = !showNoticesMode,
                     onClick = { showNoticesMode = false },
-                    label = { Text("WhatsApp Send Queue ($pendingCount Pending / $sentCount Sent)") },
-                    modifier = Modifier
-                        .heightIn(min = 48.dp)
-                        .testTag("phase9_mode_send_queue")
+                    modifier = Modifier.testTag("phase9_mode_send_queue")
                 )
-                FilterChip(
+                GlassChip(
+                    label = "Notice Maker (${schoolNotices.size})",
                     selected = showNoticesMode,
                     onClick = { showNoticesMode = true },
-                    label = { Text("Notice Maker (${schoolNotices.size})") },
-                    modifier = Modifier
-                        .heightIn(min = 48.dp)
-                        .testTag("phase9_mode_notice_maker")
+                    modifier = Modifier.testTag("phase9_mode_notice_maker")
                 )
             }
         }
 
         if (!showNoticesMode) {
-            // Send Queue Header & Filters
             item {
-                ElevatedCard(modifier = Modifier.fillMaxWidth()) {
-                    Column(
-                        modifier = Modifier.padding(14.dp),
-                        verticalArrangement = Arrangement.spacedBy(10.dp)
-                    ) {
-                        Row(
+                KeyNumberSummaryCard(
+                    title = "Guardian WhatsApp Queue",
+                    subtitle = "Opens WhatsApp with guardian +91 & prefilled reminder",
+                    leadingIcon = Icons.AutoMirrored.Filled.Send,
+                    keyLabel = "Pending Reminders",
+                    keyValue = "$pendingCount Pending",
+                    isWarning = pendingCount > 0,
+                    details = listOf(
+                        SummaryDetailMetric("Total", "$totalMatchingCount"),
+                        SummaryDetailMetric("Sent", "$sentCount", accentColor = colors.positiveAmount),
+                        SummaryDetailMetric("Invalid Mobile", "$invalidPhoneCount", accentColor = if (invalidPhoneCount > 0) colors.negativeAmount else null)
+                    ),
+                    extraContent = {
+                        FlowRow(
                             modifier = Modifier.fillMaxWidth(),
                             horizontalArrangement = Arrangement.SpaceBetween,
-                            verticalAlignment = Alignment.CenterVertically
+                            verticalArrangement = Arrangement.spacedBy(spacing.xs)
                         ) {
-                            Column(modifier = Modifier.weight(1f)) {
-                                Text(
-                                    text = "Guardian WhatsApp Send Queue",
-                                    style = MaterialTheme.typography.titleMedium,
-                                    fontWeight = FontWeight.Bold
-                                )
-                                Text(
-                                    text = "Opens WhatsApp with the guardian's +91 number and prefilled message. Never sends automatically.",
-                                    style = MaterialTheme.typography.bodySmall,
-                                    color = MaterialTheme.colorScheme.onSurfaceVariant
+                            Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(spacing.xs)) {
+                                Text("Pending Only", style = MaterialTheme.typography.labelLarge)
+                                Switch(
+                                    checked = showPendingOnly,
+                                    onCheckedChange = { showPendingOnly = it },
+                                    modifier = Modifier.testTag("send_queue_pending_only_switch")
                                 )
                             }
                             if (canEditFees) {
-                                OutlinedButton(
+                                GlassButton(
+                                    text = "Edit Templates",
+                                    leadingIcon = Icons.Default.Edit,
                                     onClick = { showEditTemplatesDialog = true },
+                                    variant = GlassButtonVariant.Secondary,
                                     modifier = Modifier
                                         .heightIn(min = 48.dp)
                                         .testTag("send_queue_edit_templates_button")
-                                ) {
-                                    Icon(Icons.Default.Edit, contentDescription = null, modifier = Modifier.size(16.dp))
-                                    Spacer(modifier = Modifier.width(4.dp))
-                                    Text("Templates")
-                                }
-                            }
-                        }
-
-                        // Sent / Pending / Invalid Phone KPI Banner
-                        Surface(
-                            shape = RoundedCornerShape(8.dp),
-                            color = MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.6f),
-                            modifier = Modifier.fillMaxWidth()
-                        ) {
-                            Row(
-                                modifier = Modifier
-                                    .fillMaxWidth()
-                                    .padding(10.dp),
-                                horizontalArrangement = Arrangement.SpaceBetween,
-                                verticalAlignment = Alignment.CenterVertically
-                            ) {
-                                Text(
-                                    text = "Total: $totalMatchingCount • Sent: $sentCount • Pending: $pendingCount" +
-                                        if (invalidPhoneCount > 0) " • Invalid Mob: $invalidPhoneCount" else "",
-                                    style = MaterialTheme.typography.bodyMedium,
-                                    fontWeight = FontWeight.Bold
                                 )
-                                Row(verticalAlignment = Alignment.CenterVertically) {
-                                    Text("Pending Only", style = MaterialTheme.typography.labelMedium)
-                                    Spacer(modifier = Modifier.width(6.dp))
-                                    Switch(
-                                        checked = showPendingOnly,
-                                        onCheckedChange = { showPendingOnly = it },
-                                        modifier = Modifier.testTag("send_queue_pending_only_switch")
-                                    )
-                                }
                             }
                         }
 
-                        // Queue Type Selector (All Fee Dues vs Transport Dues)
-                        Row(
-                            modifier = Modifier
-                                .fillMaxWidth()
-                                .horizontalScroll(rememberScrollState()),
-                            horizontalArrangement = Arrangement.spacedBy(8.dp)
+                        FlowRow(
+                            horizontalArrangement = Arrangement.spacedBy(spacing.sm),
+                            verticalArrangement = Arrangement.spacedBy(spacing.xs)
                         ) {
-                            FilterChip(
+                            GlassChip(
+                                label = "All Fee Dues",
                                 selected = queueMessageType == FeeMessageType.FEE_DUE_REMINDER,
                                 onClick = {
                                     queueMessageType = FeeMessageType.FEE_DUE_REMINDER
                                     filterRouteId = null
                                 },
-                                label = { Text("All Fee Dues") },
-                                modifier = Modifier
-                                    .heightIn(min = 48.dp)
-                                    .testTag("send_queue_type_fee")
+                                modifier = Modifier.testTag("send_queue_type_fee")
                             )
-                            FilterChip(
+                            GlassChip(
+                                label = "Transport Dues",
                                 selected = queueMessageType == FeeMessageType.TRANSPORT_DUE_REMINDER,
                                 onClick = { queueMessageType = FeeMessageType.TRANSPORT_DUE_REMINDER },
-                                label = { Text("Transport Dues") },
-                                modifier = Modifier
-                                    .heightIn(min = 48.dp)
-                                    .testTag("send_queue_type_transport")
+                                modifier = Modifier.testTag("send_queue_type_transport")
                             )
                         }
 
@@ -1092,232 +1021,259 @@ fun Phase9SendQueueAndNoticesTab(
                                 modifier = Modifier
                                     .fillMaxWidth()
                                     .horizontalScroll(rememberScrollState()),
-                                horizontalArrangement = Arrangement.spacedBy(6.dp)
+                                horizontalArrangement = Arrangement.spacedBy(spacing.xs)
                             ) {
-                                FilterChip(
+                                GlassChip(
+                                    label = "All Routes",
                                     selected = filterRouteId == null,
-                                    onClick = { filterRouteId = null },
-                                    label = { Text("All Routes") }
+                                    onClick = { filterRouteId = null }
                                 )
                                 schoolRoutes.forEach { rt ->
-                                    FilterChip(
+                                    GlassChip(
+                                        label = rt.routeName,
                                         selected = filterRouteId == rt.id,
-                                        onClick = { filterRouteId = if (filterRouteId == rt.id) null else rt.id },
-                                        label = { Text(rt.routeName) }
+                                        onClick = { filterRouteId = if (filterRouteId == rt.id) null else rt.id }
                                     )
                                 }
                             }
                         }
 
-                        // Filter by Class
                         Row(
                             modifier = Modifier
                                 .fillMaxWidth()
                                 .horizontalScroll(rememberScrollState()),
-                            horizontalArrangement = Arrangement.spacedBy(6.dp)
+                            horizontalArrangement = Arrangement.spacedBy(spacing.xs)
                         ) {
-                            FilterChip(
+                            GlassChip(
+                                label = "All Classes",
                                 selected = filterClass == null,
-                                onClick = { filterClass = null },
-                                label = { Text("All Classes") }
+                                onClick = { filterClass = null }
                             )
                             uiState.activeSchoolClassNames.forEach { cls ->
-                                FilterChip(
+                                GlassChip(
+                                    label = cls,
                                     selected = filterClass.equals(cls, ignoreCase = true),
                                     onClick = {
                                         filterClass = if (filterClass.equals(cls, ignoreCase = true)) null else cls
-                                    },
-                                    label = { Text(cls) }
-                                )
-                            }
-                        }
-
-                        // Filter by Month & Minimum Due Amount
-                        Row(
-                            modifier = Modifier.fillMaxWidth(),
-                            verticalAlignment = Alignment.CenterVertically,
-                            horizontalArrangement = Arrangement.spacedBy(8.dp)
-                        ) {
-                            Row(
-                                modifier = Modifier
-                                    .weight(1.4f)
-                                    .horizontalScroll(rememberScrollState()),
-                                horizontalArrangement = Arrangement.spacedBy(6.dp)
-                            ) {
-                                FilterChip(
-                                    selected = filterMonth == null,
-                                    onClick = { filterMonth = null },
-                                    label = { Text("All Months") }
-                                )
-                                structure.monthOrder.forEach { mCode ->
-                                    FilterChip(
-                                        selected = filterMonth.equals(mCode, ignoreCase = true),
-                                        onClick = {
-                                            filterMonth = if (filterMonth.equals(mCode, ignoreCase = true)) null else mCode
-                                        },
-                                        label = { Text(mCode) }
-                                    )
-                                }
-                            }
-                            OutlinedTextField(
-                                value = minDueAmountText,
-                                onValueChange = { minDueAmountText = it.filter { ch -> ch.isDigit() || ch == '.' } },
-                                label = { Text("Min Due (Rs.)") },
-                                keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Decimal),
-                                singleLine = true,
-                                modifier = Modifier
-                                    .weight(0.8f)
-                                    .testTag("send_queue_min_due_input")
-                            )
-                        }
-                    }
-                }
-            }
-
-            // Send Queue Guardian Rows
-            item {
-                Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                    displayedQueueRows.forEach { row ->
-                        val fmt = remember { SimpleDateFormat("dd MMM, hh:mm a", Locale.US) }
-                        val validPhone = row.phoneValidation as? PhoneValidationResult.Valid
-                        val invalidPhone = row.phoneValidation as? PhoneValidationResult.Invalid
-                        ElevatedCard(
-                            modifier = Modifier
-                                .fillMaxWidth()
-                                .testTag("send_queue_row_${row.student.admNo}")
-                        ) {
-                            Column(
-                                modifier = Modifier.padding(12.dp),
-                                verticalArrangement = Arrangement.spacedBy(6.dp)
-                            ) {
-                                Row(
-                                    modifier = Modifier.fillMaxWidth(),
-                                    horizontalArrangement = Arrangement.SpaceBetween,
-                                    verticalAlignment = Alignment.CenterVertically
-                                ) {
-                                    Column(modifier = Modifier.weight(1f)) {
-                                        Text(
-                                            text = "${row.student.name} (${row.student.className}-${row.student.section})",
-                                            style = MaterialTheme.typography.titleSmall,
-                                            fontWeight = FontWeight.Bold
-                                        )
-                                        Text(
-                                            text = "Guardian: ${row.guardianName} • Due: Rs. ${row.dueAmount} (${row.dueMonthsSummary})",
-                                            style = MaterialTheme.typography.bodySmall,
-                                            fontWeight = FontWeight.SemiBold,
-                                            color = Color(0xFFB71C1C)
-                                        )
                                     }
-                                    if (row.isSent && row.sentLog != null) {
-                                        Surface(
-                                            shape = RoundedCornerShape(12.dp),
-                                            color = Color(0xFFE8F5E9)
-                                        ) {
-                                            Row(
-                                                modifier = Modifier.padding(horizontal = 8.dp, vertical = 4.dp),
-                                                verticalAlignment = Alignment.CenterVertically
-                                            ) {
-                                                Icon(
-                                                    Icons.Default.CheckCircle,
-                                                    contentDescription = "Sent",
-                                                    tint = Color(0xFF1B5E20),
-                                                    modifier = Modifier.size(16.dp)
-                                                )
-                                                Spacer(modifier = Modifier.width(4.dp))
-                                                Text(
-                                                    text = "Sent ${fmt.format(Date(row.sentLog.sentAtMs))}",
-                                                    style = MaterialTheme.typography.labelSmall,
-                                                    color = Color(0xFF1B5E20),
-                                                    fontWeight = FontWeight.Bold
-                                                )
-                                            }
+                                )
+                            }
+                        }
+
+                        BoxWithConstraints(modifier = Modifier.fillMaxWidth()) {
+                            val tight = AdaptiveLayoutRules.isTightLayout(maxWidth, LocalDensity.current.fontScale)
+                            if (tight) {
+                                Column(verticalArrangement = Arrangement.spacedBy(spacing.xs)) {
+                                    Row(
+                                        modifier = Modifier
+                                            .fillMaxWidth()
+                                            .horizontalScroll(rememberScrollState()),
+                                        horizontalArrangement = Arrangement.spacedBy(spacing.xs)
+                                    ) {
+                                        GlassChip(
+                                            label = "All Months",
+                                            selected = filterMonth == null,
+                                            onClick = { filterMonth = null }
+                                        )
+                                        structure.monthOrder.forEach { mCode ->
+                                            GlassChip(
+                                                label = mCode,
+                                                selected = filterMonth.equals(mCode, ignoreCase = true),
+                                                onClick = {
+                                                    filterMonth = if (filterMonth.equals(mCode, ignoreCase = true)) null else mCode
+                                                }
+                                            )
                                         }
                                     }
-                                }
-
-                                // Phone normalisation status
-                                if (validPhone != null) {
-                                    Text(
-                                        text = "Mobile: ${validPhone.e164WithPlus}",
-                                        style = MaterialTheme.typography.labelSmall,
-                                        color = MaterialTheme.colorScheme.primary,
-                                        fontWeight = FontWeight.SemiBold
+                                    GlassTextField(
+                                        value = minDueAmountText,
+                                        onValueChange = { minDueAmountText = it.filter { ch -> ch.isDigit() || ch == '.' } },
+                                        label = "Min Due (Rs.)",
+                                        keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Decimal),
+                                        modifier = Modifier.testTag("send_queue_min_due_input")
                                     )
-                                } else {
-                                    Row(verticalAlignment = Alignment.CenterVertically) {
-                                        Icon(
-                                            Icons.Default.Warning,
-                                            contentDescription = null,
-                                            tint = MaterialTheme.colorScheme.error,
-                                            modifier = Modifier.size(16.dp)
-                                        )
-                                        Spacer(modifier = Modifier.width(4.dp))
-                                        Text(
-                                            text = invalidPhone?.reason ?: "Invalid mobile number",
-                                            style = MaterialTheme.typography.labelSmall,
-                                            color = MaterialTheme.colorScheme.error,
-                                            fontWeight = FontWeight.SemiBold
-                                        )
-                                    }
                                 }
-
-                                Text(
-                                    text = row.messageText,
-                                    style = MaterialTheme.typography.bodySmall,
-                                    color = MaterialTheme.colorScheme.onSurfaceVariant
-                                )
-
+                            } else {
                                 Row(
                                     modifier = Modifier.fillMaxWidth(),
-                                    horizontalArrangement = Arrangement.SpaceBetween,
-                                    verticalAlignment = Alignment.CenterVertically
+                                    verticalAlignment = Alignment.CenterVertically,
+                                    horizontalArrangement = Arrangement.spacedBy(spacing.sm)
                                 ) {
-                                    Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
-                                        AssistChip(
-                                            onClick = {
-                                                copyTextToClipboard(context, "Fee Reminder", row.messageText)
-                                                viewModel.emitMessage("Copied message for ${row.student.name}")
-                                            },
-                                            label = { Text("Copy") },
-                                            leadingIcon = {
-                                                Icon(Icons.Default.ContentCopy, contentDescription = null, modifier = Modifier.size(16.dp))
-                                            }
-                                        )
-                                        AssistChip(
-                                            onClick = {
-                                                val targetMob = validPhone?.e164WithPlus ?: row.student.mobile
-                                                val smsIntent = Intent(Intent.ACTION_SENDTO).apply {
-                                                    data = Uri.parse("smsto:${Uri.encode(targetMob)}")
-                                                    putExtra("sms_body", row.messageText)
-                                                }
-                                                runCatching { context.startActivity(smsIntent) }
-                                            },
-                                            label = { Text("SMS") },
-                                            leadingIcon = {
-                                                Icon(Icons.Default.Sms, contentDescription = null, modifier = Modifier.size(16.dp))
-                                            }
-                                        )
-                                    }
-
-                                    Button(
-                                        enabled = validPhone != null && !row.waMeUrl.isNullOrBlank(),
-                                        onClick = {
-                                            val url = row.waMeUrl ?: return@Button
-                                            runCatching {
-                                                context.startActivity(Intent(Intent.ACTION_VIEW, Uri.parse(url)))
-                                            }
-                                            pendingReturnSentRow = row
-                                        },
+                                    Row(
                                         modifier = Modifier
-                                            .heightIn(min = 48.dp)
-                                            .testTag("send_queue_whatsapp_button_${row.student.admNo}")
+                                            .weight(1.4f)
+                                            .horizontalScroll(rememberScrollState()),
+                                        horizontalArrangement = Arrangement.spacedBy(spacing.xs)
                                     ) {
-                                        Icon(Icons.AutoMirrored.Filled.Send, contentDescription = null, modifier = Modifier.size(16.dp))
-                                        Spacer(modifier = Modifier.width(6.dp))
-                                        Text(if (row.isSent) "Resend on WhatsApp" else "Send on WhatsApp")
+                                        GlassChip(
+                                            label = "All Months",
+                                            selected = filterMonth == null,
+                                            onClick = { filterMonth = null }
+                                        )
+                                        structure.monthOrder.forEach { mCode ->
+                                            GlassChip(
+                                                label = mCode,
+                                                selected = filterMonth.equals(mCode, ignoreCase = true),
+                                                onClick = {
+                                                    filterMonth = if (filterMonth.equals(mCode, ignoreCase = true)) null else mCode
+                                                }
+                                            )
+                                        }
+                                    }
+                                    Box(modifier = Modifier.weight(0.8f)) {
+                                        GlassTextField(
+                                            value = minDueAmountText,
+                                            onValueChange = { minDueAmountText = it.filter { ch -> ch.isDigit() || ch == '.' } },
+                                            label = "Min Due (Rs.)",
+                                            keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Decimal),
+                                            modifier = Modifier.testTag("send_queue_min_due_input")
+                                        )
                                     }
                                 }
                             }
+                        }
+                    }
+                )
+            }
+
+            if (displayedQueueRows.isEmpty()) {
+                item {
+                    EmptyState(
+                        title = "Queue is Clear",
+                        message = "No students match the current due reminder filters.",
+                        icon = Icons.Default.CheckCircle
+                    )
+                }
+            } else {
+                items(displayedQueueRows.size, key = { idx -> displayedQueueRows[idx].studentDocId }) { idx ->
+                    val row = displayedQueueRows[idx]
+                    val fmt = remember { SimpleDateFormat("dd MMM, hh:mm a", Locale.US) }
+                    val validPhone = row.phoneValidation as? PhoneValidationResult.Valid
+                    val invalidPhone = row.phoneValidation as? PhoneValidationResult.Invalid
+
+                    GlassCard(
+                        intensity = GlassIntensity.Regular,
+                        modifier = Modifier.testTag("send_queue_row_${row.student.admNo}")
+                    ) {
+                        Row(
+                            modifier = Modifier.fillMaxWidth(),
+                            horizontalArrangement = Arrangement.SpaceBetween,
+                            verticalAlignment = Alignment.CenterVertically
+                        ) {
+                            Column(modifier = Modifier.weight(1f)) {
+                                Text(
+                                    text = "${row.student.name} (${row.student.className}-${row.student.section})",
+                                    style = MaterialTheme.typography.titleSmall,
+                                    fontWeight = FontWeight.Bold
+                                )
+                                Text(
+                                    text = "Guardian: ${row.guardianName} • Due: Rs. ${row.dueAmount} (${row.dueMonthsSummary})",
+                                    style = MaterialTheme.typography.bodySmall,
+                                    fontWeight = FontWeight.SemiBold,
+                                    color = colors.negativeAmount
+                                )
+                            }
+                            if (row.isSent && row.sentLog != null) {
+                                Surface(
+                                    shape = RoundedCornerShape(radii.pill),
+                                    color = colors.positiveAmountContainer
+                                ) {
+                                    Row(
+                                        modifier = Modifier.padding(horizontal = spacing.sm, vertical = 4.dp),
+                                        verticalAlignment = Alignment.CenterVertically,
+                                        horizontalArrangement = Arrangement.spacedBy(4.dp)
+                                    ) {
+                                        Icon(
+                                            Icons.Default.CheckCircle,
+                                            contentDescription = "Sent",
+                                            tint = colors.positiveAmount,
+                                            modifier = Modifier.size(16.dp)
+                                        )
+                                        Text(
+                                            text = "Sent ${fmt.format(Date(row.sentLog.sentAtMs))}",
+                                            style = MaterialTheme.typography.labelSmall,
+                                            color = colors.positiveAmount,
+                                            fontWeight = FontWeight.Bold
+                                        )
+                                    }
+                                }
+                            }
+                        }
+
+                        if (validPhone != null) {
+                            Text(
+                                text = "Mobile: ${validPhone.e164WithPlus}",
+                                style = MaterialTheme.typography.labelSmall,
+                                color = colors.primaryAccent,
+                                fontWeight = FontWeight.SemiBold
+                            )
+                        } else {
+                            Row(
+                                verticalAlignment = Alignment.CenterVertically,
+                                horizontalArrangement = Arrangement.spacedBy(4.dp)
+                            ) {
+                                Icon(
+                                    Icons.Default.Warning,
+                                    contentDescription = null,
+                                    tint = colors.negativeAmount,
+                                    modifier = Modifier.size(16.dp)
+                                )
+                                Text(
+                                    text = invalidPhone?.reason ?: "Invalid mobile number",
+                                    style = MaterialTheme.typography.labelSmall,
+                                    color = colors.negativeAmount,
+                                    fontWeight = FontWeight.SemiBold
+                                )
+                            }
+                        }
+
+                        Text(
+                            text = row.messageText,
+                            style = MaterialTheme.typography.bodySmall,
+                            color = colors.textSecondary
+                        )
+
+                        FlowRow(
+                            modifier = Modifier.fillMaxWidth(),
+                            horizontalArrangement = Arrangement.spacedBy(spacing.xs),
+                            verticalArrangement = Arrangement.spacedBy(spacing.xs)
+                        ) {
+                            AssistChip(
+                                onClick = {
+                                    copyTextToClipboard(context, "Fee Reminder", row.messageText)
+                                    viewModel.emitMessage("Copied message for ${row.student.name}")
+                                },
+                                label = { Text("Copy") },
+                                leadingIcon = { Icon(Icons.Default.ContentCopy, contentDescription = null, modifier = Modifier.size(16.dp)) },
+                                modifier = Modifier.heightIn(min = 48.dp)
+                            )
+                            AssistChip(
+                                onClick = {
+                                    val targetMob = validPhone?.e164WithPlus ?: row.student.mobile
+                                    val smsIntent = Intent(Intent.ACTION_SENDTO).apply {
+                                        data = Uri.parse("smsto:${Uri.encode(targetMob)}")
+                                        putExtra("sms_body", row.messageText)
+                                    }
+                                    runCatching { context.startActivity(smsIntent) }
+                                },
+                                label = { Text("SMS") },
+                                leadingIcon = { Icon(Icons.Default.Sms, contentDescription = null, modifier = Modifier.size(16.dp)) },
+                                modifier = Modifier.heightIn(min = 48.dp)
+                            )
+                            GlassButton(
+                                text = if (row.isSent) "Resend on WhatsApp" else "Send on WhatsApp",
+                                leadingIcon = Icons.AutoMirrored.Filled.Send,
+                                enabled = validPhone != null && !row.waMeUrl.isNullOrBlank(),
+                                onClick = {
+                                    val url = row.waMeUrl ?: return@GlassButton
+                                    runCatching { context.startActivity(Intent(Intent.ACTION_VIEW, Uri.parse(url))) }
+                                    pendingReturnSentRow = row
+                                },
+                                variant = GlassButtonVariant.Primary,
+                                modifier = Modifier
+                                    .heightIn(min = 48.dp)
+                                    .testTag("send_queue_whatsapp_button_${row.student.admNo}")
+                            )
                         }
                     }
                 }
@@ -1325,219 +1281,221 @@ fun Phase9SendQueueAndNoticesTab(
         } else {
             // Notice Maker Screen
             item {
-                ElevatedCard(modifier = Modifier.fillMaxWidth()) {
-                    Column(
-                        modifier = Modifier.padding(14.dp),
-                        verticalArrangement = Arrangement.spacedBy(10.dp)
-                    ) {
-                        Text(
-                            text = "School Notice Maker",
-                            style = MaterialTheme.typography.titleMedium,
-                            fontWeight = FontWeight.Bold
-                        )
-                        Text(
-                            text = "Write a school notice to copy or share with class groups on WhatsApp, and keep a history of past notices.",
-                            style = MaterialTheme.typography.bodySmall,
-                            color = MaterialTheme.colorScheme.onSurfaceVariant
-                        )
+                GlassCard(intensity = GlassIntensity.Regular) {
+                    AdaptiveTitleText(
+                        text = "School Notice Maker",
+                        style = MaterialTheme.typography.titleMedium,
+                        fontWeight = FontWeight.Bold
+                    )
+                    Text(
+                        text = "Write a school notice to copy or share with class groups on WhatsApp, and keep a history of past notices.",
+                        style = MaterialTheme.typography.bodySmall,
+                        color = colors.textSecondary
+                    )
 
-                        Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                            OutlinedTextField(
-                                value = noticeTitle,
-                                onValueChange = { noticeTitle = it },
-                                label = { Text("Notice Title *") },
-                                placeholder = { Text("e.g., Holiday Notice / PTM Schedule") },
-                                singleLine = true,
-                                modifier = Modifier
-                                    .weight(1.4f)
-                                    .testTag("notice_maker_title_input")
-                            )
-                            OutlinedTextField(
-                                value = noticeDateIso,
-                                onValueChange = { noticeDateIso = it },
-                                label = { Text("Date (optional)") },
-                                singleLine = true,
-                                modifier = Modifier.weight(0.9f)
-                            )
-                        }
-
-                        OutlinedTextField(
-                            value = noticeBody,
-                            onValueChange = { noticeBody = it },
-                            label = { Text("Notice Text *") },
-                            minLines = 4,
-                            modifier = Modifier
-                                .fillMaxWidth()
-                                .testTag("notice_maker_body_input")
-                        )
-
-                        val formattedNoticeText = remember(uiState.activeSchool.name, noticeTitle, noticeDateIso, noticeBody) {
-                            buildString {
-                                appendLine("*${uiState.activeSchool.name.uppercase()}*")
-                                if (noticeTitle.isNotBlank()) appendLine("*Notice: ${noticeTitle.trim()}*")
-                                if (noticeDateIso.isNotBlank()) appendLine("Date: ${noticeDateIso.trim()}")
-                                appendLine()
-                                append(noticeBody.trim())
+                    BoxWithConstraints(modifier = Modifier.fillMaxWidth()) {
+                        val tight = AdaptiveLayoutRules.isTightLayout(maxWidth, LocalDensity.current.fontScale)
+                        if (tight) {
+                            Column(verticalArrangement = Arrangement.spacedBy(spacing.sm)) {
+                                GlassTextField(
+                                    value = noticeTitle,
+                                    onValueChange = { noticeTitle = it },
+                                    label = "Notice Title *",
+                                    placeholder = "e.g., Holiday Notice / PTM",
+                                    modifier = Modifier.testTag("notice_maker_title_input")
+                                )
+                                GlassTextField(
+                                    value = noticeDateIso,
+                                    onValueChange = { noticeDateIso = it },
+                                    label = "Date (optional)"
+                                )
                             }
-                        }
-
-                        FlowRow(
-                            horizontalArrangement = Arrangement.spacedBy(8.dp),
-                            verticalArrangement = Arrangement.spacedBy(6.dp)
-                        ) {
-                            OutlinedButton(
-                                enabled = noticeBody.isNotBlank(),
-                                onClick = {
-                                    copyTextToClipboard(context, noticeTitle.ifBlank { "School Notice" }, formattedNoticeText)
-                                    viewModel.emitMessage("Notice copied to clipboard")
-                                },
-                                modifier = Modifier
-                                    .heightIn(min = 48.dp)
-                                    .testTag("notice_maker_copy_button")
-                            ) {
-                                Icon(Icons.Default.ContentCopy, contentDescription = null, modifier = Modifier.size(16.dp))
-                                Spacer(modifier = Modifier.width(6.dp))
-                                Text("Copy Notice")
-                            }
-
-                            OutlinedButton(
-                                enabled = noticeBody.isNotBlank(),
-                                onClick = {
-                                    val sendIntent = Intent(Intent.ACTION_SEND).apply {
-                                        type = "text/plain"
-                                        putExtra(Intent.EXTRA_SUBJECT, noticeTitle.ifBlank { "School Notice" })
-                                        putExtra(Intent.EXTRA_TEXT, formattedNoticeText)
-                                    }
-                                    runCatching {
-                                        context.startActivity(Intent.createChooser(sendIntent, "Share Notice"))
-                                    }
-                                },
-                                modifier = Modifier
-                                    .heightIn(min = 48.dp)
-                                    .testTag("notice_maker_share_button")
-                            ) {
-                                Icon(Icons.Default.Share, contentDescription = null, modifier = Modifier.size(16.dp))
-                                Spacer(modifier = Modifier.width(6.dp))
-                                Text("Share Notice")
-                            }
-
-                            if (canEditFees) {
-                                Button(
-                                    enabled = noticeTitle.isNotBlank() && noticeBody.isNotBlank(),
-                                    onClick = {
-                                        viewModel.saveSchoolNotice(
-                                            schoolDocId = schoolDocId,
-                                            title = noticeTitle,
-                                            bodyText = noticeBody,
-                                            noticeDateIso = noticeDateIso
-                                        ) { ok, _ ->
-                                            if (ok) {
-                                                noticeTitle = ""
-                                                noticeBody = ""
-                                            }
-                                        }
-                                    },
-                                    modifier = Modifier
-                                        .heightIn(min = 48.dp)
-                                        .testTag("notice_maker_save_button")
-                                ) {
-                                    Icon(Icons.Default.Save, contentDescription = null, modifier = Modifier.size(16.dp))
-                                    Spacer(modifier = Modifier.width(6.dp))
-                                    Text("Save to History")
+                        } else {
+                            Row(horizontalArrangement = Arrangement.spacedBy(spacing.sm)) {
+                                Box(modifier = Modifier.weight(1.4f)) {
+                                    GlassTextField(
+                                        value = noticeTitle,
+                                        onValueChange = { noticeTitle = it },
+                                        label = "Notice Title *",
+                                        placeholder = "e.g., Holiday Notice / PTM",
+                                        modifier = Modifier.testTag("notice_maker_title_input")
+                                    )
+                                }
+                                Box(modifier = Modifier.weight(0.9f)) {
+                                    GlassTextField(
+                                        value = noticeDateIso,
+                                        onValueChange = { noticeDateIso = it },
+                                        label = "Date (optional)"
+                                    )
                                 }
                             }
+                        }
+                    }
+
+                    GlassTextField(
+                        value = noticeBody,
+                        onValueChange = { noticeBody = it },
+                        label = "Notice Text *",
+                        singleLine = false,
+                        maxLines = 6,
+                        modifier = Modifier.testTag("notice_maker_body_input")
+                    )
+
+                    val formattedNoticeText = remember(uiState.activeSchool.name, noticeTitle, noticeDateIso, noticeBody) {
+                        buildString {
+                            appendLine("*${uiState.activeSchool.name.uppercase()}*")
+                            if (noticeTitle.isNotBlank()) appendLine("*Notice: ${noticeTitle.trim()}*")
+                            if (noticeDateIso.isNotBlank()) appendLine("Date: ${noticeDateIso.trim()}")
+                            appendLine()
+                            append(noticeBody.trim())
+                        }
+                    }
+
+                    FlowRow(
+                        horizontalArrangement = Arrangement.spacedBy(spacing.sm),
+                        verticalArrangement = Arrangement.spacedBy(spacing.xs)
+                    ) {
+                        GlassButton(
+                            text = "Copy Notice",
+                            leadingIcon = Icons.Default.ContentCopy,
+                            enabled = noticeBody.isNotBlank(),
+                            onClick = {
+                                copyTextToClipboard(context, noticeTitle.ifBlank { "School Notice" }, formattedNoticeText)
+                                viewModel.emitMessage("Notice copied to clipboard")
+                            },
+                            variant = GlassButtonVariant.Secondary,
+                            modifier = Modifier
+                                .heightIn(min = 48.dp)
+                                .testTag("notice_maker_copy_button")
+                        )
+
+                        GlassButton(
+                            text = "Share Notice",
+                            leadingIcon = Icons.Default.Share,
+                            enabled = noticeBody.isNotBlank(),
+                            onClick = {
+                                val sendIntent = Intent(Intent.ACTION_SEND).apply {
+                                    type = "text/plain"
+                                    putExtra(Intent.EXTRA_SUBJECT, noticeTitle.ifBlank { "School Notice" })
+                                    putExtra(Intent.EXTRA_TEXT, formattedNoticeText)
+                                }
+                                runCatching { context.startActivity(Intent.createChooser(sendIntent, "Share Notice")) }
+                            },
+                            variant = GlassButtonVariant.Secondary,
+                            modifier = Modifier
+                                .heightIn(min = 48.dp)
+                                .testTag("notice_maker_share_button")
+                        )
+
+                        if (canEditFees) {
+                            GlassButton(
+                                text = "Save to History",
+                                leadingIcon = Icons.Default.Save,
+                                enabled = noticeTitle.isNotBlank() && noticeBody.isNotBlank(),
+                                onClick = {
+                                    viewModel.saveSchoolNotice(
+                                        schoolDocId = schoolDocId,
+                                        title = noticeTitle,
+                                        bodyText = noticeBody,
+                                        noticeDateIso = noticeDateIso
+                                    ) { ok, _ ->
+                                        if (ok) {
+                                            noticeTitle = ""
+                                            noticeBody = ""
+                                        }
+                                    }
+                                },
+                                variant = GlassButtonVariant.Primary,
+                                modifier = Modifier
+                                    .heightIn(min = 48.dp)
+                                    .testTag("notice_maker_save_button")
+                            )
                         }
                     }
                 }
             }
 
-            // Saved Notices History
             item {
-                ElevatedCard(modifier = Modifier.fillMaxWidth()) {
-                    Column(
-                        modifier = Modifier.padding(14.dp),
-                        verticalArrangement = Arrangement.spacedBy(10.dp)
-                    ) {
-                        Text(
-                            text = "Past Notices History (${schoolNotices.size})",
-                            style = MaterialTheme.typography.titleSmall,
-                            fontWeight = FontWeight.Bold
+                GlassCard(intensity = GlassIntensity.Regular) {
+                    AdaptiveTitleText(
+                        text = "Past Notices History (${schoolNotices.size})",
+                        style = MaterialTheme.typography.titleSmall,
+                        fontWeight = FontWeight.Bold
+                    )
+                    if (schoolNotices.isEmpty()) {
+                        EmptyState(
+                            title = "No Saved Notices",
+                            message = "Save notices above to keep a reusable history.",
+                            icon = Icons.Default.Campaign
                         )
-                        if (schoolNotices.isEmpty()) {
-                            Text(
-                                "No saved notices yet.",
-                                style = MaterialTheme.typography.bodySmall,
-                                color = MaterialTheme.colorScheme.onSurfaceVariant
-                            )
-                        } else {
-                            schoolNotices.forEach { notice ->
-                                val fullText = "*${uiState.activeSchool.name.uppercase()}*\n*Notice: ${notice.title}*\nDate: ${notice.noticeDateIso}\n\n${notice.bodyText}"
-                                Card(
-                                    modifier = Modifier.fillMaxWidth(),
-                                    colors = CardDefaults.cardColors(
-                                        containerColor = MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.45f)
-                                    )
+                    } else {
+                        schoolNotices.forEach { notice ->
+                            val fullText = "*${uiState.activeSchool.name.uppercase()}*\n*Notice: ${notice.title}*\nDate: ${notice.noticeDateIso}\n\n${notice.bodyText}"
+                            GlassSurface(
+                                shape = RoundedCornerShape(radii.md),
+                                intensity = GlassIntensity.Subtle,
+                                modifier = Modifier.fillMaxWidth()
+                            ) {
+                                Column(
+                                    modifier = Modifier.padding(spacing.md),
+                                    verticalArrangement = Arrangement.spacedBy(4.dp)
                                 ) {
-                                    Column(
-                                        modifier = Modifier.padding(12.dp),
-                                        verticalArrangement = Arrangement.spacedBy(4.dp)
+                                    Row(
+                                        modifier = Modifier.fillMaxWidth(),
+                                        horizontalArrangement = Arrangement.SpaceBetween,
+                                        verticalAlignment = Alignment.CenterVertically
                                     ) {
-                                        Row(
-                                            modifier = Modifier.fillMaxWidth(),
-                                            horizontalArrangement = Arrangement.SpaceBetween,
-                                            verticalAlignment = Alignment.CenterVertically
-                                        ) {
-                                            Text(
-                                                text = "${notice.title} (${notice.noticeDateIso})",
-                                                fontWeight = FontWeight.Bold
-                                            )
-                                            if (canEditFees && uiState.isAdmin) {
-                                                IconButton(onClick = { viewModel.deleteSchoolNotice(notice.id) }) {
-                                                    Icon(
-                                                        Icons.Default.Delete,
-                                                        contentDescription = "Delete notice",
-                                                        tint = MaterialTheme.colorScheme.error
-                                                    )
-                                                }
+                                        Text(
+                                            text = "${notice.title} (${notice.noticeDateIso})",
+                                            fontWeight = FontWeight.Bold,
+                                            modifier = Modifier.weight(1f)
+                                        )
+                                        if (canEditFees && uiState.isAdmin) {
+                                            IconButton(onClick = { viewModel.deleteSchoolNotice(notice.id) }) {
+                                                Icon(
+                                                    Icons.Default.Delete,
+                                                    contentDescription = "Delete notice",
+                                                    tint = colors.negativeAmount
+                                                )
                                             }
                                         }
-                                        Text(notice.bodyText, style = MaterialTheme.typography.bodySmall)
-                                        Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                                            AssistChip(
-                                                onClick = {
-                                                    copyTextToClipboard(context, notice.title, fullText)
-                                                    viewModel.emitMessage("Copied '${notice.title}'")
-                                                },
-                                                label = { Text("Copy") },
-                                                leadingIcon = {
-                                                    Icon(Icons.Default.ContentCopy, contentDescription = null, modifier = Modifier.size(16.dp))
+                                    }
+                                    Text(notice.bodyText, style = MaterialTheme.typography.bodySmall)
+                                    FlowRow(
+                                        horizontalArrangement = Arrangement.spacedBy(spacing.xs),
+                                        verticalArrangement = Arrangement.spacedBy(spacing.xs)
+                                    ) {
+                                        AssistChip(
+                                            onClick = {
+                                                copyTextToClipboard(context, notice.title, fullText)
+                                                viewModel.emitMessage("Copied '${notice.title}'")
+                                            },
+                                            label = { Text("Copy") },
+                                            leadingIcon = { Icon(Icons.Default.ContentCopy, contentDescription = null, modifier = Modifier.size(16.dp)) },
+                                            modifier = Modifier.heightIn(min = 48.dp)
+                                        )
+                                        AssistChip(
+                                            onClick = {
+                                                val sendIntent = Intent(Intent.ACTION_SEND).apply {
+                                                    type = "text/plain"
+                                                    putExtra(Intent.EXTRA_SUBJECT, notice.title)
+                                                    putExtra(Intent.EXTRA_TEXT, fullText)
                                                 }
-                                            )
-                                            AssistChip(
-                                                onClick = {
-                                                    val sendIntent = Intent(Intent.ACTION_SEND).apply {
-                                                        type = "text/plain"
-                                                        putExtra(Intent.EXTRA_SUBJECT, notice.title)
-                                                        putExtra(Intent.EXTRA_TEXT, fullText)
-                                                    }
-                                                    runCatching {
-                                                        context.startActivity(Intent.createChooser(sendIntent, "Share Notice"))
-                                                    }
-                                                },
-                                                label = { Text("Share") },
-                                                leadingIcon = {
-                                                    Icon(Icons.Default.Share, contentDescription = null, modifier = Modifier.size(16.dp))
-                                                }
-                                            )
-                                            AssistChip(
-                                                onClick = {
-                                                    noticeTitle = notice.title
-                                                    noticeDateIso = notice.noticeDateIso
-                                                    noticeBody = notice.bodyText
-                                                },
-                                                label = { Text("Load in Editor") }
-                                            )
-                                        }
+                                                runCatching { context.startActivity(Intent.createChooser(sendIntent, "Share Notice")) }
+                                            },
+                                            label = { Text("Share") },
+                                            leadingIcon = { Icon(Icons.Default.Share, contentDescription = null, modifier = Modifier.size(16.dp)) },
+                                            modifier = Modifier.heightIn(min = 48.dp)
+                                        )
+                                        AssistChip(
+                                            onClick = {
+                                                noticeTitle = notice.title
+                                                noticeDateIso = notice.noticeDateIso
+                                                noticeBody = notice.bodyText
+                                            },
+                                            label = { Text("Load in Editor") },
+                                            modifier = Modifier.heightIn(min = 48.dp)
+                                        )
                                     }
                                 }
                             }
@@ -1548,119 +1506,98 @@ fun Phase9SendQueueAndNoticesTab(
         }
     }
 
-    // Post-return "Sent?" confirmation dialog for Send Queue row
     if (pendingReturnSentRow != null) {
         val row = pendingReturnSentRow!!
         val e164 = (row.phoneValidation as? PhoneValidationResult.Valid)?.e164WithPlus ?: row.rawMobile
-        AlertDialog(
+        GlassDialog(
             onDismissRequest = { pendingReturnSentRow = null },
-            title = { Text("Sent?", fontWeight = FontWeight.Bold) },
-            text = {
-                Text(
-                    "Did you send the WhatsApp fee reminder to ${row.guardianName} ($e164) for ${row.student.name}? Mark as Sent to record the date and time."
+            title = "Sent?",
+            confirmLabel = "Yes, Mark Sent",
+            dismissLabel = "Not Yet",
+            confirmTestTag = "send_queue_confirm_sent_button",
+            onConfirm = {
+                viewModel.markFeeQueueMessageSent(
+                    schoolDocId = schoolDocId,
+                    studentDocId = row.studentDocId,
+                    studentName = row.student.name,
+                    className = row.student.className,
+                    section = row.student.section,
+                    guardianName = row.guardianName,
+                    guardianMobileE164 = e164,
+                    messageType = row.messageType,
+                    contextKey = row.contextKey,
+                    messageText = row.messageText
                 )
-            },
-            confirmButton = {
-                Button(
-                    onClick = {
-                        viewModel.markFeeQueueMessageSent(
-                            schoolDocId = schoolDocId,
-                            studentDocId = row.studentDocId,
-                            studentName = row.student.name,
-                            className = row.student.className,
-                            section = row.student.section,
-                            guardianName = row.guardianName,
-                            guardianMobileE164 = e164,
-                            messageType = row.messageType,
-                            contextKey = row.contextKey,
-                            messageText = row.messageText
-                        )
-                        pendingReturnSentRow = null
-                    },
-                    modifier = Modifier.testTag("send_queue_confirm_sent_button")
-                ) {
-                    Text("Yes, Mark Sent")
-                }
-            },
-            dismissButton = {
-                TextButton(onClick = { pendingReturnSentRow = null }) {
-                    Text("Not Yet")
-                }
+                pendingReturnSentRow = null
             }
-        )
+        ) {
+            Text(
+                "Did you send the WhatsApp fee reminder to ${row.guardianName} ($e164) for ${row.student.name}? Mark as Sent to record the date and time.",
+                style = MaterialTheme.typography.bodySmall
+            )
+        }
     }
 
-    // Edit Message Templates Dialog
     if (showEditTemplatesDialog) {
         var dueTpl by remember { mutableStateOf(structure.messageTemplates.feeDueTemplate) }
         var transportTpl by remember { mutableStateOf(structure.messageTemplates.transportDueTemplate) }
         var rcpTpl by remember { mutableStateOf(structure.messageTemplates.feeReceiptTemplate) }
         var genTpl by remember { mutableStateOf(structure.messageTemplates.generalTemplate) }
 
-        AlertDialog(
+        GlassDialog(
             onDismissRequest = { showEditTemplatesDialog = false },
-            title = { Text("Edit School Message Templates", fontWeight = FontWeight.Bold) },
-            text = {
-                Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
-                    Text(
-                        text = "Placeholders: {guardian}, {student}, {class}, {amount}, {months}, {school}",
-                        style = MaterialTheme.typography.labelSmall,
-                        color = MaterialTheme.colorScheme.primary
+            title = "Edit School Message Templates",
+            confirmLabel = "Save Templates",
+            dismissLabel = "Cancel",
+            onConfirm = {
+                viewModel.saveFeeMessageTemplates(
+                    schoolDocId = schoolDocId,
+                    session = session,
+                    templates = FeeMessageTemplates(
+                        feeDueTemplate = dueTpl.trim(),
+                        feeReceiptTemplate = rcpTpl.trim(),
+                        generalTemplate = genTpl.trim(),
+                        transportDueTemplate = transportTpl.trim()
                     )
-                    OutlinedTextField(
-                        value = dueTpl,
-                        onValueChange = { dueTpl = it },
-                        label = { Text("Fee Due Reminder Template") },
-                        minLines = 2,
-                        modifier = Modifier.fillMaxWidth()
-                    )
-                    OutlinedTextField(
-                        value = transportTpl,
-                        onValueChange = { transportTpl = it },
-                        label = { Text("Transport Due Reminder Template") },
-                        minLines = 2,
-                        modifier = Modifier.fillMaxWidth()
-                    )
-                    OutlinedTextField(
-                        value = rcpTpl,
-                        onValueChange = { rcpTpl = it },
-                        label = { Text("Fee Receipt Text Template") },
-                        minLines = 2,
-                        modifier = Modifier.fillMaxWidth()
-                    )
-                    OutlinedTextField(
-                        value = genTpl,
-                        onValueChange = { genTpl = it },
-                        label = { Text("General Message Template") },
-                        minLines = 2,
-                        modifier = Modifier.fillMaxWidth()
-                    )
+                ) { ok, _ ->
+                    if (ok) showEditTemplatesDialog = false
                 }
-            },
-            confirmButton = {
-                Button(
-                    onClick = {
-                        viewModel.saveFeeMessageTemplates(
-                            schoolDocId = schoolDocId,
-                            session = session,
-                            templates = FeeMessageTemplates(
-                                feeDueTemplate = dueTpl.trim(),
-                                feeReceiptTemplate = rcpTpl.trim(),
-                                generalTemplate = genTpl.trim(),
-                                transportDueTemplate = transportTpl.trim()
-                            )
-                        ) { ok, _ ->
-                            if (ok) showEditTemplatesDialog = false
-                        }
-                    }
-                ) {
-                    Text("Save Templates")
-                }
-            },
-            dismissButton = {
-                TextButton(onClick = { showEditTemplatesDialog = false }) { Text("Cancel") }
             }
-        )
+        ) {
+            Text(
+                text = "Placeholders: {guardian}, {student}, {class}, {amount}, {months}, {school}",
+                style = MaterialTheme.typography.labelSmall,
+                color = colors.primaryAccent
+            )
+            GlassTextField(
+                value = dueTpl,
+                onValueChange = { dueTpl = it },
+                label = "Fee Due Reminder Template",
+                singleLine = false,
+                maxLines = 4
+            )
+            GlassTextField(
+                value = transportTpl,
+                onValueChange = { transportTpl = it },
+                label = "Transport Due Reminder Template",
+                singleLine = false,
+                maxLines = 4
+            )
+            GlassTextField(
+                value = rcpTpl,
+                onValueChange = { rcpTpl = it },
+                label = "Fee Receipt Text Template",
+                singleLine = false,
+                maxLines = 4
+            )
+            GlassTextField(
+                value = genTpl,
+                onValueChange = { genTpl = it },
+                label = "General Message Template",
+                singleLine = false,
+                maxLines = 4
+            )
+        }
     }
 }
 

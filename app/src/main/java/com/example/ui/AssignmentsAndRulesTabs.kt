@@ -3,18 +3,17 @@ package com.example.ui
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.ExperimentalLayoutApi
 import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
-import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
-import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.shape.RoundedCornerShape
@@ -27,16 +26,11 @@ import androidx.compose.material.icons.filled.Remove
 import androidx.compose.material.icons.filled.Save
 import androidx.compose.material.icons.filled.Search
 import androidx.compose.material.icons.filled.WarningAmber
-import androidx.compose.material3.Button
-import androidx.compose.material3.Card
-import androidx.compose.material3.CardDefaults
-import androidx.compose.material3.FilterChip
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.LinearProgressIndicator
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Switch
 import androidx.compose.material3.Text
@@ -50,7 +44,7 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
-import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
@@ -66,12 +60,18 @@ import com.example.domain.SubjectRule
 import com.example.domain.SubjectTeacherAssignment
 import com.example.domain.TeacherProfile
 import com.example.domain.TeacherWorkloadSummary
-import com.example.ui.theme.AbsentAmber
-import com.example.ui.theme.AbsentAmberContainer
-import com.example.ui.theme.FailRed
-import com.example.ui.theme.FailRedContainer
-import com.example.ui.theme.PassGreen
-import com.example.ui.theme.PassGreenContainer
+import com.example.ui.designsystem.AdaptiveLayoutRules
+import com.example.ui.designsystem.AdaptiveTitleText
+import com.example.ui.designsystem.AppIcons
+import com.example.ui.designsystem.EmptyState
+import com.example.ui.designsystem.GlassButton
+import com.example.ui.designsystem.GlassCard
+import com.example.ui.designsystem.GlassChip
+import com.example.ui.designsystem.GlassIntensity
+import com.example.ui.designsystem.GlassSurface
+import com.example.ui.designsystem.GlassTextField
+import com.example.ui.designsystem.StickyGlassActionBar
+import com.example.ui.theme.AppTheme
 
 // =============================================================================
 // TAB 3: CLASS-SUBJECT-TEACHER ASSIGNMENTS & CLASS TEACHER
@@ -85,6 +85,8 @@ fun ClassAssignmentsTab(
     workloadsByTeacherId: Map<String, TeacherWorkloadSummary>,
     modifier: Modifier = Modifier
 ) {
+    val colors = AppTheme.colors
+    val radii = AppTheme.radii
     val activeSchoolDocId = uiState.activeSchoolDocId
     val classes = uiState.activeSchoolClassNames
     var selectedClass by remember(activeSchoolDocId, classes) {
@@ -131,7 +133,6 @@ fun ClassAssignmentsTab(
         mutableStateOf(false)
     }
 
-    // Build live draft ClassSectionAssignment so warnings update immediately BEFORE saving!
     val liveDraftAssignment = remember(
         activeSchoolDocId,
         selectedClass,
@@ -154,7 +155,6 @@ fun ClassAssignmentsTab(
         )
     }
 
-    // Evaluate live warnings including this unsaved class draft!
     val liveWarningsForClass = remember(
         liveDraftAssignment,
         uiState.teachers,
@@ -183,7 +183,6 @@ fun ClassAssignmentsTab(
     val availablePeriodsPerWeek = schoolStructure.totalTeachingPeriodsPerWeek()
     val totalAssigned = liveDraftAssignment.totalAssignedPeriods
 
-    // Sort teachers: active teachers working in activeSchool first, then other active teachers, then inactive
     val orderedTeachers = remember(uiState.teachers, activeSchoolDocId) {
         uiState.teachers.sortedWith(
             compareByDescending<TeacherProfile> { it.active }
@@ -192,26 +191,21 @@ fun ClassAssignmentsTab(
         )
     }
 
-    LazyColumn(
-        modifier = modifier.fillMaxSize(),
-        contentPadding = PaddingValues(16.dp),
-        verticalArrangement = Arrangement.spacedBy(12.dp)
-    ) {
-        // Class & Section Selector + Class Teacher Card
-        item {
-            Card(
-                shape = RoundedCornerShape(16.dp),
-                colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surface),
-                border = BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant)
-            ) {
-                Column(
-                    modifier = Modifier.padding(14.dp),
-                    verticalArrangement = Arrangement.spacedBy(10.dp)
-                ) {
-                    Text(
+    Column(modifier = modifier.fillMaxSize()) {
+        LazyColumn(
+            modifier = Modifier
+                .weight(1f)
+                .fillMaxWidth(),
+            contentPadding = PaddingValues(start = 16.dp, end = 16.dp, top = 16.dp, bottom = 24.dp),
+            verticalArrangement = Arrangement.spacedBy(12.dp)
+        ) {
+            item {
+                GlassCard(intensity = GlassIntensity.Prominent) {
+                    AdaptiveTitleText(
                         text = "${uiState.activeSchool.name} — Class Assignments",
                         style = MaterialTheme.typography.titleMedium,
-                        color = MaterialTheme.colorScheme.primary
+                        color = colors.primaryAccent,
+                        maxLines = 2
                     )
 
                     Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
@@ -237,7 +231,6 @@ fun ClassAssignmentsTab(
                         }
                     }
 
-                    // Class Teacher Selector
                     val ctOptions = listOf("Not assigned") + orderedTeachers.map { t ->
                         val suffix = buildList {
                             if (activeSchoolDocId !in t.schoolIds) add("other school")
@@ -268,16 +261,23 @@ fun ClassAssignmentsTab(
                         Text(
                             text = "Class Teacher: $selectedCtLabel",
                             style = MaterialTheme.typography.bodyMedium,
-                            fontWeight = FontWeight.SemiBold
+                            fontWeight = FontWeight.SemiBold,
+                            color = colors.textPrimary
                         )
                     }
 
-                    // Period budget meter
                     val matched = totalAssigned == availablePeriodsPerWeek
-                    Surface(
-                        shape = RoundedCornerShape(10.dp),
-                        color = if (matched) PassGreenContainer else AbsentAmberContainer,
-                        modifier = Modifier.fillMaxWidth().testTag("assign_period_budget_banner")
+                    GlassSurface(
+                        shape = RoundedCornerShape(radii.md),
+                        intensity = GlassIntensity.Regular,
+                        tintOverride = if (matched) colors.positiveAmountContainer else colors.warningMoneyDueContainer,
+                        borderOverride = BorderStroke(
+                            1.dp,
+                            if (matched) colors.positiveAmount.copy(alpha = 0.4f) else colors.warningMoneyDue.copy(alpha = 0.45f)
+                        ),
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .testTag("assign_period_budget_banner")
                     ) {
                         Row(
                             modifier = Modifier.padding(horizontal = 12.dp, vertical = 8.dp),
@@ -287,43 +287,42 @@ fun ClassAssignmentsTab(
                             Icon(
                                 imageVector = if (matched) Icons.Default.CheckCircle else Icons.Default.WarningAmber,
                                 contentDescription = null,
-                                tint = if (matched) PassGreen else AbsentAmber,
+                                tint = if (matched) colors.positiveAmount else colors.warningMoneyDue,
                                 modifier = Modifier.size(18.dp)
                             )
                             Text(
                                 text = "Assigned: $totalAssigned / $availablePeriodsPerWeek school period slots/week",
                                 style = MaterialTheme.typography.labelLarge,
-                                color = if (matched) PassGreen else Color(0xFF5A3200),
+                                color = if (matched) colors.positiveAmount else colors.warningMoneyDue,
                                 fontWeight = FontWeight.Bold
                             )
                         }
                     }
                 }
             }
-        }
 
-        // Live Non-blocking Warnings Card
-        if (liveWarningsForClass.isNotEmpty()) {
-            item {
-                Card(
-                    shape = RoundedCornerShape(14.dp),
-                    colors = CardDefaults.cardColors(containerColor = AbsentAmberContainer),
-                    border = BorderStroke(1.dp, AbsentAmber.copy(alpha = 0.5f)),
-                    modifier = Modifier.fillMaxWidth().testTag("assign_warnings_card")
-                ) {
-                    Column(
-                        modifier = Modifier.padding(12.dp),
-                        verticalArrangement = Arrangement.spacedBy(6.dp)
+            if (liveWarningsForClass.isNotEmpty()) {
+                item {
+                    GlassCard(
+                        intensity = GlassIntensity.Regular,
+                        tintOverride = colors.warningMoneyDueContainer,
+                        borderOverride = BorderStroke(1.dp, colors.warningMoneyDue.copy(alpha = 0.5f)),
+                        modifier = Modifier.testTag("assign_warnings_card")
                     ) {
                         Row(
                             verticalAlignment = Alignment.CenterVertically,
                             horizontalArrangement = Arrangement.spacedBy(6.dp)
                         ) {
-                            Icon(Icons.Default.WarningAmber, contentDescription = null, tint = AbsentAmber, modifier = Modifier.size(18.dp))
+                            Icon(
+                                Icons.Default.WarningAmber,
+                                contentDescription = null,
+                                tint = colors.warningMoneyDue,
+                                modifier = Modifier.size(18.dp)
+                            )
                             Text(
                                 text = "Warnings (${liveWarningsForClass.size}) — Non-blocking",
                                 style = MaterialTheme.typography.titleSmall,
-                                color = Color(0xFF5A3200),
+                                color = colors.warningMoneyDue,
                                 fontWeight = FontWeight.Bold
                             )
                         }
@@ -331,83 +330,74 @@ fun ClassAssignmentsTab(
                             Text(
                                 text = "• ${w.message}",
                                 style = MaterialTheme.typography.bodySmall,
-                                color = Color(0xFF4E2D00)
+                                color = colors.textPrimary
                             )
                         }
                     }
                 }
             }
-        }
 
-        // Subject Assignment Rows
-        if (subjectsForClass.isEmpty()) {
-            item {
-                Card(
-                    shape = RoundedCornerShape(14.dp),
-                    colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surface),
-                    border = BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant)
-                ) {
-                    Text(
-                        text = "No subjects configured for this class group yet. Add subjects under Schools & Class Groups.",
-                        style = MaterialTheme.typography.bodyMedium,
-                        color = MaterialTheme.colorScheme.onSurfaceVariant,
-                        modifier = Modifier.padding(16.dp)
+            if (subjectsForClass.isEmpty()) {
+                item {
+                    EmptyState(
+                        icon = AppIcons.Academics,
+                        title = "No subjects configured",
+                        message = "Add subjects for this class group under Schools & Class Groups."
                     )
                 }
-            }
-        } else {
-            items(subjectsForClass, key = { "sub_assign_$it" }) { subjectName ->
-                val (assignedTid, periodsPerWeek) = draftBySubject[subjectName] ?: ("" to 0)
-                val assignedTeacher = orderedTeachers.firstOrNull { it.id == assignedTid }
-                val subjectMismatch = assignedTeacher != null && periodsPerWeek > 0 &&
-                    assignedTeacher.subjects.none { it.equals(subjectName, ignoreCase = true) }
+            } else {
+                items(subjectsForClass, key = { "sub_assign_$it" }) { subjectName ->
+                    val (assignedTid, periodsPerWeek) = draftBySubject[subjectName] ?: ("" to 0)
+                    val assignedTeacher = orderedTeachers.firstOrNull { it.id == assignedTid }
+                    val subjectMismatch = assignedTeacher != null && periodsPerWeek > 0 &&
+                        assignedTeacher.subjects.none { it.equals(subjectName, ignoreCase = true) }
 
-                SubjectAssignmentRowCard(
-                    subjectName = subjectName,
-                    assignedTeacher = assignedTeacher,
-                    periodsPerWeek = periodsPerWeek,
-                    orderedTeachers = orderedTeachers,
-                    activeSchoolDocId = activeSchoolDocId,
-                    workloadsByTeacherId = workloadsByTeacherId,
-                    subjectMismatch = subjectMismatch,
-                    canEdit = canEdit,
-                    onTeacherSelected = { newTid ->
-                        val nextPeriods = if (newTid.isNotBlank() && periodsPerWeek == 0) 5 else periodsPerWeek
-                        draftBySubject[subjectName] = newTid to nextPeriods
-                        hasUnsavedEdits = true
-                    },
-                    onPeriodsChanged = { newPeriods ->
-                        draftBySubject[subjectName] = assignedTid to newPeriods
-                        hasUnsavedEdits = true
-                    }
-                )
+                    SubjectAssignmentRowCard(
+                        subjectName = subjectName,
+                        assignedTeacher = assignedTeacher,
+                        periodsPerWeek = periodsPerWeek,
+                        orderedTeachers = orderedTeachers,
+                        activeSchoolDocId = activeSchoolDocId,
+                        workloadsByTeacherId = workloadsByTeacherId,
+                        subjectMismatch = subjectMismatch,
+                        canEdit = canEdit,
+                        onTeacherSelected = { newTid ->
+                            val nextPeriods = if (newTid.isNotBlank() && periodsPerWeek == 0) 5 else periodsPerWeek
+                            draftBySubject[subjectName] = newTid to nextPeriods
+                            hasUnsavedEdits = true
+                        },
+                        onPeriodsChanged = { newPeriods ->
+                            draftBySubject[subjectName] = assignedTid to newPeriods
+                            hasUnsavedEdits = true
+                        }
+                    )
+                }
             }
         }
 
         if (canEdit && selectedClass.isNotBlank()) {
-            item {
-                Button(
+            StickyGlassActionBar(
+                summaryText = "$selectedClass-$selectedSection Periods",
+                summaryValue = "$totalAssigned / $availablePeriodsPerWeek wk",
+                applyNavigationBarInsets = false
+            ) {
+                GlassButton(
+                    text = if (hasUnsavedEdits || savedAssignment == null) {
+                        "Save Assignments ($selectedClass-$selectedSection)"
+                    } else {
+                        "Assignments Saved ($selectedClass-$selectedSection)"
+                    },
                     onClick = {
                         viewModel.saveClassAssignment(liveDraftAssignment) { ok, _ ->
                             if (ok) hasUnsavedEdits = false
                         }
                     },
                     enabled = hasUnsavedEdits || savedAssignment == null,
+                    leadingIcon = Icons.Default.Save,
                     modifier = Modifier
                         .fillMaxWidth()
-                        .minimumInteractiveComponentSize()
                         .testTag("save_class_assignments_button")
-                ) {
-                    Icon(Icons.Default.Save, contentDescription = null, modifier = Modifier.size(18.dp))
-                    Spacer(modifier = Modifier.width(8.dp))
-                    Text(
-                        text = if (hasUnsavedEdits || savedAssignment == null) {
-                            "Save Assignments for $selectedClass-$selectedSection"
-                        } else {
-                            "Assignments Saved ($selectedClass-$selectedSection)"
-                        }
-                    )
-                }
+                )
             }
         }
     }
@@ -426,7 +416,10 @@ private fun SubjectAssignmentRowCard(
     onTeacherSelected: (String) -> Unit,
     onPeriodsChanged: (Int) -> Unit
 ) {
-    // Prioritize teachers who teach this subject in the dropdown display
+    val colors = AppTheme.colors
+    val radii = AppTheme.radii
+    val fontScale = LocalDensity.current.fontScale
+
     val sortedForSubject = remember(orderedTeachers, subjectName) {
         orderedTeachers.sortedWith(
             compareByDescending<TeacherProfile> { it.active }
@@ -452,30 +445,16 @@ private fun SubjectAssignmentRowCard(
         if (idx >= 0) options[idx + 1] else assignedTeacher.name
     }
 
-    Card(
-        shape = RoundedCornerShape(14.dp),
-        colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surface),
-        border = BorderStroke(
-            1.dp,
-            if (subjectMismatch) AbsentAmber.copy(alpha = 0.6f) else MaterialTheme.colorScheme.outlineVariant
-        )
+    GlassCard(
+        intensity = GlassIntensity.Regular,
+        contentPadding = PaddingValues(12.dp),
+        borderOverride = if (subjectMismatch) BorderStroke(1.dp, colors.warningMoneyDue.copy(alpha = 0.65f)) else null
     ) {
-        Column(
-            modifier = Modifier.padding(12.dp),
-            verticalArrangement = Arrangement.spacedBy(8.dp)
-        ) {
-            Row(
-                modifier = Modifier.fillMaxWidth(),
-                verticalAlignment = Alignment.CenterVertically,
-                horizontalArrangement = Arrangement.SpaceBetween
-            ) {
-                Text(
-                    text = subjectName,
-                    style = MaterialTheme.typography.titleSmall,
-                    fontWeight = FontWeight.Bold,
-                    color = MaterialTheme.colorScheme.onSurface,
-                    modifier = Modifier.weight(1f)
-                )
+        BoxWithConstraints(modifier = Modifier.fillMaxWidth()) {
+            val isTight = AdaptiveLayoutRules.isTightLayout(maxWidth, fontScale)
+
+            @Composable
+            fun StepperControls() {
                 Row(
                     verticalAlignment = Alignment.CenterVertically,
                     horizontalArrangement = Arrangement.spacedBy(2.dp)
@@ -490,14 +469,14 @@ private fun SubjectAssignmentRowCard(
                         Icon(Icons.Default.Remove, contentDescription = "Decrease periods for $subjectName")
                     }
                     Surface(
-                        shape = RoundedCornerShape(8.dp),
+                        shape = RoundedCornerShape(radii.sm),
                         color = MaterialTheme.colorScheme.primaryContainer
                     ) {
                         Text(
                             text = "$periodsPerWeek/wk",
                             style = MaterialTheme.typography.labelMedium,
                             fontWeight = FontWeight.Bold,
-                            color = MaterialTheme.colorScheme.primary,
+                            color = colors.primaryAccent,
                             modifier = Modifier.padding(horizontal = 8.dp, vertical = 4.dp)
                         )
                     }
@@ -513,32 +492,66 @@ private fun SubjectAssignmentRowCard(
                 }
             }
 
-            if (canEdit) {
-                CompactDropdownSelector(
-                    label = "Teacher (✓ = in subject list)",
-                    selectedValue = selectedLabel,
-                    options = options,
-                    onSelect = { chosen ->
-                        val idx = options.indexOf(chosen)
-                        onTeacherSelected(if (idx <= 0) "" else sortedForSubject[idx - 1].id)
-                    },
-                    testTag = "assign_teacher_${subjectName}"
-                )
+            if (isTight) {
+                Column(
+                    modifier = Modifier.fillMaxWidth(),
+                    verticalArrangement = Arrangement.spacedBy(4.dp)
+                ) {
+                    AdaptiveTitleText(
+                        text = subjectName,
+                        style = MaterialTheme.typography.titleSmall,
+                        fontWeight = FontWeight.Bold,
+                        color = colors.textPrimary,
+                        maxLines = 2
+                    )
+                    Box(modifier = Modifier.fillMaxWidth(), contentAlignment = Alignment.CenterEnd) {
+                        StepperControls()
+                    }
+                }
             } else {
-                Text(
-                    text = "Teacher: ${assignedTeacher?.name ?: "Unassigned"}",
-                    style = MaterialTheme.typography.bodySmall,
-                    color = MaterialTheme.colorScheme.onSurfaceVariant
-                )
+                Row(
+                    modifier = Modifier.fillMaxWidth(),
+                    verticalAlignment = Alignment.CenterVertically,
+                    horizontalArrangement = Arrangement.SpaceBetween
+                ) {
+                    AdaptiveTitleText(
+                        text = subjectName,
+                        style = MaterialTheme.typography.titleSmall,
+                        fontWeight = FontWeight.Bold,
+                        color = colors.textPrimary,
+                        maxLines = 2,
+                        modifier = Modifier.weight(1f)
+                    )
+                    StepperControls()
+                }
             }
+        }
 
-            if (subjectMismatch) {
-                Text(
-                    text = "Note: '$subjectName' is not listed in ${assignedTeacher?.name}'s teachable subjects.",
-                    style = MaterialTheme.typography.labelSmall,
-                    color = Color(0xFF7A4500)
-                )
-            }
+        if (canEdit) {
+            CompactDropdownSelector(
+                label = "Teacher (✓ = in subject list)",
+                selectedValue = selectedLabel,
+                options = options,
+                onSelect = { chosen ->
+                    val idx = options.indexOf(chosen)
+                    onTeacherSelected(if (idx <= 0) "" else sortedForSubject[idx - 1].id)
+                },
+                testTag = "assign_teacher_${subjectName}"
+            )
+        } else {
+            Text(
+                text = "Teacher: ${assignedTeacher?.name ?: "Unassigned"}",
+                style = MaterialTheme.typography.bodySmall,
+                color = colors.textSecondary
+            )
+        }
+
+        if (subjectMismatch) {
+            Text(
+                text = "Note: '$subjectName' is not listed in ${assignedTeacher?.name}'s teachable subjects.",
+                style = MaterialTheme.typography.labelSmall,
+                color = colors.warningMoneyDue
+            )
         }
     }
 }
@@ -552,6 +565,7 @@ fun TeacherWorkloadTab(
     workloads: List<TeacherWorkloadSummary>,
     modifier: Modifier = Modifier
 ) {
+    val colors = AppTheme.colors
     var searchQuery by remember { mutableStateOf("") }
     var filterWarningsOnly by remember { mutableStateOf(false) }
 
@@ -583,64 +597,57 @@ fun TeacherWorkloadTab(
         verticalArrangement = Arrangement.spacedBy(12.dp)
     ) {
         item {
-            Card(
-                shape = RoundedCornerShape(16.dp),
-                colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surface),
-                border = BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant)
-            ) {
-                Column(
-                    modifier = Modifier.padding(14.dp),
-                    verticalArrangement = Arrangement.spacedBy(10.dp)
-                ) {
-                    Text(
-                        text = "Teacher Weekly Workload (All Schools)",
-                        style = MaterialTheme.typography.titleMedium,
-                        color = MaterialTheme.colorScheme.primary
-                    )
-                    Text(
-                        text = "${workloads.size} teacher(s) • $overLimitCount over limit • $totalWarnings teacher warning(s)",
-                        style = MaterialTheme.typography.bodySmall,
-                        color = MaterialTheme.colorScheme.onSurfaceVariant
-                    )
-                    OutlinedTextField(
-                        value = searchQuery,
-                        onValueChange = { searchQuery = it },
-                        label = { Text("Search teacher, school, class, or subject") },
-                        leadingIcon = { Icon(Icons.Default.Search, contentDescription = null) },
-                        trailingIcon = if (searchQuery.isNotEmpty()) {
-                            {
-                                IconButton(onClick = { searchQuery = "" }) {
-                                    Icon(Icons.Default.Close, contentDescription = "Clear search")
-                                }
+            GlassCard(intensity = GlassIntensity.Prominent) {
+                AdaptiveTitleText(
+                    text = "Teacher Weekly Workload (All Schools)",
+                    style = MaterialTheme.typography.titleMedium,
+                    color = colors.primaryAccent,
+                    maxLines = 2
+                )
+                Text(
+                    text = "${workloads.size} teacher(s) • $overLimitCount over limit • $totalWarnings warning(s)",
+                    style = MaterialTheme.typography.bodySmall,
+                    color = colors.textSecondary
+                )
+                GlassTextField(
+                    value = searchQuery,
+                    onValueChange = { searchQuery = it },
+                    label = "Search teacher, school, class, or subject",
+                    leadingIcon = Icons.Default.Search,
+                    trailingIcon = if (searchQuery.isNotEmpty()) {
+                        {
+                            IconButton(
+                                onClick = { searchQuery = "" },
+                                modifier = Modifier.minimumInteractiveComponentSize()
+                            ) {
+                                Icon(Icons.Default.Close, contentDescription = "Clear search")
                             }
-                        } else null,
-                        singleLine = true,
-                        modifier = Modifier.fillMaxWidth().testTag("workload_search_input")
-                    )
-                    FilterChip(
-                        selected = filterWarningsOnly,
-                        onClick = { filterWarningsOnly = !filterWarningsOnly },
-                        label = { Text("Show only teachers with warnings") },
-                        modifier = Modifier.testTag("workload_filter_warnings")
-                    )
-                }
+                        }
+                    } else null,
+                    singleLine = true,
+                    modifier = Modifier.testTag("workload_search_input")
+                )
+                GlassChip(
+                    label = "Warnings only",
+                    selected = filterWarningsOnly,
+                    isWarning = true,
+                    onClick = { filterWarningsOnly = !filterWarningsOnly },
+                    modifier = Modifier.testTag("workload_filter_warnings")
+                )
             }
         }
 
         if (filtered.isEmpty()) {
             item {
-                Card(
-                    shape = RoundedCornerShape(14.dp),
-                    colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surface),
-                    border = BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant)
-                ) {
-                    Text(
-                        text = if (workloads.isEmpty()) "Add teachers and assign subjects to see weekly workloads here." else "No teachers match the current filter.",
-                        style = MaterialTheme.typography.bodyMedium,
-                        color = MaterialTheme.colorScheme.onSurfaceVariant,
-                        modifier = Modifier.padding(18.dp)
-                    )
-                }
+                EmptyState(
+                    icon = AppIcons.Teacher,
+                    title = if (workloads.isEmpty()) "No workload data yet" else "No matching teachers",
+                    message = if (workloads.isEmpty()) {
+                        "Add teachers and assign subjects to see weekly workloads here."
+                    } else {
+                        "Try clearing your search or turning off the warnings filter."
+                    }
+                )
             }
         } else {
             items(filtered, key = { "wl_${it.teacher.id}" }) { summary ->
@@ -655,151 +662,148 @@ private fun TeacherWorkloadCard(
     summary: TeacherWorkloadSummary,
     uiState: SchoolUiState
 ) {
+    val colors = AppTheme.colors
+    val radii = AppTheme.radii
     val ratio = if (summary.weeklyPeriodLimit > 0) {
         (summary.totalPeriodsPerWeek.toFloat() / summary.weeklyPeriodLimit.toFloat()).coerceIn(0f, 1f)
     } else if (summary.totalPeriodsPerWeek > 0) 1f else 0f
 
-    Card(
-        shape = RoundedCornerShape(16.dp),
-        colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surface),
-        border = BorderStroke(
-            1.dp,
-            when {
-                summary.isOverLimit -> FailRed.copy(alpha = 0.55f)
-                summary.warnings.isNotEmpty() -> AbsentAmber.copy(alpha = 0.55f)
-                else -> MaterialTheme.colorScheme.outlineVariant
-            }
-        ),
-        modifier = Modifier.fillMaxWidth().testTag("workload_card_${summary.teacher.id}")
+    GlassCard(
+        intensity = GlassIntensity.Regular,
+        borderOverride = when {
+            summary.isOverLimit -> BorderStroke(1.dp, colors.negativeAmount.copy(alpha = 0.55f))
+            summary.warnings.isNotEmpty() -> BorderStroke(1.dp, colors.warningMoneyDue.copy(alpha = 0.55f))
+            else -> null
+        },
+        modifier = Modifier.testTag("workload_card_${summary.teacher.id}")
     ) {
-        Column(
-            modifier = Modifier.padding(14.dp),
-            verticalArrangement = Arrangement.spacedBy(8.dp)
+        Row(
+            verticalAlignment = Alignment.CenterVertically,
+            horizontalArrangement = Arrangement.spacedBy(10.dp)
         ) {
-            Row(
-                verticalAlignment = Alignment.CenterVertically,
-                horizontalArrangement = Arrangement.spacedBy(10.dp)
-            ) {
-                StudentPhotoThumbnail(
-                    photoBase64 = summary.teacher.photoBase64,
-                    studentName = summary.teacher.name.ifBlank { "T" },
-                    size = 42.dp
+            StudentPhotoThumbnail(
+                photoBase64 = summary.teacher.photoBase64,
+                studentName = summary.teacher.name.ifBlank { "T" },
+                size = 42.dp
+            )
+            Column(modifier = Modifier.weight(1f)) {
+                AdaptiveTitleText(
+                    text = summary.teacher.name,
+                    style = MaterialTheme.typography.titleMedium,
+                    fontWeight = FontWeight.Bold,
+                    color = colors.textPrimary,
+                    maxLines = 2
                 )
-                Column(modifier = Modifier.weight(1f)) {
-                    Text(
-                        text = summary.teacher.name,
-                        style = MaterialTheme.typography.titleMedium,
-                        fontWeight = FontWeight.Bold
-                    )
-                    val schoolNames = summary.teacher.schoolIds.map { uiState.schoolNameByDocId(it) }.joinToString(", ")
-                    Text(
-                        text = schoolNames.ifBlank { "No school selected" },
-                        style = MaterialTheme.typography.bodySmall,
-                        color = MaterialTheme.colorScheme.onSurfaceVariant,
-                        maxLines = 1,
-                        overflow = TextOverflow.Ellipsis
-                    )
-                }
-                Surface(
-                    shape = RoundedCornerShape(10.dp),
-                    color = if (summary.isOverLimit) FailRedContainer else PassGreenContainer
-                ) {
-                    Text(
-                        text = "${summary.totalPeriodsPerWeek} / ${summary.weeklyPeriodLimit} pds/wk",
-                        style = MaterialTheme.typography.labelMedium,
-                        fontWeight = FontWeight.Bold,
-                        color = if (summary.isOverLimit) FailRed else PassGreen,
-                        modifier = Modifier.padding(horizontal = 8.dp, vertical = 4.dp)
-                    )
-                }
-            }
-
-            LinearProgressIndicator(
-                progress = { ratio },
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .height(6.dp)
-                    .clip(RoundedCornerShape(3.dp)),
-                color = if (summary.isOverLimit) FailRed else MaterialTheme.colorScheme.primary,
-                trackColor = MaterialTheme.colorScheme.surfaceVariant
-            )
-
-            Text(
-                text = "Limit: ${summary.teacher.maxPeriodsPerDay}/day × ${summary.effectiveWorkingDaysCount} working day(s) • Max ${summary.teacher.maxConsecutivePeriods} consecutive",
-                style = MaterialTheme.typography.labelSmall,
-                color = MaterialTheme.colorScheme.onSurfaceVariant
-            )
-
-            if (summary.classTeacherOf.isNotEmpty()) {
-                Surface(
-                    shape = RoundedCornerShape(8.dp),
-                    color = MaterialTheme.colorScheme.primaryContainer.copy(alpha = 0.5f)
-                ) {
-                    val ctText = summary.classTeacherOf.joinToString(", ") { "${it.second} (${it.first})" }
-                    Text(
-                        text = "Class Teacher: $ctText",
-                        style = MaterialTheme.typography.labelSmall,
-                        color = MaterialTheme.colorScheme.primary,
-                        fontWeight = FontWeight.SemiBold,
-                        modifier = Modifier.padding(horizontal = 8.dp, vertical = 4.dp)
-                    )
-                }
-            }
-
-            if (summary.warnings.isNotEmpty()) {
-                Surface(
-                    shape = RoundedCornerShape(10.dp),
-                    color = if (summary.isOverLimit) FailRedContainer else AbsentAmberContainer,
-                    modifier = Modifier.fillMaxWidth()
-                ) {
-                    Column(
-                        modifier = Modifier.padding(8.dp),
-                        verticalArrangement = Arrangement.spacedBy(3.dp)
-                    ) {
-                        summary.warnings.forEach { w ->
-                            Text(
-                                text = "⚠ ${w.message}",
-                                style = MaterialTheme.typography.bodySmall,
-                                color = if (w.type == AssignmentWarningType.TEACHER_OVER_WEEKLY_LIMIT) FailRed else Color(0xFF5A3200)
-                            )
-                        }
-                    }
-                }
-            }
-
-            if (summary.assignments.isEmpty()) {
+                val schoolNames = summary.teacher.schoolIds.map { uiState.schoolNameByDocId(it) }.joinToString(", ")
                 Text(
-                    text = "No class-subject periods assigned yet.",
+                    text = schoolNames.ifBlank { "No school selected" },
                     style = MaterialTheme.typography.bodySmall,
-                    color = MaterialTheme.colorScheme.onSurfaceVariant
+                    color = colors.textSecondary,
+                    maxLines = 1,
+                    overflow = TextOverflow.Ellipsis
                 )
-            } else {
-                HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.5f))
-                summary.assignments.forEach { item ->
-                    Row(
-                        modifier = Modifier.fillMaxWidth(),
-                        verticalAlignment = Alignment.CenterVertically,
-                        horizontalArrangement = Arrangement.SpaceBetween
-                    ) {
-                        Column(modifier = Modifier.weight(1f)) {
-                            Text(
-                                text = "${item.className}-${item.section} • ${item.subjectName}",
-                                style = MaterialTheme.typography.bodyMedium,
-                                fontWeight = FontWeight.Medium
-                            )
-                            Text(
-                                text = item.schoolName,
-                                style = MaterialTheme.typography.labelSmall,
-                                color = MaterialTheme.colorScheme.onSurfaceVariant
-                            )
-                        }
+            }
+            Surface(
+                shape = RoundedCornerShape(radii.sm),
+                color = if (summary.isOverLimit) colors.negativeAmountContainer else colors.positiveAmountContainer
+            ) {
+                Text(
+                    text = "${summary.totalPeriodsPerWeek} / ${summary.weeklyPeriodLimit} pds/wk",
+                    style = MaterialTheme.typography.labelMedium,
+                    fontWeight = FontWeight.Bold,
+                    color = if (summary.isOverLimit) colors.negativeAmount else colors.positiveAmount,
+                    modifier = Modifier.padding(horizontal = 8.dp, vertical = 4.dp)
+                )
+            }
+        }
+
+        LinearProgressIndicator(
+            progress = { ratio },
+            modifier = Modifier
+                .fillMaxWidth()
+                .height(6.dp)
+                .clip(RoundedCornerShape(3.dp)),
+            color = if (summary.isOverLimit) colors.negativeAmount else colors.primaryAccent,
+            trackColor = colors.solidSubtleSurface
+        )
+
+        Text(
+            text = "Limit: ${summary.teacher.maxPeriodsPerDay}/day × ${summary.effectiveWorkingDaysCount} working day(s) • Max ${summary.teacher.maxConsecutivePeriods} consecutive",
+            style = MaterialTheme.typography.labelSmall,
+            color = colors.textSecondary
+        )
+
+        if (summary.classTeacherOf.isNotEmpty()) {
+            Surface(
+                shape = RoundedCornerShape(radii.sm),
+                color = MaterialTheme.colorScheme.primaryContainer.copy(alpha = 0.55f)
+            ) {
+                val ctText = summary.classTeacherOf.joinToString(", ") { "${it.second} (${it.first})" }
+                Text(
+                    text = "Class Teacher: $ctText",
+                    style = MaterialTheme.typography.labelSmall,
+                    color = colors.primaryAccent,
+                    fontWeight = FontWeight.SemiBold,
+                    modifier = Modifier.padding(horizontal = 8.dp, vertical = 4.dp)
+                )
+            }
+        }
+
+        if (summary.warnings.isNotEmpty()) {
+            GlassSurface(
+                shape = RoundedCornerShape(radii.sm),
+                intensity = GlassIntensity.Subtle,
+                tintOverride = if (summary.isOverLimit) colors.negativeAmountContainer else colors.warningMoneyDueContainer,
+                modifier = Modifier.fillMaxWidth()
+            ) {
+                Column(
+                    modifier = Modifier.padding(8.dp),
+                    verticalArrangement = Arrangement.spacedBy(3.dp)
+                ) {
+                    summary.warnings.forEach { w ->
                         Text(
-                            text = "${item.periodsPerWeek} / wk",
-                            style = MaterialTheme.typography.labelMedium,
-                            fontWeight = FontWeight.Bold,
-                            color = MaterialTheme.colorScheme.primary
+                            text = "⚠ ${w.message}",
+                            style = MaterialTheme.typography.bodySmall,
+                            color = if (w.type == AssignmentWarningType.TEACHER_OVER_WEEKLY_LIMIT) colors.negativeAmount else colors.warningMoneyDue
                         )
                     }
+                }
+            }
+        }
+
+        if (summary.assignments.isEmpty()) {
+            Text(
+                text = "No class-subject periods assigned yet.",
+                style = MaterialTheme.typography.bodySmall,
+                color = colors.textSecondary
+            )
+        } else {
+            HorizontalDivider(color = colors.solidBorder.copy(alpha = 0.5f))
+            summary.assignments.forEach { item ->
+                Row(
+                    modifier = Modifier.fillMaxWidth(),
+                    verticalAlignment = Alignment.CenterVertically,
+                    horizontalArrangement = Arrangement.SpaceBetween
+                ) {
+                    Column(modifier = Modifier.weight(1f)) {
+                        Text(
+                            text = "${item.className}-${item.section} • ${item.subjectName}",
+                            style = MaterialTheme.typography.bodyMedium,
+                            fontWeight = FontWeight.Medium,
+                            color = colors.textPrimary
+                        )
+                        Text(
+                            text = item.schoolName,
+                            style = MaterialTheme.typography.labelSmall,
+                            color = colors.textSecondary
+                        )
+                    }
+                    Text(
+                        text = "${item.periodsPerWeek} / wk",
+                        style = MaterialTheme.typography.labelMedium,
+                        fontWeight = FontWeight.Bold,
+                        color = colors.primaryAccent
+                    )
                 }
             }
         }
@@ -809,7 +813,6 @@ private fun TeacherWorkloadCard(
 // =============================================================================
 // TAB 5: OPTIONAL SUBJECT RULES (Per Subject in Active School)
 // =============================================================================
-@OptIn(ExperimentalLayoutApi::class)
 @Composable
 fun SubjectRulesTab(
     uiState: SchoolUiState,
@@ -817,6 +820,7 @@ fun SubjectRulesTab(
     canEdit: Boolean,
     modifier: Modifier = Modifier
 ) {
+    val colors = AppTheme.colors
     val activeSchoolDocId = uiState.activeSchoolDocId
     val schoolRulesByLower = remember(uiState.subjectRules, activeSchoolDocId) {
         uiState.subjectRules
@@ -837,28 +841,24 @@ fun SubjectRulesTab(
         verticalArrangement = Arrangement.spacedBy(12.dp)
     ) {
         item {
-            Card(
-                shape = RoundedCornerShape(14.dp),
-                colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.primaryContainer.copy(alpha = 0.4f)),
-                border = BorderStroke(1.dp, MaterialTheme.colorScheme.primary.copy(alpha = 0.25f))
-            ) {
+            GlassCard(intensity = GlassIntensity.Prominent) {
                 Row(
-                    modifier = Modifier.padding(12.dp),
                     verticalAlignment = Alignment.CenterVertically,
                     horizontalArrangement = Arrangement.spacedBy(10.dp)
                 ) {
-                    Icon(Icons.Default.Info, contentDescription = null, tint = MaterialTheme.colorScheme.primary)
+                    Icon(Icons.Default.Info, contentDescription = null, tint = colors.primaryAccent)
                     Column(modifier = Modifier.weight(1f)) {
-                        Text(
+                        AdaptiveTitleText(
                             text = "Optional Subject Rules — ${uiState.activeSchool.name}",
                             style = MaterialTheme.typography.titleSmall,
-                            color = MaterialTheme.colorScheme.primary,
-                            fontWeight = FontWeight.Bold
+                            color = colors.primaryAccent,
+                            fontWeight = FontWeight.Bold,
+                            maxLines = 2
                         )
                         Text(
-                            text = "These preferences are saved per school now and will guide timetable creation in Phases 5 and 6.",
+                            text = "These preferences guide timetable scheduling and auto-generation.",
                             style = MaterialTheme.typography.bodySmall,
-                            color = MaterialTheme.colorScheme.onSurfaceVariant
+                            color = colors.textSecondary
                         )
                     }
                 }
@@ -867,18 +867,11 @@ fun SubjectRulesTab(
 
         if (subjectsList.isEmpty()) {
             item {
-                Card(
-                    shape = RoundedCornerShape(14.dp),
-                    colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surface),
-                    border = BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant)
-                ) {
-                    Text(
-                        text = "No subjects configured in ${uiState.activeSchool.name} yet.",
-                        style = MaterialTheme.typography.bodyMedium,
-                        color = MaterialTheme.colorScheme.onSurfaceVariant,
-                        modifier = Modifier.padding(16.dp)
-                    )
-                }
+                EmptyState(
+                    icon = AppIcons.Academics,
+                    title = "No subjects configured",
+                    message = "No subjects configured in ${uiState.activeSchool.name} yet."
+                )
             }
         } else {
             items(subjectsList, key = { "srule_${activeSchoolDocId}_$it" }) { subjectName ->
@@ -904,73 +897,78 @@ private fun SubjectRuleCard(
     canEdit: Boolean,
     onUpdateRule: (SubjectRule) -> Unit
 ) {
-    Card(
-        shape = RoundedCornerShape(14.dp),
-        colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surface),
-        border = BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant),
-        modifier = Modifier.fillMaxWidth().testTag("subject_rule_card_${rule.subjectName}")
+    val colors = AppTheme.colors
+    GlassCard(
+        intensity = GlassIntensity.Regular,
+        modifier = Modifier.testTag("subject_rule_card_${rule.subjectName}")
     ) {
-        Column(
-            modifier = Modifier.padding(14.dp),
-            verticalArrangement = Arrangement.spacedBy(8.dp)
+        AdaptiveTitleText(
+            text = rule.subjectName,
+            style = MaterialTheme.typography.titleSmall,
+            fontWeight = FontWeight.Bold,
+            color = colors.primaryAccent,
+            maxLines = 2
+        )
+
+        Text(
+            text = "Preferred Time of Day",
+            style = MaterialTheme.typography.labelMedium,
+            color = colors.textSecondary
+        )
+        FlowRow(
+            horizontalArrangement = Arrangement.spacedBy(6.dp),
+            verticalArrangement = Arrangement.spacedBy(6.dp)
+        ) {
+            PreferredTimeOfDay.entries.forEach { pref ->
+                GlassChip(
+                    label = pref.label,
+                    selected = rule.preferredTimeOfDay == pref,
+                    enabled = canEdit || rule.preferredTimeOfDay == pref,
+                    onClick = {
+                        if (canEdit && rule.preferredTimeOfDay != pref) {
+                            onUpdateRule(rule.copy(preferredTimeOfDay = pref))
+                        }
+                    }
+                )
+            }
+        }
+
+        Row(
+            modifier = Modifier.fillMaxWidth(),
+            verticalAlignment = Alignment.CenterVertically,
+            horizontalArrangement = Arrangement.SpaceBetween
         ) {
             Text(
-                text = rule.subjectName,
-                style = MaterialTheme.typography.titleSmall,
-                fontWeight = FontWeight.Bold,
-                color = MaterialTheme.colorScheme.primary
+                "Can be a double period",
+                style = MaterialTheme.typography.bodyMedium,
+                color = colors.textPrimary,
+                modifier = Modifier.weight(1f)
             )
+            Switch(
+                checked = rule.allowDoublePeriod,
+                enabled = canEdit,
+                onCheckedChange = { onUpdateRule(rule.copy(allowDoublePeriod = it)) },
+                modifier = Modifier.testTag("rule_double_${rule.subjectName}")
+            )
+        }
 
+        Row(
+            modifier = Modifier.fillMaxWidth(),
+            verticalAlignment = Alignment.CenterVertically,
+            horizontalArrangement = Arrangement.SpaceBetween
+        ) {
             Text(
-                text = "Preferred Time of Day",
-                style = MaterialTheme.typography.labelMedium,
-                color = MaterialTheme.colorScheme.onSurfaceVariant
+                "Maximum once per day",
+                style = MaterialTheme.typography.bodyMedium,
+                color = colors.textPrimary,
+                modifier = Modifier.weight(1f)
             )
-            FlowRow(
-                horizontalArrangement = Arrangement.spacedBy(6.dp),
-                verticalArrangement = Arrangement.spacedBy(4.dp)
-            ) {
-                PreferredTimeOfDay.entries.forEach { pref ->
-                    FilterChip(
-                        selected = rule.preferredTimeOfDay == pref,
-                        onClick = {
-                            if (canEdit && rule.preferredTimeOfDay != pref) {
-                                onUpdateRule(rule.copy(preferredTimeOfDay = pref))
-                            }
-                        },
-                        label = { Text(pref.label) },
-                        enabled = canEdit || rule.preferredTimeOfDay == pref
-                    )
-                }
-            }
-
-            Row(
-                modifier = Modifier.fillMaxWidth(),
-                verticalAlignment = Alignment.CenterVertically,
-                horizontalArrangement = Arrangement.SpaceBetween
-            ) {
-                Text("Can be a double period", style = MaterialTheme.typography.bodyMedium)
-                Switch(
-                    checked = rule.allowDoublePeriod,
-                    enabled = canEdit,
-                    onCheckedChange = { onUpdateRule(rule.copy(allowDoublePeriod = it)) },
-                    modifier = Modifier.testTag("rule_double_${rule.subjectName}")
-                )
-            }
-
-            Row(
-                modifier = Modifier.fillMaxWidth(),
-                verticalAlignment = Alignment.CenterVertically,
-                horizontalArrangement = Arrangement.SpaceBetween
-            ) {
-                Text("Maximum once per day", style = MaterialTheme.typography.bodyMedium)
-                Switch(
-                    checked = rule.maxOncePerDay,
-                    enabled = canEdit,
-                    onCheckedChange = { onUpdateRule(rule.copy(maxOncePerDay = it)) },
-                    modifier = Modifier.testTag("rule_once_day_${rule.subjectName}")
-                )
-            }
+            Switch(
+                checked = rule.maxOncePerDay,
+                enabled = canEdit,
+                onCheckedChange = { onUpdateRule(rule.copy(maxOncePerDay = it)) },
+                modifier = Modifier.testTag("rule_once_day_${rule.subjectName}")
+            )
         }
     }
 }

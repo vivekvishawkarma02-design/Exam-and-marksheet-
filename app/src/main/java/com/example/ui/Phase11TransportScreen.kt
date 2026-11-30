@@ -19,23 +19,17 @@ import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.ArrowBack
 import androidx.compose.material.icons.automirrored.filled.ReceiptLong
 import androidx.compose.material.icons.filled.DirectionsBus
+import androidx.compose.material.icons.filled.Lock
 import androidx.compose.material.icons.filled.People
 import androidx.compose.material.icons.filled.Payments
-import androidx.compose.material3.AlertDialog
-import androidx.compose.material3.Card
-import androidx.compose.material3.CardDefaults
 import androidx.compose.material3.ExperimentalMaterial3Api
+import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.PrimaryScrollableTabRow
-import androidx.compose.material3.Scaffold
-import androidx.compose.material3.Surface
 import androidx.compose.material3.Tab
 import androidx.compose.material3.Text
-import androidx.compose.material3.TextButton
-import androidx.compose.material3.minimumInteractiveComponentSize
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
@@ -45,6 +39,8 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
+import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.asImageBitmap
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.platform.testTag
@@ -54,10 +50,16 @@ import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.example.domain.Phase6DateUtils
 import com.example.domain.TransportEngine
-import com.example.ui.theme.AbsentAmber
-import com.example.ui.theme.AbsentAmberContainer
-import com.example.ui.theme.FailRed
-import com.example.ui.theme.PassGreen
+import com.example.ui.designsystem.AdaptiveTitleText
+import com.example.ui.designsystem.EmptyState
+import com.example.ui.designsystem.GlassBackdropCanvas
+import com.example.ui.designsystem.GlassButton
+import com.example.ui.designsystem.GlassButtonVariant
+import com.example.ui.designsystem.GlassCard
+import com.example.ui.designsystem.GlassDialog
+import com.example.ui.designsystem.GlassIntensity
+import com.example.ui.designsystem.GlassSurface
+import com.example.ui.theme.AppTheme
 import com.example.util.ImageUtils
 
 internal fun currentSessionMonthCode(todayIso: String = Phase6DateUtils.todayIso()): String {
@@ -94,6 +96,11 @@ fun Phase11TransportScreen(
     BackHandler(onBack = onBack)
 
     val pdfState by viewModel.timetablePdfState.collectAsStateWithLifecycle()
+    val colors = AppTheme.colors
+    val spacing = AppTheme.spacing
+    val radii = AppTheme.radii
+    val glass = AppTheme.glass
+
     val isHindi = uiState.phase10HindiLabels
     val schoolDocId = uiState.activeSchoolDocId
     val session = uiState.filter.session
@@ -186,29 +193,31 @@ fun Phase11TransportScreen(
 
     photoPreviewTarget?.let { (label, b64) ->
         val bmp = remember(b64) { ImageUtils.decodeBase64ToBitmap(b64) }
-        AlertDialog(
+        GlassDialog(
             onDismissRequest = { photoPreviewTarget = null },
-            title = { Text(label, fontWeight = FontWeight.Bold) },
-            text = {
-                if (bmp != null) {
-                    Image(
-                        bitmap = bmp.asImageBitmap(),
-                        contentDescription = label,
-                        contentScale = ContentScale.Fit,
-                        modifier = Modifier
-                            .fillMaxWidth()
-                            .heightIn(min = 180.dp, max = 380.dp)
-                    )
-                } else {
-                    Text(p10Label(isHindi, "फोटो लोड नहीं हो सकी।", "Unable to decode photo."))
-                }
-            },
-            confirmButton = {
-                TextButton(onClick = { photoPreviewTarget = null }, modifier = Modifier.heightIn(min = 48.dp)) {
-                    Text(p10Label(isHindi, "बंद करें", "Close"))
-                }
+            title = label,
+            confirmLabel = p10Label(isHindi, "बंद करें", "Close"),
+            onConfirm = { photoPreviewTarget = null },
+            dismissLabel = null
+        ) {
+            if (bmp != null) {
+                Image(
+                    bitmap = bmp.asImageBitmap(),
+                    contentDescription = label,
+                    contentScale = ContentScale.Fit,
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .heightIn(min = 180.dp, max = 380.dp)
+                        .clip(RoundedCornerShape(radii.md))
+                )
+            } else {
+                Text(
+                    text = p10Label(isHindi, "फोटो लोड नहीं हो सकी।", "Unable to decode photo."),
+                    style = MaterialTheme.typography.bodyMedium,
+                    color = colors.textSecondary
+                )
             }
-        )
+        }
     }
 
     if (showMigrationDialog && migrationItems.isNotEmpty()) {
@@ -224,35 +233,32 @@ fun Phase11TransportScreen(
         )
     }
 
-    Scaffold { innerPadding ->
+    GlassBackdropCanvas(modifier = Modifier.fillMaxSize()) {
         if (!uiState.canViewTransport) {
             Box(
                 modifier = Modifier
                     .fillMaxSize()
-                    .padding(innerPadding)
-                    .padding(24.dp),
+                    .padding(spacing.xl),
                 contentAlignment = Alignment.Center
             ) {
-                Column(horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.spacedBy(12.dp)) {
-                    Text(
-                        p10Label(
-                            isHindi,
-                            "आपको ट्रांसपोर्ट मॉड्यूल की अनुमति नहीं है। एडमिन से Transport अनुमति लें।",
-                            "You do not have access to the Transport module. Ask your Admin for Transport access."
-                        )
-                    )
-                    OutlinedButton(onClick = onBack, modifier = Modifier.heightIn(min = 48.dp)) {
-                        Text(p10Label(isHindi, "वापस", "Go Back"))
-                    }
-                }
+                EmptyState(
+                    title = p10Label(isHindi, "ट्रांसपोर्ट अनुमति आवश्यक", "Transport Access Needed"),
+                    message = p10Label(
+                        isHindi,
+                        "आपको ट्रांसपोर्ट मॉड्यूल की अनुमति नहीं है। एडमिन से Transport अनुमति लें।",
+                        "You do not have access to the Transport module. Ask your Admin for Transport access."
+                    ),
+                    icon = Icons.Default.Lock,
+                    actionLabel = p10Label(isHindi, "वापस", "Go Back"),
+                    onAction = onBack
+                )
             }
-            return@Scaffold
+            return@GlassBackdropCanvas
         }
 
         Column(
             modifier = Modifier
                 .fillMaxSize()
-                .padding(innerPadding)
                 .testTag("phase11_transport_screen")
         ) {
             TransportTopHeader(
@@ -262,7 +268,7 @@ fun Phase11TransportScreen(
                 isHindi = isHindi,
                 onBack = onBack,
                 onToggleHindi = { viewModel.togglePhase10HindiLabels() },
-                modifier = Modifier.padding(horizontal = 12.dp, vertical = 6.dp)
+                modifier = Modifier.padding(horizontal = spacing.md, vertical = spacing.xs)
             )
 
             TransportSummaryBar(
@@ -273,22 +279,23 @@ fun Phase11TransportScreen(
                 monthCode = currentMonthCode,
                 duesThisMonthRs = thisMonthDuesSummary.totalDueRs,
                 isHindi = isHindi,
-                modifier = Modifier.padding(horizontal = 12.dp, vertical = 4.dp)
+                modifier = Modifier.padding(horizontal = spacing.md, vertical = spacing.xs)
             )
 
             if (migrationItems.isNotEmpty() && canEditTransport) {
-                Surface(
-                    shape = RoundedCornerShape(10.dp),
-                    color = AbsentAmberContainer,
-                    border = BorderStroke(1.dp, AbsentAmber),
+                GlassSurface(
+                    shape = RoundedCornerShape(radii.md),
+                    intensity = GlassIntensity.Regular,
+                    tintOverride = colors.warningMoneyDueContainer,
+                    borderOverride = BorderStroke(1.dp, colors.warningMoneyDue.copy(alpha = 0.5f)),
                     modifier = Modifier
                         .fillMaxWidth()
-                        .padding(horizontal = 12.dp, vertical = 4.dp)
+                        .padding(horizontal = spacing.md, vertical = spacing.xs)
                 ) {
                     Row(
                         modifier = Modifier
                             .fillMaxWidth()
-                            .padding(horizontal = 10.dp, vertical = 6.dp),
+                            .padding(horizontal = spacing.md, vertical = spacing.xs),
                         horizontalArrangement = Arrangement.SpaceBetween,
                         verticalAlignment = Alignment.CenterVertically
                     ) {
@@ -300,134 +307,156 @@ fun Phase11TransportScreen(
                             ),
                             style = MaterialTheme.typography.labelMedium,
                             fontWeight = FontWeight.SemiBold,
+                            color = colors.warningMoneyDue,
                             modifier = Modifier.weight(1f)
                         )
-                        Spacer(Modifier.width(8.dp))
-                        OutlinedButton(
+                        Spacer(Modifier.width(spacing.sm))
+                        GlassButton(
+                            text = p10Label(isHindi, "समीक्षा करें", "Review"),
                             onClick = { showMigrationDialog = true },
-                            modifier = Modifier
-                                .heightIn(min = 48.dp)
-                                .testTag("transport_open_migration_button")
-                        ) {
-                            Text(p10Label(isHindi, "समीक्षा करें", "Review"))
-                        }
+                            variant = GlassButtonVariant.Secondary,
+                            modifier = Modifier.testTag("transport_open_migration_button")
+                        )
                     }
                 }
             }
 
-            PrimaryScrollableTabRow(
-                selectedTabIndex = selectedTab,
-                edgePadding = 12.dp,
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .testTag("transport_tab_bar")
+            GlassSurface(
+                shape = RoundedCornerShape(0.dp),
+                intensity = GlassIntensity.Regular,
+                modifier = Modifier.fillMaxWidth()
             ) {
-                Tab(
-                    selected = selectedTab == 0,
-                    onClick = { selectedTab = 0 },
-                    text = { Text(p10Label(isHindi, "रूट्स", "Routes"), maxLines = 1, overflow = TextOverflow.Ellipsis) },
-                    icon = { Icon(Icons.Default.DirectionsBus, contentDescription = null, modifier = Modifier.size(18.dp)) },
+                PrimaryScrollableTabRow(
+                    selectedTabIndex = selectedTab,
+                    edgePadding = spacing.md,
+                    containerColor = if (glass.glassEnabled) Color.Transparent else colors.solidSurface,
+                    contentColor = colors.primaryAccent,
+                    divider = { HorizontalDivider(color = colors.solidBorder.copy(alpha = 0.6f)) },
                     modifier = Modifier
-                        .heightIn(min = 48.dp)
-                        .testTag("transport_tab_0")
-                )
-                Tab(
-                    selected = selectedTab == 1,
-                    onClick = { selectedTab = 1 },
-                    text = { Text(p10Label(isHindi, "छात्र", "Students"), maxLines = 1, overflow = TextOverflow.Ellipsis) },
-                    icon = { Icon(Icons.Default.People, contentDescription = null, modifier = Modifier.size(18.dp)) },
-                    modifier = Modifier
-                        .heightIn(min = 48.dp)
-                        .testTag("transport_tab_1")
-                )
-                Tab(
-                    selected = selectedTab == 2,
-                    onClick = { selectedTab = 2 },
-                    text = { Text(p10Label(isHindi, "बकाया", "Dues"), maxLines = 1, overflow = TextOverflow.Ellipsis) },
-                    icon = { Icon(Icons.Default.Payments, contentDescription = null, modifier = Modifier.size(18.dp)) },
-                    modifier = Modifier
-                        .heightIn(min = 48.dp)
-                        .testTag("transport_tab_2")
-                )
-                Tab(
-                    selected = selectedTab == 3,
-                    onClick = { selectedTab = 3 },
-                    text = { Text(p10Label(isHindi, "वाहन व खर्च", "Vehicles & Expenses"), maxLines = 1, overflow = TextOverflow.Ellipsis) },
-                    icon = { Icon(Icons.AutoMirrored.Filled.ReceiptLong, contentDescription = null, modifier = Modifier.size(18.dp)) },
-                    modifier = Modifier
-                        .heightIn(min = 48.dp)
-                        .testTag("transport_tab_3")
-                )
+                        .fillMaxWidth()
+                        .testTag("transport_tab_bar")
+                ) {
+                    Tab(
+                        selected = selectedTab == 0,
+                        onClick = { selectedTab = 0 },
+                        selectedContentColor = colors.primaryAccent,
+                        unselectedContentColor = colors.textSecondary,
+                        text = { Text(p10Label(isHindi, "रूट्स", "Routes"), maxLines = 1, softWrap = false, overflow = TextOverflow.Ellipsis) },
+                        icon = { Icon(Icons.Default.DirectionsBus, contentDescription = null, modifier = Modifier.size(18.dp)) },
+                        modifier = Modifier
+                            .heightIn(min = 48.dp)
+                            .testTag("transport_tab_0")
+                    )
+                    Tab(
+                        selected = selectedTab == 1,
+                        onClick = { selectedTab = 1 },
+                        selectedContentColor = colors.primaryAccent,
+                        unselectedContentColor = colors.textSecondary,
+                        text = { Text(p10Label(isHindi, "छात्र", "Students"), maxLines = 1, softWrap = false, overflow = TextOverflow.Ellipsis) },
+                        icon = { Icon(Icons.Default.People, contentDescription = null, modifier = Modifier.size(18.dp)) },
+                        modifier = Modifier
+                            .heightIn(min = 48.dp)
+                            .testTag("transport_tab_1")
+                    )
+                    Tab(
+                        selected = selectedTab == 2,
+                        onClick = { selectedTab = 2 },
+                        selectedContentColor = colors.primaryAccent,
+                        unselectedContentColor = colors.textSecondary,
+                        text = { Text(p10Label(isHindi, "बकाया", "Dues"), maxLines = 1, softWrap = false, overflow = TextOverflow.Ellipsis) },
+                        icon = { Icon(Icons.Default.Payments, contentDescription = null, modifier = Modifier.size(18.dp)) },
+                        modifier = Modifier
+                            .heightIn(min = 48.dp)
+                            .testTag("transport_tab_2")
+                    )
+                    Tab(
+                        selected = selectedTab == 3,
+                        onClick = { selectedTab = 3 },
+                        selectedContentColor = colors.primaryAccent,
+                        unselectedContentColor = colors.textSecondary,
+                        text = { Text(p10Label(isHindi, "वाहन व खर्च", "Vehicles & Expenses"), maxLines = 1, softWrap = false, overflow = TextOverflow.Ellipsis) },
+                        icon = { Icon(Icons.AutoMirrored.Filled.ReceiptLong, contentDescription = null, modifier = Modifier.size(18.dp)) },
+                        modifier = Modifier
+                            .heightIn(min = 48.dp)
+                            .testTag("transport_tab_3")
+                    )
+                }
             }
 
-            when (selectedTab) {
-                0 -> TransportRoutesTab(
-                    isHindi = isHindi,
-                    canEdit = canEditTransport,
-                    allRoutesForSchool = allRoutesForSchool,
-                    schoolStudents = schoolStudents,
-                    schoolSummary = schoolSummary,
-                    structure = structure,
-                    viewModel = viewModel,
-                    onJumpToNeedsAttentionStudents = {
-                        jumpNeedsAttention = true
-                        jumpRouteId = null
-                        selectedTab = 1
-                    },
-                    onJumpToAssignRouteStudents = { rtId ->
-                        jumpNeedsAttention = false
-                        jumpRouteId = rtId
-                        selectedTab = 1
-                    }
-                )
-                1 -> TransportStudentsTab(
-                    isHindi = isHindi,
-                    canAssignStudents = canAssignStudents,
-                    allRoutesForSchool = allRoutesForSchool,
-                    schoolStudents = schoolStudents,
-                    schoolSummary = schoolSummary,
-                    classNames = uiState.activeSchoolClassNames,
-                    structure = structure,
-                    viewModel = viewModel,
-                    initialModeNeedsAttention = jumpNeedsAttention,
-                    initialPreselectedRouteId = jumpRouteId,
-                    onConsumeStudentFilters = {
-                        jumpNeedsAttention = false
-                        jumpRouteId = null
-                    },
-                    onOpenStudentProfile = onOpenStudentProfile
-                )
-                2 -> TransportDuesTab(
-                    isHindi = isHindi,
-                    canViewFees = uiState.canViewFees,
-                    allRoutesForSchool = allRoutesForSchool,
-                    studentsWithDocIds = studentsWithDocIds,
-                    schoolSummary = schoolSummary,
-                    classNames = uiState.activeSchoolClassNames,
-                    structure = structure,
-                    overridesByStudentDocId = overridesByStudentDocId,
-                    receipts = receipts,
-                    viewModel = viewModel,
-                    onJumpToNeedsAttentionStudents = {
-                        jumpNeedsAttention = true
-                        jumpRouteId = null
-                        selectedTab = 1
-                    },
-                    onOpenSendQueueForTransportDues = onOpenSendQueueForTransportDues
-                )
-                3 -> TransportVehiclesTab(
-                    uiState = uiState,
-                    isHindi = isHindi,
-                    allRoutesForSchool = allRoutesForSchool,
-                    studentsWithDocIds = studentsWithDocIds,
-                    structure = structure,
-                    overridesByStudentDocId = overridesByStudentDocId,
-                    receipts = receipts,
-                    viewModel = viewModel,
-                    initialOpenCategoriesDialog = initialOpenCategoriesDialog,
-                    onJumpConsumed = onJumpConsumed,
-                    onPreviewPhotoBase64 = { title, b64 -> photoPreviewTarget = title to b64 }
-                )
+            Box(
+                modifier = Modifier
+                    .weight(1f)
+                    .fillMaxWidth()
+            ) {
+                when (selectedTab) {
+                    0 -> TransportRoutesTab(
+                        isHindi = isHindi,
+                        canEdit = canEditTransport,
+                        allRoutesForSchool = allRoutesForSchool,
+                        schoolStudents = schoolStudents,
+                        schoolSummary = schoolSummary,
+                        structure = structure,
+                        viewModel = viewModel,
+                        onJumpToNeedsAttentionStudents = {
+                            jumpNeedsAttention = true
+                            jumpRouteId = null
+                            selectedTab = 1
+                        },
+                        onJumpToAssignRouteStudents = { rtId ->
+                            jumpNeedsAttention = false
+                            jumpRouteId = rtId
+                            selectedTab = 1
+                        }
+                    )
+                    1 -> TransportStudentsTab(
+                        isHindi = isHindi,
+                        canAssignStudents = canAssignStudents,
+                        allRoutesForSchool = allRoutesForSchool,
+                        schoolStudents = schoolStudents,
+                        schoolSummary = schoolSummary,
+                        classNames = uiState.activeSchoolClassNames,
+                        structure = structure,
+                        viewModel = viewModel,
+                        initialModeNeedsAttention = jumpNeedsAttention,
+                        initialPreselectedRouteId = jumpRouteId,
+                        onConsumeStudentFilters = {
+                            jumpNeedsAttention = false
+                            jumpRouteId = null
+                        },
+                        onOpenStudentProfile = onOpenStudentProfile
+                    )
+                    2 -> TransportDuesTab(
+                        isHindi = isHindi,
+                        canViewFees = uiState.canViewFees,
+                        allRoutesForSchool = allRoutesForSchool,
+                        studentsWithDocIds = studentsWithDocIds,
+                        schoolSummary = schoolSummary,
+                        classNames = uiState.activeSchoolClassNames,
+                        structure = structure,
+                        overridesByStudentDocId = overridesByStudentDocId,
+                        receipts = receipts,
+                        viewModel = viewModel,
+                        onJumpToNeedsAttentionStudents = {
+                            jumpNeedsAttention = true
+                            jumpRouteId = null
+                            selectedTab = 1
+                        },
+                        onOpenSendQueueForTransportDues = onOpenSendQueueForTransportDues
+                    )
+                    3 -> TransportVehiclesTab(
+                        uiState = uiState,
+                        isHindi = isHindi,
+                        allRoutesForSchool = allRoutesForSchool,
+                        studentsWithDocIds = studentsWithDocIds,
+                        structure = structure,
+                        overridesByStudentDocId = overridesByStudentDocId,
+                        receipts = receipts,
+                        viewModel = viewModel,
+                        initialOpenCategoriesDialog = initialOpenCategoriesDialog,
+                        onJumpConsumed = onJumpConsumed,
+                        onPreviewPhotoBase64 = { title, b64 -> photoPreviewTarget = title to b64 }
+                    )
+                }
             }
         }
     }
@@ -443,10 +472,12 @@ internal fun TransportTopHeader(
     onToggleHindi: () -> Unit,
     modifier: Modifier = Modifier
 ) {
-    // Two-row header: NEVER squeezes title + language toggle/buttons into one horizontal Row
+    val colors = AppTheme.colors
+    val spacing = AppTheme.spacing
+    // Two-row header: keeps language toggle safely below title row at 320dp + 1.5x font scale
     Column(
         modifier = modifier.fillMaxWidth(),
-        verticalArrangement = Arrangement.spacedBy(6.dp)
+        verticalArrangement = Arrangement.spacedBy(spacing.xs)
     ) {
         Row(
             modifier = Modifier.fillMaxWidth(),
@@ -458,15 +489,19 @@ internal fun TransportTopHeader(
                     .size(48.dp)
                     .testTag("transport_back_button")
             ) {
-                Icon(Icons.AutoMirrored.Filled.ArrowBack, contentDescription = "Back")
+                Icon(
+                    Icons.AutoMirrored.Filled.ArrowBack,
+                    contentDescription = "Back",
+                    tint = colors.textPrimary
+                )
             }
             Column(modifier = Modifier.weight(1f)) {
-                Text(
+                AdaptiveTitleText(
                     text = p10Label(isHindi, "ट्रांसपोर्ट प्रबंधन", "Transport"),
                     style = MaterialTheme.typography.titleLarge,
                     fontWeight = FontWeight.Bold,
+                    color = colors.textPrimary,
                     maxLines = 1,
-                    overflow = TextOverflow.Ellipsis,
                     modifier = Modifier
                         .fillMaxWidth()
                         .testTag("transport_header_title")
@@ -474,7 +509,7 @@ internal fun TransportTopHeader(
                 Text(
                     text = "$schoolName • $session • $activeRouteCount route(s)",
                     style = MaterialTheme.typography.bodySmall,
-                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    color = colors.textSecondary,
                     maxLines = 1,
                     overflow = TextOverflow.Ellipsis,
                     modifier = Modifier
@@ -508,43 +543,43 @@ internal fun TransportSummaryBar(
     isHindi: Boolean,
     modifier: Modifier = Modifier
 ) {
-    Card(
-        shape = RoundedCornerShape(12.dp),
-        colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.55f)),
+    val colors = AppTheme.colors
+    val spacing = AppTheme.spacing
+    GlassCard(
+        intensity = GlassIntensity.Prominent,
+        contentPadding = androidx.compose.foundation.layout.PaddingValues(spacing.md),
         modifier = modifier
             .fillMaxWidth()
             .testTag("transport_summary_bar")
     ) {
         // 2x2 KPI grid guarantees zero clipping even at 320dp + 1.5x font scale
-        Column(modifier = Modifier.padding(10.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
-            Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                SummaryKpiCell(
-                    label = p10Label(isHindi, "ट्रांसपोर्ट छात्र", "Students"),
-                    value = "$totalTransportStudents",
-                    valueColor = MaterialTheme.colorScheme.primary,
-                    modifier = Modifier.weight(1f)
-                )
-                SummaryKpiCell(
-                    label = p10Label(isHindi, "सीट उपयोग", "Seats Used"),
-                    value = "$seatsUsed/$totalCapacity",
-                    valueColor = if (seatsUsed > totalCapacity && totalCapacity > 0) FailRed else MaterialTheme.colorScheme.onSurface,
-                    modifier = Modifier.weight(1f)
-                )
-            }
-            Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                SummaryKpiCell(
-                    label = p10Label(isHindi, "अनुमानित मासिक आय", "Expected / Mo"),
-                    value = "₹$expectedMonthlyIncomeRs",
-                    valueColor = PassGreen,
-                    modifier = Modifier.weight(1f)
-                )
-                SummaryKpiCell(
-                    label = p10Label(isHindi, "इस माह बकाया ($monthCode)", "Dues ($monthCode)"),
-                    value = "₹$duesThisMonthRs",
-                    valueColor = if (duesThisMonthRs > 0) FailRed else PassGreen,
-                    modifier = Modifier.weight(1f)
-                )
-            }
+        Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(spacing.sm)) {
+            SummaryKpiCell(
+                label = p10Label(isHindi, "ट्रांसपोर्ट छात्र", "Students"),
+                value = "$totalTransportStudents",
+                valueColor = colors.primaryAccent,
+                modifier = Modifier.weight(1f)
+            )
+            SummaryKpiCell(
+                label = p10Label(isHindi, "सीट उपयोग", "Seats Used"),
+                value = "$seatsUsed/$totalCapacity",
+                valueColor = if (seatsUsed > totalCapacity && totalCapacity > 0) colors.negativeAmount else colors.textPrimary,
+                modifier = Modifier.weight(1f)
+            )
+        }
+        Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(spacing.sm)) {
+            SummaryKpiCell(
+                label = p10Label(isHindi, "अनुमानित मासिक आय", "Expected / Mo"),
+                value = "₹$expectedMonthlyIncomeRs",
+                valueColor = colors.positiveAmount,
+                modifier = Modifier.weight(1f)
+            )
+            SummaryKpiCell(
+                label = p10Label(isHindi, "इस माह बकाया ($monthCode)", "Dues ($monthCode)"),
+                value = "₹$duesThisMonthRs",
+                valueColor = if (duesThisMonthRs > 0) colors.negativeAmount else colors.positiveAmount,
+                modifier = Modifier.weight(1f)
+            )
         }
     }
 }
@@ -553,14 +588,14 @@ internal fun TransportSummaryBar(
 private fun SummaryKpiCell(
     label: String,
     value: String,
-    valueColor: androidx.compose.ui.graphics.Color,
+    valueColor: Color,
     modifier: Modifier = Modifier
 ) {
     Column(modifier = modifier) {
         Text(
             text = label,
             style = MaterialTheme.typography.labelSmall,
-            color = MaterialTheme.colorScheme.onSurfaceVariant,
+            color = AppTheme.colors.textSecondary,
             maxLines = 1,
             overflow = TextOverflow.Ellipsis
         )
@@ -570,6 +605,7 @@ private fun SummaryKpiCell(
             fontWeight = FontWeight.Bold,
             color = valueColor,
             maxLines = 1,
+            softWrap = false,
             overflow = TextOverflow.Ellipsis
         )
     }

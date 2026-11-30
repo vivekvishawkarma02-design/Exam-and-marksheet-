@@ -3,28 +3,27 @@ package com.example.ui
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.foundation.BorderStroke
-import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.ExperimentalLayoutApi
+import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
-import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
-import androidx.compose.foundation.layout.height
-import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
-import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Add
-import androidx.compose.material.icons.filled.CalendarMonth
 import androidx.compose.material.icons.filled.Calculate
+import androidx.compose.material.icons.filled.CalendarMonth
 import androidx.compose.material.icons.filled.DeleteOutline
 import androidx.compose.material.icons.filled.Download
 import androidx.compose.material.icons.filled.EventBusy
@@ -33,23 +32,14 @@ import androidx.compose.material.icons.filled.Refresh
 import androidx.compose.material.icons.filled.Save
 import androidx.compose.material.icons.filled.Schedule
 import androidx.compose.material.icons.filled.WarningAmber
-import androidx.compose.material3.AlertDialog
-import androidx.compose.material3.Button
-import androidx.compose.material3.Card
-import androidx.compose.material3.CardDefaults
-import androidx.compose.material3.FilterChip
-import androidx.compose.material3.FilterChipDefaults
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.OutlinedButton
-import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
-import androidx.compose.material3.TextButton
+import androidx.compose.material3.minimumInteractiveComponentSize
 import androidx.compose.runtime.Composable
-import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
@@ -57,7 +47,7 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.input.KeyboardType
@@ -71,13 +61,21 @@ import com.example.domain.HolidayKind
 import com.example.domain.Phase6DateUtils
 import com.example.domain.SchoolCalendarConfig
 import com.example.domain.SchoolCalendarEngine
-import com.example.domain.StudentAttendanceEngine
-import com.example.ui.theme.AbsentAmber
-import com.example.ui.theme.AbsentAmberContainer
-import com.example.ui.theme.FailRed
-import com.example.ui.theme.FailRedContainer
-import com.example.ui.theme.PassGreen
-import com.example.ui.theme.PassGreenContainer
+import com.example.ui.designsystem.AdaptiveLayoutRules
+import com.example.ui.designsystem.AdaptiveTitleText
+import com.example.ui.designsystem.AppIcons
+import com.example.ui.designsystem.CollapsibleGlassSection
+import com.example.ui.designsystem.EmptyState
+import com.example.ui.designsystem.GlassButton
+import com.example.ui.designsystem.GlassButtonVariant
+import com.example.ui.designsystem.GlassCard
+import com.example.ui.designsystem.GlassChip
+import com.example.ui.designsystem.GlassDialog
+import com.example.ui.designsystem.GlassIntensity
+import com.example.ui.designsystem.GlassSurface
+import com.example.ui.designsystem.GlassTextField
+import com.example.ui.designsystem.StickyGlassActionBar
+import com.example.ui.theme.AppTheme
 import java.util.Locale
 
 private val MONTH_LABELS = listOf(
@@ -88,6 +86,7 @@ private val MONTH_LABELS = listOf(
 // =============================================================================
 // TAB 2: SCHOOL CALENDAR (PER SCHOOL & SESSION)
 // =============================================================================
+@OptIn(ExperimentalLayoutApi::class)
 @Composable
 fun Phase8SchoolCalendarTab(
     uiState: SchoolUiState,
@@ -95,6 +94,9 @@ fun Phase8SchoolCalendarTab(
     selectedSchoolDocId: String,
     onSelectSchoolDocId: (String) -> Unit
 ) {
+    val colors = AppTheme.colors
+    val spacing = AppTheme.spacing
+    val radii = AppTheme.radii
     val session = uiState.filter.session
     val savedCal = remember(uiState.schoolCalendars, selectedSchoolDocId, session, uiState.periodStructuresBySchool) {
         uiState.calendarForSchool(selectedSchoolDocId, session)
@@ -114,7 +116,6 @@ fun Phase8SchoolCalendarTab(
     var showAddHolidayDialog by remember { mutableStateOf(false) }
     var showAddHalfDayDialog by remember { mutableStateOf(false) }
 
-    // Live Range Calculator inputs
     var calcStart by remember(selectedSchoolDocId, session, savedCal) { mutableStateOf(savedCal.term1StartDate) }
     var calcEnd by remember(selectedSchoolDocId, session, savedCal) { mutableStateOf(savedCal.term1EndDate) }
 
@@ -164,58 +165,61 @@ fun Phase8SchoolCalendarTab(
         }
     }
 
-    LazyColumn(
-        modifier = Modifier.fillMaxSize(),
-        contentPadding = PaddingValues(16.dp),
-        verticalArrangement = Arrangement.spacedBy(12.dp)
-    ) {
-        if (visibleSchools.size > 1) {
-            item {
-                CompactDropdownSelector(
-                    label = "School ($session)",
-                    selectedValue = schoolName,
-                    options = visibleSchools.map { it.second },
-                    onSelect = { chosen ->
-                        visibleSchools.firstOrNull { it.second == chosen }?.let { onSelectSchoolDocId(it.first) }
-                    },
-                    testTag = "calendar_school_picker"
-                )
+    Column(modifier = Modifier.fillMaxSize()) {
+        LazyColumn(
+            modifier = Modifier
+                .weight(1f)
+                .fillMaxWidth(),
+            contentPadding = PaddingValues(
+                start = spacing.lg,
+                end = spacing.lg,
+                top = spacing.md,
+                bottom = spacing.lg
+            ),
+            verticalArrangement = Arrangement.spacedBy(spacing.md)
+        ) {
+            if (visibleSchools.size > 1) {
+                item {
+                    GlassCard(intensity = GlassIntensity.Subtle) {
+                        CompactDropdownSelector(
+                            label = "School ($session)",
+                            selectedValue = schoolName,
+                            options = visibleSchools.map { it.second },
+                            onSelect = { chosen ->
+                                visibleSchools.firstOrNull { it.second == chosen }?.let { onSelectSchoolDocId(it.first) }
+                            },
+                            testTag = "calendar_school_picker"
+                        )
+                    }
+                }
             }
-        }
 
-        // 1. Working Days of Week
-        item {
-            Card(
-                shape = RoundedCornerShape(16.dp),
-                colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surface),
-                border = BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant)
-            ) {
-                Column(
-                    modifier = Modifier.padding(14.dp),
-                    verticalArrangement = Arrangement.spacedBy(8.dp)
-                ) {
-                    Text(
+            // 1. Working Days of Week
+            item {
+                GlassCard(intensity = GlassIntensity.Regular) {
+                    AdaptiveTitleText(
                         text = "Working Days of the Week",
                         style = MaterialTheme.typography.titleMedium,
-                        color = MaterialTheme.colorScheme.primary
+                        fontWeight = FontWeight.Bold,
+                        color = colors.primaryAccent
                     )
                     Text(
                         text = "Defaulted from $schoolName's period structure; toggle to override for session $session.",
                         style = MaterialTheme.typography.bodySmall,
-                        color = MaterialTheme.colorScheme.onSurfaceVariant
+                        color = colors.textSecondary
                     )
-                    Row(
-                        modifier = Modifier
-                            .fillMaxWidth()
-                            .horizontalScroll(rememberScrollState()),
-                        horizontalArrangement = Arrangement.spacedBy(6.dp)
+                    FlowRow(
+                        modifier = Modifier.fillMaxWidth(),
+                        horizontalArrangement = Arrangement.spacedBy(spacing.xs),
+                        verticalArrangement = Arrangement.spacedBy(spacing.xs)
                     ) {
                         DayOfWeekCode.entries.forEach { day ->
                             val selected = day in workingDays
-                            FilterChip(
+                            GlassChip(
+                                label = day.shortLabel,
                                 selected = selected,
-                                enabled = canEditCal,
                                 onClick = {
+                                    if (!canEditCal) return@GlassChip
                                     workingDays = if (selected && workingDays.size > 1) {
                                         workingDays - day
                                     } else if (!selected) {
@@ -224,166 +228,112 @@ fun Phase8SchoolCalendarTab(
                                         workingDays
                                     }
                                 },
-                                label = { Text(day.shortLabel) },
-                                colors = FilterChipDefaults.filterChipColors(
-                                    selectedContainerColor = MaterialTheme.colorScheme.primary,
-                                    selectedLabelColor = MaterialTheme.colorScheme.onPrimary
-                                ),
                                 modifier = Modifier.testTag("cal_day_${day.wireValue}")
                             )
                         }
                     }
                 }
             }
-        }
 
-        // 2. Term-I and Term-II Date Ranges
-        item {
-            Card(
-                shape = RoundedCornerShape(16.dp),
-                colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surface),
-                border = BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant)
-            ) {
-                Column(
-                    modifier = Modifier.padding(14.dp),
-                    verticalArrangement = Arrangement.spacedBy(10.dp)
+            // 2. Term-I and Term-II Date Ranges
+            item {
+                CollapsibleGlassSection(
+                    title = "Term Dates (Session $session)",
+                    subtitle = "Term-I ${t1Stats.workingDays}d • Term-II ${t2Stats.workingDays}d",
+                    leadingIcon = Icons.Filled.CalendarMonth,
+                    initiallyExpanded = true
                 ) {
-                    Text(
-                        text = "Term Dates (Session $session)",
-                        style = MaterialTheme.typography.titleMedium,
-                        color = MaterialTheme.colorScheme.primary
-                    )
                     Text(
                         text = "Format: YYYY-MM-DD. Term-I and Term-II cannot overlap and must stay inside session $session.",
                         style = MaterialTheme.typography.bodySmall,
-                        color = MaterialTheme.colorScheme.onSurfaceVariant
+                        color = colors.textSecondary
                     )
 
                     Text(
                         text = "Term-I  •  ${t1Stats.workingDays} working day(s) (${t1Stats.holidayDays} holiday)",
                         style = MaterialTheme.typography.labelLarge,
-                        color = MaterialTheme.colorScheme.secondary,
+                        color = colors.secondaryAccent,
                         fontWeight = FontWeight.Bold
                     )
-                    Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                        OutlinedTextField(
-                            value = term1Start,
-                            onValueChange = { term1Start = it },
-                            readOnly = !canEditCal,
-                            label = { Text("Term-I Start") },
-                            singleLine = true,
-                            modifier = Modifier
-                                .weight(1f)
-                                .testTag("cal_t1_start")
-                        )
-                        OutlinedTextField(
-                            value = term1End,
-                            onValueChange = { term1End = it },
-                            readOnly = !canEditCal,
-                            label = { Text("Term-I End") },
-                            singleLine = true,
-                            modifier = Modifier
-                                .weight(1f)
-                                .testTag("cal_t1_end")
-                        )
-                    }
+                    ResponsiveDatePair(
+                        startValue = term1Start,
+                        onStartChange = { term1Start = it },
+                        startLabel = "Term-I Start",
+                        startTag = "cal_t1_start",
+                        endValue = term1End,
+                        onEndChange = { term1End = it },
+                        endLabel = "Term-I End",
+                        endTag = "cal_t1_end",
+                        readOnly = !canEditCal
+                    )
 
                     Text(
                         text = "Term-II  •  ${t2Stats.workingDays} working day(s) (${t2Stats.holidayDays} holiday)",
                         style = MaterialTheme.typography.labelLarge,
-                        color = MaterialTheme.colorScheme.secondary,
+                        color = colors.secondaryAccent,
                         fontWeight = FontWeight.Bold
                     )
-                    Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                        OutlinedTextField(
-                            value = term2Start,
-                            onValueChange = { term2Start = it },
-                            readOnly = !canEditCal,
-                            label = { Text("Term-II Start") },
-                            singleLine = true,
-                            modifier = Modifier
-                                .weight(1f)
-                                .testTag("cal_t2_start")
-                        )
-                        OutlinedTextField(
-                            value = term2End,
-                            onValueChange = { term2End = it },
-                            readOnly = !canEditCal,
-                            label = { Text("Term-II End") },
-                            singleLine = true,
-                            modifier = Modifier
-                                .weight(1f)
-                                .testTag("cal_t2_end")
-                        )
-                    }
+                    ResponsiveDatePair(
+                        startValue = term2Start,
+                        onStartChange = { term2Start = it },
+                        startLabel = "Term-II Start",
+                        startTag = "cal_t2_start",
+                        endValue = term2End,
+                        onEndChange = { term2End = it },
+                        endLabel = "Term-II End",
+                        endTag = "cal_t2_end",
+                        readOnly = !canEditCal
+                    )
 
                     if (termValidationError != null) {
-                        Surface(
-                            shape = RoundedCornerShape(10.dp),
-                            color = FailRedContainer,
-                            border = BorderStroke(1.dp, FailRed.copy(alpha = 0.4f))
+                        GlassSurface(
+                            shape = RoundedCornerShape(radii.sm),
+                            intensity = GlassIntensity.Subtle,
+                            tintOverride = colors.negativeAmountContainer,
+                            borderOverride = BorderStroke(1.dp, colors.negativeAmount.copy(alpha = 0.45f)),
+                            modifier = Modifier.fillMaxWidth()
                         ) {
                             Text(
                                 text = termValidationError,
                                 style = MaterialTheme.typography.bodySmall,
-                                color = FailRed,
+                                color = colors.negativeAmount,
                                 fontWeight = FontWeight.Medium,
-                                modifier = Modifier.padding(10.dp)
+                                modifier = Modifier.padding(spacing.sm)
                             )
                         }
                     }
                 }
             }
-        }
 
-        // 3. Holidays & Declared Off Days
-        item {
-            Card(
-                shape = RoundedCornerShape(16.dp),
-                colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surface),
-                border = BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant)
-            ) {
-                Column(
-                    modifier = Modifier.padding(14.dp),
-                    verticalArrangement = Arrangement.spacedBy(8.dp)
+            // 3. Holidays & Declared Off Days
+            item {
+                CollapsibleGlassSection(
+                    title = "Holidays & Declared Off",
+                    badgeText = "${holidays.size}",
+                    leadingIcon = Icons.Filled.EventBusy,
+                    initiallyExpanded = true
                 ) {
-                    Row(
-                        modifier = Modifier.fillMaxWidth(),
-                        verticalAlignment = Alignment.CenterVertically,
-                        horizontalArrangement = Arrangement.SpaceBetween
-                    ) {
-                        Row(
-                            verticalAlignment = Alignment.CenterVertically,
-                            horizontalArrangement = Arrangement.spacedBy(6.dp)
-                        ) {
-                            Icon(Icons.Default.EventBusy, contentDescription = null, tint = MaterialTheme.colorScheme.primary)
-                            Text(
-                                text = "Holidays & Declared Off (${holidays.size})",
-                                style = MaterialTheme.typography.titleMedium,
-                                color = MaterialTheme.colorScheme.primary
-                            )
-                        }
-                        if (canEditCal) {
-                            TextButton(
-                                onClick = { showAddHolidayDialog = true },
-                                modifier = Modifier.testTag("cal_add_holiday_button")
-                            ) {
-                                Icon(Icons.Default.Add, contentDescription = null, modifier = Modifier.size(18.dp))
-                                Spacer(Modifier.width(4.dp))
-                                Text("Add")
-                            }
-                        }
+                    if (canEditCal) {
+                        GlassButton(
+                            text = "Add Holiday / Off Day",
+                            onClick = { showAddHolidayDialog = true },
+                            leadingIcon = Icons.Filled.Add,
+                            variant = GlassButtonVariant.Secondary,
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .testTag("cal_add_holiday_button")
+                        )
                     }
 
                     if (holidays.isEmpty()) {
                         Text(
-                            text = "No holidays added yet. Add single dates (e.g. Independence Day), date ranges (e.g. Diwali Break), or declared-off days.",
+                            text = "No holidays added yet. Add single dates (e.g. National Holiday), date ranges (e.g. Winter Break), or declared-off days.",
                             style = MaterialTheme.typography.bodySmall,
-                            color = MaterialTheme.colorScheme.onSurfaceVariant
+                            color = colors.textSecondary
                         )
                     } else {
                         holidays.sortedBy { it.startDate }.forEachIndexed { idx, hol ->
-                            if (idx > 0) HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant)
+                            if (idx > 0) HorizontalDivider(color = colors.solidBorder.copy(alpha = 0.5f))
                             Row(
                                 modifier = Modifier
                                     .fillMaxWidth()
@@ -394,23 +344,25 @@ fun Phase8SchoolCalendarTab(
                                     Text(
                                         text = hol.name,
                                         style = MaterialTheme.typography.titleSmall,
-                                        fontWeight = FontWeight.SemiBold
+                                        fontWeight = FontWeight.SemiBold,
+                                        color = colors.textPrimary
                                     )
                                     val rangeLabel = if (hol.startDate == hol.endDate) hol.startDate else "${hol.startDate} to ${hol.endDate}"
                                     Text(
                                         text = "${hol.kind.label}  •  $rangeLabel",
                                         style = MaterialTheme.typography.bodySmall,
-                                        color = MaterialTheme.colorScheme.onSurfaceVariant
+                                        color = colors.textSecondary
                                     )
                                 }
                                 if (canEditCal) {
                                     IconButton(
-                                        onClick = { holidays = holidays.filterNot { it.id == hol.id } }
+                                        onClick = { holidays = holidays.filterNot { it.id == hol.id } },
+                                        modifier = Modifier.minimumInteractiveComponentSize()
                                     ) {
                                         Icon(
-                                            Icons.Default.DeleteOutline,
+                                            Icons.Filled.DeleteOutline,
                                             contentDescription = "Remove holiday",
-                                            tint = MaterialTheme.colorScheme.error
+                                            tint = colors.negativeAmount
                                         )
                                     }
                                 }
@@ -419,75 +371,58 @@ fun Phase8SchoolCalendarTab(
                     }
                 }
             }
-        }
 
-        // 4. Optional Half Working Days & Working-Day Exceptions
-        item {
-            Card(
-                shape = RoundedCornerShape(16.dp),
-                colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surface),
-                border = BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant)
-            ) {
-                Column(
-                    modifier = Modifier.padding(14.dp),
-                    verticalArrangement = Arrangement.spacedBy(8.dp)
+            // 4. Optional Half Working Days & Working-Day Exceptions
+            item {
+                CollapsibleGlassSection(
+                    title = "Half Working Days & Exceptions",
+                    badgeText = "${halfWorkingDays.size + workingDayExceptions.size}",
+                    leadingIcon = Icons.Filled.Schedule,
+                    initiallyExpanded = halfWorkingDays.isNotEmpty() || workingDayExceptions.isNotEmpty()
                 ) {
-                    Row(
-                        modifier = Modifier.fillMaxWidth(),
-                        verticalAlignment = Alignment.CenterVertically,
-                        horizontalArrangement = Arrangement.SpaceBetween
-                    ) {
-                        Row(
-                            verticalAlignment = Alignment.CenterVertically,
-                            horizontalArrangement = Arrangement.spacedBy(6.dp)
-                        ) {
-                            Icon(Icons.Default.Schedule, contentDescription = null, tint = AbsentAmber)
-                            Text(
-                                text = "Half Working Days (${halfWorkingDays.size})",
-                                style = MaterialTheme.typography.titleMedium,
-                                color = MaterialTheme.colorScheme.primary
-                            )
-                        }
-                        if (canEditCal) {
-                            TextButton(
-                                onClick = { showAddHalfDayDialog = true },
-                                modifier = Modifier.testTag("cal_add_halfday_button")
-                            ) {
-                                Icon(Icons.Default.Add, contentDescription = null, modifier = Modifier.size(18.dp))
-                                Spacer(Modifier.width(4.dp))
-                                Text("Add")
-                            }
-                        }
+                    if (canEditCal) {
+                        GlassButton(
+                            text = "Add Half Working Day",
+                            onClick = { showAddHalfDayDialog = true },
+                            leadingIcon = Icons.Filled.Add,
+                            variant = GlassButtonVariant.Secondary,
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .testTag("cal_add_halfday_button")
+                        )
                     }
                     Text(
                         text = "Half working days still count as 1 working day in report card totals and are highlighted on daily sheets and the monthly register.",
                         style = MaterialTheme.typography.bodySmall,
-                        color = MaterialTheme.colorScheme.onSurfaceVariant
+                        color = colors.textSecondary
                     )
                     halfWorkingDays.sortedBy { it.date }.forEachIndexed { idx, hd ->
-                        if (idx > 0) HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant)
+                        if (idx > 0) HorizontalDivider(color = colors.solidBorder.copy(alpha = 0.5f))
                         Row(
                             modifier = Modifier.fillMaxWidth(),
                             verticalAlignment = Alignment.CenterVertically
                         ) {
                             Column(modifier = Modifier.weight(1f)) {
-                                Text(hd.name, style = MaterialTheme.typography.titleSmall)
-                                Text(hd.date, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                                Text(hd.name, style = MaterialTheme.typography.titleSmall, color = colors.textPrimary)
+                                Text(hd.date, style = MaterialTheme.typography.bodySmall, color = colors.textSecondary)
                             }
                             if (canEditCal) {
-                                IconButton(onClick = { halfWorkingDays = halfWorkingDays.filterNot { it.id == hd.id } }) {
-                                    Icon(Icons.Default.DeleteOutline, contentDescription = "Remove half working day", tint = MaterialTheme.colorScheme.error)
+                                IconButton(
+                                    onClick = { halfWorkingDays = halfWorkingDays.filterNot { it.id == hd.id } },
+                                    modifier = Modifier.minimumInteractiveComponentSize()
+                                ) {
+                                    Icon(Icons.Filled.DeleteOutline, contentDescription = "Remove half working day", tint = colors.negativeAmount)
                                 }
                             }
                         }
                     }
 
                     if (workingDayExceptions.isNotEmpty()) {
-                        HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant)
+                        HorizontalDivider(color = colors.solidBorder.copy(alpha = 0.5f))
                         Text(
                             text = "Admin Working-Day Exceptions (${workingDayExceptions.size})",
                             style = MaterialTheme.typography.titleSmall,
-                            color = MaterialTheme.colorScheme.primary
+                            color = colors.primaryAccent
                         )
                         workingDayExceptions.sortedBy { it.date }.forEach { ex ->
                             Row(
@@ -495,12 +430,73 @@ fun Phase8SchoolCalendarTab(
                                 verticalAlignment = Alignment.CenterVertically
                             ) {
                                 Column(modifier = Modifier.weight(1f)) {
-                                    Text("${ex.date} — ${ex.note}", style = MaterialTheme.typography.bodyMedium)
+                                    Text("${ex.date} — ${ex.note}", style = MaterialTheme.typography.bodyMedium, color = colors.textPrimary)
                                 }
                                 if (canEditCal) {
-                                    IconButton(onClick = { workingDayExceptions = workingDayExceptions.filterNot { it.date == ex.date } }) {
-                                        Icon(Icons.Default.DeleteOutline, contentDescription = "Remove working day exception", tint = MaterialTheme.colorScheme.error)
+                                    IconButton(
+                                        onClick = { workingDayExceptions = workingDayExceptions.filterNot { it.date == ex.date } },
+                                        modifier = Modifier.minimumInteractiveComponentSize()
+                                    ) {
+                                        Icon(Icons.Filled.DeleteOutline, contentDescription = "Remove working day exception", tint = colors.negativeAmount)
                                     }
+                                }
+                            }
+                        }
+                    }
+                }
+            }
+
+            // 5. Live Working-Days Calculator (Any Date Range)
+            item {
+                CollapsibleGlassSection(
+                    title = "Live Working-Days Calculator",
+                    subtitle = "${customRangeStats.workingDays} working days",
+                    leadingIcon = Icons.Filled.Calculate,
+                    initiallyExpanded = true,
+                    modifier = Modifier.testTag("cal_working_days_calculator")
+                ) {
+                    ResponsiveDatePair(
+                        startValue = calcStart,
+                        onStartChange = { calcStart = it },
+                        startLabel = "From (YYYY-MM-DD)",
+                        startTag = null,
+                        endValue = calcEnd,
+                        onEndChange = { calcEnd = it },
+                        endLabel = "To (YYYY-MM-DD)",
+                        endTag = null,
+                        readOnly = false
+                    )
+                    GlassSurface(
+                        shape = RoundedCornerShape(radii.md),
+                        intensity = GlassIntensity.Subtle,
+                        tintOverride = colors.secondaryContainer
+                    ) {
+                        BoxWithConstraints(
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .padding(spacing.md)
+                        ) {
+                            val tight = AdaptiveLayoutRules.isTightLayout(maxWidth, LocalDensity.current.fontScale)
+                            if (tight) {
+                                Column(verticalArrangement = Arrangement.spacedBy(spacing.xs)) {
+                                    Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceEvenly) {
+                                        CalcStatPill("Working", "${customRangeStats.workingDays}", highlight = true)
+                                        CalcStatPill("Half-Days", "${customRangeStats.halfWorkingDays}")
+                                    }
+                                    Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceEvenly) {
+                                        CalcStatPill("Holidays", "${customRangeStats.holidayDays}")
+                                        CalcStatPill("Weekly Off", "${customRangeStats.weeklyOffDays}")
+                                    }
+                                }
+                            } else {
+                                Row(
+                                    modifier = Modifier.fillMaxWidth(),
+                                    horizontalArrangement = Arrangement.SpaceBetween
+                                ) {
+                                    CalcStatPill("Working", "${customRangeStats.workingDays}", highlight = true)
+                                    CalcStatPill("Half-Days", "${customRangeStats.halfWorkingDays}")
+                                    CalcStatPill("Holidays", "${customRangeStats.holidayDays}")
+                                    CalcStatPill("Weekly Off", "${customRangeStats.weeklyOffDays}")
                                 }
                             }
                         }
@@ -509,77 +505,18 @@ fun Phase8SchoolCalendarTab(
             }
         }
 
-        // 5. Live Working-Days Calculator (Any Date Range)
-        item {
-            Card(
-                shape = RoundedCornerShape(16.dp),
-                colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surfaceContainerLow),
-                border = BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant),
-                modifier = Modifier.testTag("cal_working_days_calculator")
-            ) {
-                Column(
-                    modifier = Modifier.padding(14.dp),
-                    verticalArrangement = Arrangement.spacedBy(10.dp)
-                ) {
-                    Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(6.dp)) {
-                        Icon(Icons.Default.Calculate, contentDescription = null, tint = MaterialTheme.colorScheme.primary)
-                        Text(
-                            text = "Live Working-Days Calculator",
-                            style = MaterialTheme.typography.titleMedium,
-                            color = MaterialTheme.colorScheme.primary
-                        )
-                    }
-                    Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                        OutlinedTextField(
-                            value = calcStart,
-                            onValueChange = { calcStart = it },
-                            label = { Text("From (YYYY-MM-DD)") },
-                            singleLine = true,
-                            modifier = Modifier.weight(1f)
-                        )
-                        OutlinedTextField(
-                            value = calcEnd,
-                            onValueChange = { calcEnd = it },
-                            label = { Text("To (YYYY-MM-DD)") },
-                            singleLine = true,
-                            modifier = Modifier.weight(1f)
-                        )
-                    }
-                    Surface(
-                        shape = RoundedCornerShape(12.dp),
-                        color = MaterialTheme.colorScheme.primaryContainer
-                    ) {
-                        Row(
-                            modifier = Modifier
-                                .fillMaxWidth()
-                                .padding(12.dp),
-                            horizontalArrangement = Arrangement.SpaceBetween
-                        ) {
-                            CalcStatPill("Working", "${customRangeStats.workingDays}", highlight = true)
-                            CalcStatPill("Half-Days", "${customRangeStats.halfWorkingDays}")
-                            CalcStatPill("Holidays", "${customRangeStats.holidayDays}")
-                            CalcStatPill("Weekly Off", "${customRangeStats.weeklyOffDays}")
-                        }
-                    }
-                }
-            }
-        }
-
-        // 6. Save Calendar Button
         if (canEditCal) {
-            item {
-                Button(
+            StickyGlassActionBar(applyNavigationBarInsets = false) {
+                GlassButton(
+                    text = "Save School Calendar ($schoolName)",
                     onClick = { viewModel.saveSchoolCalendar(draftConfig) },
                     enabled = termValidationError == null,
+                    leadingIcon = Icons.Filled.Save,
+                    variant = GlassButtonVariant.Primary,
                     modifier = Modifier
                         .fillMaxWidth()
-                        .heightIn(min = 50.dp)
                         .testTag("cal_save_button")
-                ) {
-                    Icon(Icons.Default.Save, contentDescription = null, modifier = Modifier.size(18.dp))
-                    Spacer(Modifier.width(8.dp))
-                    Text("Save School Calendar ($schoolName)")
-                }
+                )
             }
         }
     }
@@ -608,105 +545,168 @@ fun Phase8SchoolCalendarTab(
 }
 
 @Composable
+private fun ResponsiveDatePair(
+    startValue: String,
+    onStartChange: (String) -> Unit,
+    startLabel: String,
+    startTag: String?,
+    endValue: String,
+    onEndChange: (String) -> Unit,
+    endLabel: String,
+    endTag: String?,
+    readOnly: Boolean
+) {
+    val spacing = AppTheme.spacing
+    BoxWithConstraints(modifier = Modifier.fillMaxWidth()) {
+        val tight = AdaptiveLayoutRules.isTightLayout(maxWidth, LocalDensity.current.fontScale)
+        if (tight) {
+            Column(verticalArrangement = Arrangement.spacedBy(spacing.xs)) {
+                GlassTextField(
+                    value = startValue,
+                    onValueChange = onStartChange,
+                    readOnly = readOnly,
+                    label = startLabel,
+                    singleLine = true,
+                    modifier = Modifier.fillMaxWidth().let { m -> if (startTag != null) m.testTag(startTag) else m }
+                )
+                GlassTextField(
+                    value = endValue,
+                    onValueChange = onEndChange,
+                    readOnly = readOnly,
+                    label = endLabel,
+                    singleLine = true,
+                    modifier = Modifier.fillMaxWidth().let { m -> if (endTag != null) m.testTag(endTag) else m }
+                )
+            }
+        } else {
+            Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(spacing.sm)) {
+                Box(modifier = Modifier.weight(1f)) {
+                    GlassTextField(
+                        value = startValue,
+                        onValueChange = onStartChange,
+                        readOnly = readOnly,
+                        label = startLabel,
+                        singleLine = true,
+                        modifier = Modifier.fillMaxWidth().let { m -> if (startTag != null) m.testTag(startTag) else m }
+                    )
+                }
+                Box(modifier = Modifier.weight(1f)) {
+                    GlassTextField(
+                        value = endValue,
+                        onValueChange = onEndChange,
+                        readOnly = readOnly,
+                        label = endLabel,
+                        singleLine = true,
+                        modifier = Modifier.fillMaxWidth().let { m -> if (endTag != null) m.testTag(endTag) else m }
+                    )
+                }
+            }
+        }
+    }
+}
+
+@Composable
 private fun CalcStatPill(label: String, value: String, highlight: Boolean = false) {
+    val colors = AppTheme.colors
     Column(horizontalAlignment = Alignment.CenterHorizontally) {
         Text(
             text = label,
             style = MaterialTheme.typography.labelSmall,
-            color = MaterialTheme.colorScheme.onPrimaryContainer.copy(alpha = 0.8f)
+            color = colors.textSecondary
         )
         Text(
             text = value,
             style = MaterialTheme.typography.titleMedium,
             fontWeight = FontWeight.Bold,
-            color = if (highlight) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.onPrimaryContainer
+            color = if (highlight) colors.primaryAccent else colors.onSecondaryContainer
         )
     }
 }
 
+@OptIn(ExperimentalLayoutApi::class)
 @Composable
 private fun AddHolidayDialog(
     defaultDate: String,
     onAdd: (CalendarHoliday) -> Unit,
     onDismiss: () -> Unit
 ) {
+    val colors = AppTheme.colors
+    val spacing = AppTheme.spacing
     var name by remember { mutableStateOf("") }
     var startDate by remember { mutableStateOf(defaultDate) }
     var endDate by remember { mutableStateOf(defaultDate) }
     var kind by remember { mutableStateOf(HolidayKind.HOLIDAY) }
     var error by remember { mutableStateOf<String?>(null) }
 
-    AlertDialog(
+    GlassDialog(
         onDismissRequest = onDismiss,
-        title = { Text("Add Holiday / Declared Off") },
-        text = {
-            Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
-                OutlinedTextField(
-                    value = name,
-                    onValueChange = { name = it; error = null },
-                    label = { Text("Name (e.g. Diwali Break)") },
-                    singleLine = true,
-                    modifier = Modifier.fillMaxWidth()
+        title = "Add Holiday / Declared Off",
+        icon = Icons.Filled.EventBusy,
+        confirmLabel = "Add",
+        onConfirm = {
+            val s = startDate.trim()
+            val e = endDate.trim().ifBlank { s }
+            when {
+                name.trim().isEmpty() -> error = "Enter a holiday name."
+                !Phase6DateUtils.isValidIsoDate(s) || !Phase6DateUtils.isValidIsoDate(e) ->
+                    error = "Use valid YYYY-MM-DD dates."
+                e < s -> error = "End date cannot be before start date."
+                else -> onAdd(
+                    CalendarHoliday(
+                        id = "hol_${s.replace("-", "_")}_${System.currentTimeMillis() % 10000}",
+                        name = name.trim(),
+                        startDate = s,
+                        endDate = e,
+                        kind = kind
+                    )
                 )
-                Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                    HolidayKind.entries.forEach { k ->
-                        FilterChip(
-                            selected = kind == k,
-                            onClick = { kind = k },
-                            label = { Text(k.label) }
-                        )
-                    }
-                }
-                OutlinedTextField(
-                    value = startDate,
-                    onValueChange = {
-                        startDate = it
-                        if (endDate.isBlank() || endDate < it) endDate = it
-                        error = null
-                    },
-                    label = { Text("Start Date (YYYY-MM-DD)") },
-                    singleLine = true,
-                    modifier = Modifier.fillMaxWidth()
-                )
-                OutlinedTextField(
-                    value = endDate,
-                    onValueChange = { endDate = it; error = null },
-                    label = { Text("End Date (same for single day)") },
-                    singleLine = true,
-                    modifier = Modifier.fillMaxWidth()
-                )
-                if (error != null) {
-                    Text(error!!, style = MaterialTheme.typography.bodySmall, color = FailRed)
-                }
             }
         },
-        confirmButton = {
-            Button(
-                onClick = {
-                    val s = startDate.trim()
-                    val e = endDate.trim().ifBlank { s }
-                    when {
-                        name.trim().isEmpty() -> error = "Enter a holiday name."
-                        !Phase6DateUtils.isValidIsoDate(s) || !Phase6DateUtils.isValidIsoDate(e) ->
-                            error = "Use valid YYYY-MM-DD dates."
-                        e < s -> error = "End date cannot be before start date."
-                        else -> onAdd(
-                            CalendarHoliday(
-                                id = "hol_${s.replace("-", "_")}_${System.currentTimeMillis() % 10000}",
-                                name = name.trim(),
-                                startDate = s,
-                                endDate = e,
-                                kind = kind
-                            )
-                        )
-                    }
+        dismissLabel = "Cancel"
+    ) {
+        Column(verticalArrangement = Arrangement.spacedBy(spacing.sm)) {
+            GlassTextField(
+                value = name,
+                onValueChange = { name = it; error = null },
+                label = "Name (e.g. Winter Break)",
+                singleLine = true,
+                modifier = Modifier.fillMaxWidth()
+            )
+            FlowRow(
+                horizontalArrangement = Arrangement.spacedBy(spacing.xs),
+                verticalArrangement = Arrangement.spacedBy(spacing.xs)
+            ) {
+                HolidayKind.entries.forEach { k ->
+                    GlassChip(
+                        label = k.label,
+                        selected = kind == k,
+                        onClick = { kind = k }
+                    )
                 }
-            ) { Text("Add") }
-        },
-        dismissButton = {
-            TextButton(onClick = onDismiss) { Text("Cancel") }
+            }
+            GlassTextField(
+                value = startDate,
+                onValueChange = {
+                    startDate = it
+                    if (endDate.isBlank() || endDate < it) endDate = it
+                    error = null
+                },
+                label = "Start Date (YYYY-MM-DD)",
+                singleLine = true,
+                modifier = Modifier.fillMaxWidth()
+            )
+            GlassTextField(
+                value = endDate,
+                onValueChange = { endDate = it; error = null },
+                label = "End Date (same for single day)",
+                singleLine = true,
+                modifier = Modifier.fillMaxWidth()
+            )
+            if (error != null) {
+                Text(error!!, style = MaterialTheme.typography.bodySmall, color = colors.negativeAmount)
+            }
         }
-    )
+    }
 }
 
 @Composable
@@ -715,61 +715,59 @@ private fun AddHalfWorkingDayDialog(
     onAdd: (HalfWorkingDayEntry) -> Unit,
     onDismiss: () -> Unit
 ) {
+    val colors = AppTheme.colors
+    val spacing = AppTheme.spacing
     var name by remember { mutableStateOf("Half Working Day") }
     var date by remember { mutableStateOf(defaultDate) }
     var error by remember { mutableStateOf<String?>(null) }
 
-    AlertDialog(
+    GlassDialog(
         onDismissRequest = onDismiss,
-        title = { Text("Add Half Working Day") },
-        text = {
-            Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
-                OutlinedTextField(
-                    value = date,
-                    onValueChange = { date = it; error = null },
-                    label = { Text("Date (YYYY-MM-DD)") },
-                    singleLine = true,
-                    modifier = Modifier.fillMaxWidth()
+        title = "Add Half Working Day",
+        icon = Icons.Filled.Schedule,
+        confirmLabel = "Add",
+        onConfirm = {
+            val d = date.trim()
+            if (!Phase6DateUtils.isValidIsoDate(d)) {
+                error = "Use a valid YYYY-MM-DD date."
+            } else {
+                onAdd(
+                    HalfWorkingDayEntry(
+                        id = "half_${d.replace("-", "_")}",
+                        date = d,
+                        name = name.trim().ifBlank { "Half Working Day" }
+                    )
                 )
-                OutlinedTextField(
-                    value = name,
-                    onValueChange = { name = it; error = null },
-                    label = { Text("Label (e.g. PTM Half Day)") },
-                    singleLine = true,
-                    modifier = Modifier.fillMaxWidth()
-                )
-                if (error != null) {
-                    Text(error!!, style = MaterialTheme.typography.bodySmall, color = FailRed)
-                }
             }
         },
-        confirmButton = {
-            Button(
-                onClick = {
-                    val d = date.trim()
-                    if (!Phase6DateUtils.isValidIsoDate(d)) {
-                        error = "Use a valid YYYY-MM-DD date."
-                    } else {
-                        onAdd(
-                            HalfWorkingDayEntry(
-                                id = "half_${d.replace("-", "_")}",
-                                date = d,
-                                name = name.trim().ifBlank { "Half Working Day" }
-                            )
-                        )
-                    }
-                }
-            ) { Text("Add") }
-        },
-        dismissButton = {
-            TextButton(onClick = onDismiss) { Text("Cancel") }
+        dismissLabel = "Cancel"
+    ) {
+        Column(verticalArrangement = Arrangement.spacedBy(spacing.sm)) {
+            GlassTextField(
+                value = date,
+                onValueChange = { date = it; error = null },
+                label = "Date (YYYY-MM-DD)",
+                singleLine = true,
+                modifier = Modifier.fillMaxWidth()
+            )
+            GlassTextField(
+                value = name,
+                onValueChange = { name = it; error = null },
+                label = "Label (e.g. PTM Half Day)",
+                singleLine = true,
+                modifier = Modifier.fillMaxWidth()
+            )
+            if (error != null) {
+                Text(error!!, style = MaterialTheme.typography.bodySmall, color = colors.negativeAmount)
+            }
         }
-    )
+    }
 }
 
 // =============================================================================
 // TAB 3: TERM SUMMARY & REPORT CARD AUTO-FILL / RECALCULATE
 // =============================================================================
+@OptIn(ExperimentalLayoutApi::class)
 @Composable
 fun Phase8TermSummaryTab(
     uiState: SchoolUiState,
@@ -778,6 +776,9 @@ fun Phase8TermSummaryTab(
     selectedClassName: String,
     selectedSection: String
 ) {
+    val colors = AppTheme.colors
+    val spacing = AppTheme.spacing
+    val radii = AppTheme.radii
     var selectedTerm by remember { mutableIntStateOf(1) }
     var confirmSectionRecalc by remember { mutableStateOf(false) }
     var confirmStudentRecalc by remember { mutableStateOf<StudentEntity?>(null) }
@@ -813,85 +814,81 @@ fun Phase8TermSummaryTab(
 
     LazyColumn(
         modifier = Modifier.fillMaxSize(),
-        contentPadding = PaddingValues(16.dp),
-        verticalArrangement = Arrangement.spacedBy(12.dp)
+        contentPadding = PaddingValues(
+            start = spacing.lg,
+            end = spacing.lg,
+            top = spacing.md,
+            bottom = spacing.xl
+        ),
+        verticalArrangement = Arrangement.spacedBy(spacing.md)
     ) {
         item {
-            Card(
-                shape = RoundedCornerShape(16.dp),
-                colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surface),
-                border = BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant)
-            ) {
-                Column(
-                    modifier = Modifier.padding(14.dp),
-                    verticalArrangement = Arrangement.spacedBy(10.dp)
+            GlassCard(intensity = GlassIntensity.Regular) {
+                AdaptiveTitleText(
+                    text = "Term Attendance — Class $selectedClassName-$normSec",
+                    style = MaterialTheme.typography.titleMedium,
+                    fontWeight = FontWeight.Bold,
+                    color = colors.primaryAccent
+                )
+
+                FlowRow(
+                    horizontalArrangement = Arrangement.spacedBy(spacing.xs),
+                    verticalArrangement = Arrangement.spacedBy(spacing.xs)
                 ) {
-                    Text(
-                        text = "Term Attendance — Class $selectedClassName-$normSec",
-                        style = MaterialTheme.typography.titleMedium,
-                        color = MaterialTheme.colorScheme.primary
-                    )
-
-                    Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                        listOf(1 to "Term-I", 2 to "Term-II").forEach { (termNo, label) ->
-                            FilterChip(
-                                selected = selectedTerm == termNo,
-                                onClick = { selectedTerm = termNo },
-                                label = { Text(label) },
-                                colors = FilterChipDefaults.filterChipColors(
-                                    selectedContainerColor = MaterialTheme.colorScheme.primary,
-                                    selectedLabelColor = MaterialTheme.colorScheme.onPrimary
-                                ),
-                                modifier = Modifier.testTag("term_summary_chip_$termNo")
-                            )
-                        }
-                    }
-
-                    Text(
-                        text = "Range: $termStart to $termEnd  •  Calendar Working Days: $termWorkingDays",
-                        style = MaterialTheme.typography.bodySmall,
-                        color = MaterialTheme.colorScheme.onSurfaceVariant
-                    )
-
-                    Surface(
-                        shape = RoundedCornerShape(10.dp),
-                        color = if (autoFillOn) PassGreenContainer else AbsentAmberContainer
-                    ) {
-                        Text(
-                            text = if (autoFillOn) {
-                                "Report Card Auto-Fill is ON for ${schoolRec?.name ?: uiState.activeSchool.name}. Daily totals (P=1, Lt=1, H=0.5, A/L=0) fill report cards automatically while manually typed values stay protected."
-                            } else {
-                                "Report Card Auto-Fill is OFF (default). Report cards use manually typed attendance until you enable the switch in Settings or tap Recalculate below."
-                            },
-                            style = MaterialTheme.typography.bodySmall,
-                            color = if (autoFillOn) PassGreen else Color(0xFF4E2D00),
-                            modifier = Modifier.padding(10.dp)
+                    listOf(1 to "Term-I", 2 to "Term-II").forEach { (termNo, label) ->
+                        GlassChip(
+                            label = label,
+                            selected = selectedTerm == termNo,
+                            onClick = { selectedTerm = termNo },
+                            modifier = Modifier.testTag("term_summary_chip_$termNo")
                         )
                     }
+                }
 
-                    if (canRecalc && students.isNotEmpty()) {
-                        Button(
-                            onClick = { confirmSectionRecalc = true },
-                            modifier = Modifier
-                                .fillMaxWidth()
-                                .heightIn(min = 48.dp)
-                                .testTag("recalc_section_term_button")
-                        ) {
-                            Icon(Icons.Default.Refresh, contentDescription = null, modifier = Modifier.size(18.dp))
-                            Spacer(Modifier.width(8.dp))
-                            Text("Recalculate Section Term-$selectedTerm from Daily Attendance")
-                        }
-                    }
+                Text(
+                    text = "Range: $termStart to $termEnd  •  Calendar Working Days: $termWorkingDays",
+                    style = MaterialTheme.typography.bodySmall,
+                    color = colors.textSecondary
+                )
+
+                GlassSurface(
+                    shape = RoundedCornerShape(radii.sm),
+                    intensity = GlassIntensity.Subtle,
+                    tintOverride = if (autoFillOn) colors.positiveAmountContainer else colors.warningMoneyDueContainer,
+                    modifier = Modifier.fillMaxWidth()
+                ) {
+                    Text(
+                        text = if (autoFillOn) {
+                            "Report Card Auto-Fill is ON for ${schoolRec?.name ?: uiState.activeSchool.name}. Daily totals (P=1, Lt=1, H=0.5, A/L=0) fill report cards automatically while manually typed values stay protected."
+                        } else {
+                            "Report Card Auto-Fill is OFF (default). Report cards use manually typed attendance until you enable the switch in Settings or tap Recalculate below."
+                        },
+                        style = MaterialTheme.typography.bodySmall,
+                        color = if (autoFillOn) colors.positiveAmount else colors.onWarningMoneyDue,
+                        modifier = Modifier.padding(spacing.sm)
+                    )
+                }
+
+                if (canRecalc && students.isNotEmpty()) {
+                    GlassButton(
+                        text = "Recalculate Section Term-$selectedTerm",
+                        onClick = { confirmSectionRecalc = true },
+                        leadingIcon = Icons.Filled.Refresh,
+                        variant = GlassButtonVariant.Primary,
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .testTag("recalc_section_term_button")
+                    )
                 }
             }
         }
 
         if (students.isEmpty()) {
             item {
-                Text(
-                    text = "No students in Class $selectedClassName-$normSec for session ${uiState.filter.session}.",
-                    style = MaterialTheme.typography.bodyMedium,
-                    color = MaterialTheme.colorScheme.onSurfaceVariant
+                EmptyState(
+                    icon = AppIcons.Attendance,
+                    title = "No Students Found",
+                    message = "No students in Class $selectedClassName-$normSec for session ${uiState.filter.session}."
                 )
             }
         } else {
@@ -900,85 +897,108 @@ fun Phase8TermSummaryTab(
                 val eff = uiState.effectiveTermAttendanceForStudent(st.id, selectedTerm)
                 val pctStr = String.format(Locale.US, "%.1f%%", comp.attendancePercent)
 
-                Card(
-                    shape = RoundedCornerShape(14.dp),
-                    colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surface),
-                    border = BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant)
-                ) {
-                    Column(
-                        modifier = Modifier.padding(12.dp),
-                        verticalArrangement = Arrangement.spacedBy(6.dp)
+                GlassCard(intensity = GlassIntensity.Regular) {
+                    Row(
+                        modifier = Modifier.fillMaxWidth(),
+                        verticalAlignment = Alignment.CenterVertically,
+                        horizontalArrangement = Arrangement.spacedBy(spacing.sm)
                     ) {
-                        Row(
-                            modifier = Modifier.fillMaxWidth(),
-                            verticalAlignment = Alignment.CenterVertically,
-                            horizontalArrangement = Arrangement.SpaceBetween
-                        ) {
-                            Column(modifier = Modifier.weight(1f)) {
-                                Text(
-                                    text = "Roll ${st.rollNo} • ${st.name}",
-                                    style = MaterialTheme.typography.titleSmall,
-                                    fontWeight = FontWeight.Bold,
-                                    maxLines = 1,
-                                    overflow = TextOverflow.Ellipsis
-                                )
-                                Text(
-                                    text = "Daily: ${comp.formattedRawDaysPresent()}/${comp.totalWorkingDays} ($pctStr)  •  P:${comp.presentCount} Lt:${comp.lateCount} H:${comp.halfDayCount} L:${comp.leaveCount} A:${comp.absentCount}",
-                                    style = MaterialTheme.typography.bodySmall,
-                                    color = MaterialTheme.colorScheme.onSurfaceVariant
-                                )
-                            }
-                            Surface(
-                                shape = RoundedCornerShape(8.dp),
-                                color = when {
-                                    eff.isManual -> AbsentAmberContainer
-                                    eff.isAutoFilled -> PassGreenContainer
-                                    else -> MaterialTheme.colorScheme.surfaceVariant
-                                }
-                            ) {
-                                Text(
-                                    text = when {
-                                        eff.isManual -> "Manual"
-                                        eff.isAutoFilled -> "Auto"
-                                        else -> "Saved"
-                                    },
-                                    style = MaterialTheme.typography.labelSmall,
-                                    fontWeight = FontWeight.Bold,
-                                    color = when {
-                                        eff.isManual -> AbsentAmber
-                                        eff.isAutoFilled -> PassGreen
-                                        else -> MaterialTheme.colorScheme.onSurfaceVariant
-                                    },
-                                    modifier = Modifier.padding(horizontal = 8.dp, vertical = 4.dp)
-                                )
-                            }
+                        Column(modifier = Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(2.dp)) {
+                            Text(
+                                text = "Roll ${st.rollNo} • ${st.name}",
+                                style = MaterialTheme.typography.titleSmall,
+                                fontWeight = FontWeight.Bold,
+                                color = colors.textPrimary,
+                                maxLines = 1,
+                                overflow = TextOverflow.Ellipsis
+                            )
+                            Text(
+                                text = "Daily: ${comp.formattedRawDaysPresent()}/${comp.totalWorkingDays} ($pctStr)  •  P:${comp.presentCount} Lt:${comp.lateCount} H:${comp.halfDayCount} L:${comp.leaveCount} A:${comp.absentCount}",
+                                style = MaterialTheme.typography.bodySmall,
+                                color = colors.textSecondary
+                            )
                         }
-
-                        Row(
-                            modifier = Modifier.fillMaxWidth(),
-                            verticalAlignment = Alignment.CenterVertically,
-                            horizontalArrangement = Arrangement.SpaceBetween
+                        Surface(
+                            shape = RoundedCornerShape(radii.sm),
+                            color = when {
+                                eff.isManual -> colors.warningMoneyDueContainer
+                                eff.isAutoFilled -> colors.positiveAmountContainer
+                                else -> colors.solidSubtleSurface
+                            }
                         ) {
                             Text(
-                                text = "Report Card Value: ${eff.daysPresent} / ${eff.workingDays}",
-                                style = MaterialTheme.typography.labelLarge,
-                                color = MaterialTheme.colorScheme.primary,
-                                fontWeight = FontWeight.SemiBold
+                                text = when {
+                                    eff.isManual -> "Manual"
+                                    eff.isAutoFilled -> "Auto"
+                                    else -> "Saved"
+                                },
+                                style = MaterialTheme.typography.labelSmall,
+                                fontWeight = FontWeight.Bold,
+                                color = when {
+                                    eff.isManual -> colors.warningMoneyDue
+                                    eff.isAutoFilled -> colors.positiveAmount
+                                    else -> colors.textSecondary
+                                },
+                                modifier = Modifier.padding(horizontal = spacing.sm, vertical = 4.dp)
                             )
-                            if (canRecalc) {
-                                TextButton(
-                                    onClick = {
-                                        if (eff.isManual) {
-                                            confirmStudentRecalc = st
-                                        } else {
-                                            viewModel.recalculateStudentTermAttendance(st.id, selectedTerm)
-                                        }
-                                    },
-                                    modifier = Modifier.testTag("recalc_student_${st.id}")
-                                ) {
-                                    Icon(Icons.Default.Refresh, contentDescription = null, modifier = Modifier.size(16.dp))
-                                    Spacer(Modifier.width(4.dp))
-                                    Text("Recalculate")
+                        }
+                    }
+
+                    BoxWithConstraints(modifier = Modifier.fillMaxWidth()) {
+                        val tight = AdaptiveLayoutRules.isTightLayout(maxWidth, LocalDensity.current.fontScale)
+                        if (tight) {
+                            Column(verticalArrangement = Arrangement.spacedBy(spacing.xs)) {
+                                Text(
+                                    text = "Report Card Value: ${eff.daysPresent} / ${eff.workingDays}",
+                                    style = MaterialTheme.typography.labelLarge,
+                                    color = colors.primaryAccent,
+                                    fontWeight = FontWeight.SemiBold
+                                )
+                                if (canRecalc) {
+                                    GlassButton(
+                                        text = "Recalculate",
+                                        onClick = {
+                                            if (eff.isManual) {
+                                                confirmStudentRecalc = st
+                                            } else {
+                                                viewModel.recalculateStudentTermAttendance(st.id, selectedTerm)
+                                            }
+                                        },
+                                        leadingIcon = Icons.Filled.Refresh,
+                                        variant = GlassButtonVariant.Secondary,
+                                        modifier = Modifier
+                                            .fillMaxWidth()
+                                            .testTag("recalc_student_${st.id}")
+                                    )
+                                }
+                            }
+                        } else {
+                            Row(
+                                modifier = Modifier.fillMaxWidth(),
+                                verticalAlignment = Alignment.CenterVertically,
+                                horizontalArrangement = Arrangement.SpaceBetween
+                            ) {
+                                Text(
+                                    text = "Report Card Value: ${eff.daysPresent} / ${eff.workingDays}",
+                                    style = MaterialTheme.typography.labelLarge,
+                                    color = colors.primaryAccent,
+                                    fontWeight = FontWeight.SemiBold,
+                                    modifier = Modifier.weight(1f)
+                                )
+                                if (canRecalc) {
+                                    GlassButton(
+                                        text = "Recalculate",
+                                        onClick = {
+                                            if (eff.isManual) {
+                                                confirmStudentRecalc = st
+                                            } else {
+                                                viewModel.recalculateStudentTermAttendance(st.id, selectedTerm)
+                                            }
+                                        },
+                                        leadingIcon = Icons.Filled.Refresh,
+                                        variant = GlassButtonVariant.Text,
+                                        modifier = Modifier.testTag("recalc_student_${st.id}")
+                                    )
                                 }
                             }
                         }
@@ -989,59 +1009,58 @@ fun Phase8TermSummaryTab(
     }
 
     if (confirmSectionRecalc) {
-        AlertDialog(
+        val manualWarning = if (manualCountInSection > 0) {
+            " This will overwrite manually typed attendance values for $manualCountInSection student(s) in Class $selectedClassName-$normSec."
+        } else ""
+        GlassDialog(
             onDismissRequest = { confirmSectionRecalc = false },
-            title = { Text("Recalculate Term-$selectedTerm Attendance?") },
-            text = {
-                val manualWarning = if (manualCountInSection > 0) {
-                    " This will overwrite manually typed attendance values for $manualCountInSection student(s) in Class $selectedClassName-$normSec."
-                } else ""
-                Text("Update Term-$selectedTerm report card attendance for all ${students.size} student(s) from daily attendance sheets?$manualWarning")
+            title = "Recalculate Term-$selectedTerm Attendance?",
+            icon = Icons.Filled.Refresh,
+            confirmLabel = "Recalculate All",
+            onConfirm = {
+                confirmSectionRecalc = false
+                viewModel.recalculateSectionTermAttendance(
+                    schoolDocId = selectedSchoolDocId,
+                    className = selectedClassName,
+                    section = normSec,
+                    termNo = selectedTerm
+                )
             },
-            confirmButton = {
-                Button(
-                    onClick = {
-                        confirmSectionRecalc = false
-                        viewModel.recalculateSectionTermAttendance(
-                            schoolDocId = selectedSchoolDocId,
-                            className = selectedClassName,
-                            section = normSec,
-                            termNo = selectedTerm
-                        )
-                    }
-                ) { Text("Recalculate All") }
-            },
-            dismissButton = {
-                TextButton(onClick = { confirmSectionRecalc = false }) { Text("Cancel") }
-            }
-        )
+            dismissLabel = "Cancel",
+            isDestructiveConfirm = manualCountInSection > 0
+        ) {
+            Text(
+                "Update Term-$selectedTerm report card attendance for all ${students.size} student(s) from daily attendance sheets?$manualWarning",
+                color = colors.textPrimary
+            )
+        }
     }
 
     confirmStudentRecalc?.let { st ->
-        AlertDialog(
+        GlassDialog(
             onDismissRequest = { confirmStudentRecalc = null },
-            title = { Text("Overwrite Manual Attendance?") },
-            text = {
-                Text("${st.name} has a manually entered Term-$selectedTerm attendance value. Replace it with the calculated daily attendance total?")
+            title = "Overwrite Manual Attendance?",
+            icon = Icons.Filled.Refresh,
+            confirmLabel = "Overwrite",
+            onConfirm = {
+                confirmStudentRecalc = null
+                viewModel.recalculateStudentTermAttendance(st.id, selectedTerm)
             },
-            confirmButton = {
-                Button(
-                    onClick = {
-                        confirmStudentRecalc = null
-                        viewModel.recalculateStudentTermAttendance(st.id, selectedTerm)
-                    }
-                ) { Text("Overwrite") }
-            },
-            dismissButton = {
-                TextButton(onClick = { confirmStudentRecalc = null }) { Text("Cancel") }
-            }
-        )
+            dismissLabel = "Cancel",
+            isDestructiveConfirm = true
+        ) {
+            Text(
+                "${st.name} has a manually entered Term-$selectedTerm attendance value. Replace it with the calculated daily attendance total?",
+                color = colors.textPrimary
+            )
+        }
     }
 }
 
 // =============================================================================
 // TAB 4: REPORTS, OFFLINE A4 PDFS & LOW ATTENDANCE CSV
 // =============================================================================
+@OptIn(ExperimentalLayoutApi::class)
 @Composable
 fun Phase8AttendanceReportsTab(
     uiState: SchoolUiState,
@@ -1051,6 +1070,8 @@ fun Phase8AttendanceReportsTab(
     selectedSection: String,
     selectedDateIso: String
 ) {
+    val colors = AppTheme.colors
+    val spacing = AppTheme.spacing
     val normSec = selectedSection.trim().uppercase().ifBlank { "A" }
     val cal = uiState.calendarForSchool(selectedSchoolDocId, uiState.filter.session)
     val todayParts = selectedDateIso.split("-")
@@ -1096,334 +1117,361 @@ fun Phase8AttendanceReportsTab(
 
     LazyColumn(
         modifier = Modifier.fillMaxSize(),
-        contentPadding = PaddingValues(16.dp),
-        verticalArrangement = Arrangement.spacedBy(12.dp)
+        contentPadding = PaddingValues(
+            start = spacing.lg,
+            end = spacing.lg,
+            top = spacing.md,
+            bottom = spacing.xl
+        ),
+        verticalArrangement = Arrangement.spacedBy(spacing.md)
     ) {
         // 1. Daily Attendance Sheet PDF
         item {
-            Card(
-                shape = RoundedCornerShape(16.dp),
-                colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surface),
-                border = BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant)
-            ) {
-                Column(
-                    modifier = Modifier.padding(14.dp),
-                    verticalArrangement = Arrangement.spacedBy(8.dp)
-                ) {
-                    Text(
-                        text = "1. Daily Attendance Sheet (A4 Portrait PDF)",
-                        style = MaterialTheme.typography.titleMedium,
-                        color = MaterialTheme.colorScheme.primary
-                    )
-                    Text(
-                        text = "Section: Class $selectedClassName-$normSec  •  Date: $selectedDateIso",
-                        style = MaterialTheme.typography.bodySmall,
-                        color = MaterialTheme.colorScheme.onSurfaceVariant
-                    )
-                    Button(
-                        onClick = {
-                            viewModel.generateDailyAttendancePdf(
-                                schoolDocId = selectedSchoolDocId,
-                                className = selectedClassName,
-                                section = normSec,
-                                dateIso = selectedDateIso
-                            )
-                        },
-                        modifier = Modifier
-                            .fillMaxWidth()
-                            .heightIn(min = 48.dp)
-                            .testTag("report_daily_pdf_button")
-                    ) {
-                        Icon(Icons.Default.PictureAsPdf, contentDescription = null, modifier = Modifier.size(18.dp))
-                        Spacer(Modifier.width(8.dp))
-                        Text("Preview & Print Daily Sheet PDF")
-                    }
-                }
+            GlassCard(intensity = GlassIntensity.Regular) {
+                AdaptiveTitleText(
+                    text = "1. Daily Attendance Sheet (A4 Portrait PDF)",
+                    style = MaterialTheme.typography.titleMedium,
+                    fontWeight = FontWeight.Bold,
+                    color = colors.primaryAccent
+                )
+                Text(
+                    text = "Section: Class $selectedClassName-$normSec  •  Date: $selectedDateIso",
+                    style = MaterialTheme.typography.bodySmall,
+                    color = colors.textSecondary
+                )
+                GlassButton(
+                    text = "Preview & Print Daily Sheet PDF",
+                    onClick = {
+                        viewModel.generateDailyAttendancePdf(
+                            schoolDocId = selectedSchoolDocId,
+                            className = selectedClassName,
+                            section = normSec,
+                            dateIso = selectedDateIso
+                        )
+                    },
+                    leadingIcon = Icons.Filled.PictureAsPdf,
+                    variant = GlassButtonVariant.Primary,
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .testTag("report_daily_pdf_button")
+                )
             }
         }
 
-        // 2. Monthly Attendance Register PDF (A4 Landscape, 31 days + 50+ students)
+        // 2. Monthly Attendance Register PDF
         item {
-            Card(
-                shape = RoundedCornerShape(16.dp),
-                colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surface),
-                border = BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant)
-            ) {
-                Column(
-                    modifier = Modifier.padding(14.dp),
-                    verticalArrangement = Arrangement.spacedBy(10.dp)
-                ) {
-                    Text(
-                        text = "2. Monthly Attendance Register (A4 Landscape PDF)",
-                        style = MaterialTheme.typography.titleMedium,
-                        color = MaterialTheme.colorScheme.primary
-                    )
-                    Text(
-                        text = "Class $selectedClassName-$normSec • Up to 31 days across, shaded holidays, P/A/L/Lt/H codes, per-student and per-day totals, paginated for 50+ students.",
-                        style = MaterialTheme.typography.bodySmall,
-                        color = MaterialTheme.colorScheme.onSurfaceVariant
-                    )
-                    Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                        CompactDropdownSelector(
-                            label = "Month",
-                            selectedValue = MONTH_LABELS[(selectedMonth - 1).coerceIn(0, 11)],
-                            options = MONTH_LABELS,
-                            onSelect = { chosen ->
-                                val idx = MONTH_LABELS.indexOf(chosen)
-                                if (idx >= 0) selectedMonth = idx + 1
-                            },
-                            modifier = Modifier.weight(1.3f),
-                            testTag = "report_month_picker"
-                        )
-                        val (sy, ey) = SchoolCalendarEngine.parseSessionYears(uiState.filter.session)
-                        val years = listOf(sy, ey).distinct().map { it.toString() }
-                        CompactDropdownSelector(
-                            label = "Year",
-                            selectedValue = selectedYear.toString(),
-                            options = years,
-                            onSelect = { chosen -> chosen.toIntOrNull()?.let { selectedYear = it } },
-                            modifier = Modifier.weight(0.7f),
-                            testTag = "report_year_picker"
-                        )
-                    }
-                    Button(
-                        onClick = {
-                            val label = "${MONTH_LABELS[(selectedMonth - 1).coerceIn(0, 11)]} $selectedYear"
-                            viewModel.generateMonthlyRegisterPdf(
-                                schoolDocId = selectedSchoolDocId,
-                                className = selectedClassName,
-                                section = normSec,
-                                year = selectedYear,
-                                month1Based = selectedMonth,
-                                monthLabel = label
+            GlassCard(intensity = GlassIntensity.Regular) {
+                AdaptiveTitleText(
+                    text = "2. Monthly Attendance Register (A4 Landscape PDF)",
+                    style = MaterialTheme.typography.titleMedium,
+                    fontWeight = FontWeight.Bold,
+                    color = colors.primaryAccent
+                )
+                Text(
+                    text = "Class $selectedClassName-$normSec • Up to 31 days across, shaded holidays, P/A/L/Lt/H codes, per-student and per-day totals, paginated for 50+ students.",
+                    style = MaterialTheme.typography.bodySmall,
+                    color = colors.textSecondary
+                )
+                val (sy, ey) = SchoolCalendarEngine.parseSessionYears(uiState.filter.session)
+                val years = listOf(sy, ey).distinct().map { it.toString() }
+                BoxWithConstraints(modifier = Modifier.fillMaxWidth()) {
+                    val tight = AdaptiveLayoutRules.isTightLayout(maxWidth, LocalDensity.current.fontScale)
+                    if (tight) {
+                        Column(verticalArrangement = Arrangement.spacedBy(spacing.xs)) {
+                            CompactDropdownSelector(
+                                label = "Month",
+                                selectedValue = MONTH_LABELS[(selectedMonth - 1).coerceIn(0, 11)],
+                                options = MONTH_LABELS,
+                                onSelect = { chosen ->
+                                    val idx = MONTH_LABELS.indexOf(chosen)
+                                    if (idx >= 0) selectedMonth = idx + 1
+                                },
+                                modifier = Modifier.fillMaxWidth(),
+                                testTag = "report_month_picker"
                             )
-                        },
-                        modifier = Modifier
-                            .fillMaxWidth()
-                            .heightIn(min = 48.dp)
-                            .testTag("report_monthly_pdf_button")
-                    ) {
-                        Icon(Icons.Default.CalendarMonth, contentDescription = null, modifier = Modifier.size(18.dp))
-                        Spacer(Modifier.width(8.dp))
-                        Text("Preview & Print Monthly Register PDF")
+                            CompactDropdownSelector(
+                                label = "Year",
+                                selectedValue = selectedYear.toString(),
+                                options = years,
+                                onSelect = { chosen -> chosen.toIntOrNull()?.let { selectedYear = it } },
+                                modifier = Modifier.fillMaxWidth(),
+                                testTag = "report_year_picker"
+                            )
+                        }
+                    } else {
+                        Row(horizontalArrangement = Arrangement.spacedBy(spacing.sm)) {
+                            CompactDropdownSelector(
+                                label = "Month",
+                                selectedValue = MONTH_LABELS[(selectedMonth - 1).coerceIn(0, 11)],
+                                options = MONTH_LABELS,
+                                onSelect = { chosen ->
+                                    val idx = MONTH_LABELS.indexOf(chosen)
+                                    if (idx >= 0) selectedMonth = idx + 1
+                                },
+                                modifier = Modifier.weight(1.3f),
+                                testTag = "report_month_picker"
+                            )
+                            CompactDropdownSelector(
+                                label = "Year",
+                                selectedValue = selectedYear.toString(),
+                                options = years,
+                                onSelect = { chosen -> chosen.toIntOrNull()?.let { selectedYear = it } },
+                                modifier = Modifier.weight(0.7f),
+                                testTag = "report_year_picker"
+                            )
+                        }
                     }
                 }
+                GlassButton(
+                    text = "Preview & Print Monthly Register PDF",
+                    onClick = {
+                        val label = "${MONTH_LABELS[(selectedMonth - 1).coerceIn(0, 11)]} $selectedYear"
+                        viewModel.generateMonthlyRegisterPdf(
+                            schoolDocId = selectedSchoolDocId,
+                            className = selectedClassName,
+                            section = normSec,
+                            year = selectedYear,
+                            month1Based = selectedMonth,
+                            monthLabel = label
+                        )
+                    },
+                    leadingIcon = Icons.Filled.CalendarMonth,
+                    variant = GlassButtonVariant.Primary,
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .testTag("report_monthly_pdf_button")
+                )
             }
         }
 
         // 3. Date Range Selector + Student-wise Summary PDF
         item {
-            Card(
-                shape = RoundedCornerShape(16.dp),
-                colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surface),
-                border = BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant)
+            CollapsibleGlassSection(
+                title = "3. Student-Wise Summary (Date Range)",
+                leadingIcon = Icons.Filled.PictureAsPdf,
+                initiallyExpanded = true
             ) {
-                Column(
-                    modifier = Modifier.padding(14.dp),
-                    verticalArrangement = Arrangement.spacedBy(10.dp)
+                FlowRow(
+                    modifier = Modifier.fillMaxWidth(),
+                    horizontalArrangement = Arrangement.spacedBy(spacing.xs),
+                    verticalArrangement = Arrangement.spacedBy(spacing.xs)
                 ) {
-                    Text(
-                        text = "3. Student-Wise Summary (Date Range)",
-                        style = MaterialTheme.typography.titleMedium,
-                        color = MaterialTheme.colorScheme.primary
+                    GlassChip(
+                        label = "Term-I",
+                        selected = summaryStart == cal.term1StartDate && summaryEnd == cal.term1EndDate,
+                        onClick = { summaryStart = cal.term1StartDate; summaryEnd = cal.term1EndDate }
                     )
-                    Row(
-                        modifier = Modifier
-                            .fillMaxWidth()
-                            .horizontalScroll(rememberScrollState()),
-                        horizontalArrangement = Arrangement.spacedBy(6.dp)
-                    ) {
-                        FilterChip(
-                            selected = summaryStart == cal.term1StartDate && summaryEnd == cal.term1EndDate,
-                            onClick = { summaryStart = cal.term1StartDate; summaryEnd = cal.term1EndDate },
-                            label = { Text("Term-I") }
-                        )
-                        FilterChip(
-                            selected = summaryStart == cal.term2StartDate && summaryEnd == cal.term2EndDate,
-                            onClick = { summaryStart = cal.term2StartDate; summaryEnd = cal.term2EndDate },
-                            label = { Text("Term-II") }
-                        )
-                        FilterChip(
-                            selected = summaryStart == cal.term1StartDate && summaryEnd == cal.term2EndDate,
-                            onClick = { summaryStart = cal.term1StartDate; summaryEnd = cal.term2EndDate },
-                            label = { Text("Full Session") }
-                        )
-                    }
-                    Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                        OutlinedTextField(
-                            value = summaryStart,
-                            onValueChange = { summaryStart = it },
-                            label = { Text("From") },
-                            singleLine = true,
-                            modifier = Modifier.weight(1f)
-                        )
-                        OutlinedTextField(
-                            value = summaryEnd,
-                            onValueChange = { summaryEnd = it },
-                            label = { Text("To") },
-                            singleLine = true,
-                            modifier = Modifier.weight(1f)
-                        )
-                    }
-                    Button(
-                        onClick = {
-                            viewModel.generateStudentAttendanceSummaryPdf(
-                                schoolDocId = selectedSchoolDocId,
-                                className = selectedClassName,
-                                section = normSec,
-                                startDate = summaryStart.trim(),
-                                endDate = summaryEnd.trim()
-                            )
-                        },
-                        modifier = Modifier
-                            .fillMaxWidth()
-                            .heightIn(min = 48.dp)
-                            .testTag("report_summary_pdf_button")
-                    ) {
-                        Icon(Icons.Default.PictureAsPdf, contentDescription = null, modifier = Modifier.size(18.dp))
-                        Spacer(Modifier.width(8.dp))
-                        Text("Preview & Print Student Summary PDF")
-                    }
+                    GlassChip(
+                        label = "Term-II",
+                        selected = summaryStart == cal.term2StartDate && summaryEnd == cal.term2EndDate,
+                        onClick = { summaryStart = cal.term2StartDate; summaryEnd = cal.term2EndDate }
+                    )
+                    GlassChip(
+                        label = "Full Session",
+                        selected = summaryStart == cal.term1StartDate && summaryEnd == cal.term2EndDate,
+                        onClick = { summaryStart = cal.term1StartDate; summaryEnd = cal.term2EndDate }
+                    )
                 }
+                ResponsiveDatePair(
+                    startValue = summaryStart,
+                    onStartChange = { summaryStart = it },
+                    startLabel = "From",
+                    startTag = null,
+                    endValue = summaryEnd,
+                    onEndChange = { summaryEnd = it },
+                    endLabel = "To",
+                    endTag = null,
+                    readOnly = false
+                )
+                GlassButton(
+                    text = "Preview & Print Student Summary PDF",
+                    onClick = {
+                        viewModel.generateStudentAttendanceSummaryPdf(
+                            schoolDocId = selectedSchoolDocId,
+                            className = selectedClassName,
+                            section = normSec,
+                            startDate = summaryStart.trim(),
+                            endDate = summaryEnd.trim()
+                        )
+                    },
+                    leadingIcon = Icons.Filled.PictureAsPdf,
+                    variant = GlassButtonVariant.Primary,
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .testTag("report_summary_pdf_button")
+                )
             }
         }
 
-        // 4. Low Attendance List (Section or Whole School, configurable threshold %, PDF + CSV)
+        // 4. Low Attendance List
         item {
-            Card(
-                shape = RoundedCornerShape(16.dp),
-                colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surface),
-                border = BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant),
+            GlassCard(
+                intensity = GlassIntensity.Regular,
                 modifier = Modifier.testTag("report_low_attendance_card")
             ) {
-                Column(
-                    modifier = Modifier.padding(14.dp),
-                    verticalArrangement = Arrangement.spacedBy(10.dp)
+                Row(
+                    verticalAlignment = Alignment.CenterVertically,
+                    horizontalArrangement = Arrangement.spacedBy(spacing.xs)
                 ) {
-                    Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(6.dp)) {
-                        Icon(Icons.Default.WarningAmber, contentDescription = null, tint = FailRed)
-                        Text(
-                            text = "4. Low Attendance List (< $lowThreshold%)",
-                            style = MaterialTheme.typography.titleMedium,
-                            color = MaterialTheme.colorScheme.primary
-                        )
-                    }
-                    Row(
-                        modifier = Modifier.fillMaxWidth(),
-                        verticalAlignment = Alignment.CenterVertically,
-                        horizontalArrangement = Arrangement.spacedBy(8.dp)
-                    ) {
-                        FilterChip(
-                            selected = !lowScopeWholeSchool,
-                            onClick = { lowScopeWholeSchool = false },
-                            label = { Text("Class $selectedClassName-$normSec") },
-                            modifier = Modifier.testTag("low_scope_section")
-                        )
-                        FilterChip(
-                            selected = lowScopeWholeSchool,
-                            onClick = { lowScopeWholeSchool = true },
-                            label = { Text("Whole School") },
-                            modifier = Modifier.testTag("low_scope_school")
-                        )
-                        Spacer(Modifier.weight(1f))
-                        OutlinedTextField(
+                    Icon(Icons.Filled.WarningAmber, contentDescription = null, tint = colors.negativeAmount)
+                    AdaptiveTitleText(
+                        text = "4. Low Attendance List (< $lowThreshold%)",
+                        style = MaterialTheme.typography.titleMedium,
+                        fontWeight = FontWeight.Bold,
+                        color = colors.primaryAccent
+                    )
+                }
+                FlowRow(
+                    modifier = Modifier.fillMaxWidth(),
+                    horizontalArrangement = Arrangement.spacedBy(spacing.xs),
+                    verticalArrangement = Arrangement.spacedBy(spacing.xs)
+                ) {
+                    GlassChip(
+                        label = "Class $selectedClassName-$normSec",
+                        selected = !lowScopeWholeSchool,
+                        onClick = { lowScopeWholeSchool = false },
+                        modifier = Modifier.testTag("low_scope_section")
+                    )
+                    GlassChip(
+                        label = "Whole School",
+                        selected = lowScopeWholeSchool,
+                        onClick = { lowScopeWholeSchool = true },
+                        modifier = Modifier.testTag("low_scope_school")
+                    )
+                    Box(modifier = Modifier.width(104.dp)) {
+                        GlassTextField(
                             value = lowThresholdText,
                             onValueChange = { lowThresholdText = it.filter(Char::isDigit).take(3) },
-                            label = { Text("Min %") },
+                            label = "Min %",
                             singleLine = true,
                             keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number),
                             modifier = Modifier
-                                .width(84.dp)
+                                .fillMaxWidth()
                                 .testTag("low_threshold_input")
                         )
                     }
+                }
 
-                    Text(
-                        text = "${lowRows.size} student(s) below $lowThreshold% between $summaryStart and $summaryEnd.",
-                        style = MaterialTheme.typography.bodySmall,
-                        color = if (lowRows.isNotEmpty()) FailRed else PassGreen,
-                        fontWeight = FontWeight.SemiBold
-                    )
+                Text(
+                    text = "${lowRows.size} student(s) below $lowThreshold% between $summaryStart and $summaryEnd.",
+                    style = MaterialTheme.typography.bodySmall,
+                    color = if (lowRows.isNotEmpty()) colors.negativeAmount else colors.positiveAmount,
+                    fontWeight = FontWeight.SemiBold
+                )
 
-                    Row(
-                        modifier = Modifier.fillMaxWidth(),
-                        horizontalArrangement = Arrangement.spacedBy(8.dp)
-                    ) {
-                        Button(
-                            onClick = {
-                                viewModel.generateLowAttendancePdf(
-                                    schoolDocId = selectedSchoolDocId,
-                                    classNameFilter = if (lowScopeWholeSchool) null else selectedClassName,
-                                    sectionFilter = if (lowScopeWholeSchool) null else normSec,
-                                    startDate = summaryStart.trim(),
-                                    endDate = summaryEnd.trim(),
-                                    thresholdPercent = lowThreshold
-                                )
-                            },
-                            modifier = Modifier
-                                .weight(1f)
-                                .heightIn(min = 48.dp)
-                                .testTag("report_low_pdf_button")
-                        ) {
-                            Icon(Icons.Default.PictureAsPdf, contentDescription = null, modifier = Modifier.size(18.dp))
-                            Spacer(Modifier.width(6.dp))
-                            Text("A4 PDF")
-                        }
-                        OutlinedButton(
-                            onClick = {
-                                val scopeSlug = if (lowScopeWholeSchool) "WholeSchool" else "${selectedClassName}_$normSec"
-                                exportCsvLauncher.launch("LowAttendance_${scopeSlug}_below${lowThreshold}pct.csv")
-                            },
-                            modifier = Modifier
-                                .weight(1f)
-                                .heightIn(min = 48.dp)
-                                .testTag("report_low_csv_button")
-                        ) {
-                            Icon(Icons.Default.Download, contentDescription = null, modifier = Modifier.size(18.dp))
-                            Spacer(Modifier.width(6.dp))
-                            Text("Export CSV")
-                        }
-                    }
-
-                    if (lowRows.isNotEmpty()) {
-                        HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant)
-                        lowRows.take(25).forEach { row ->
-                            Row(
+                BoxWithConstraints(modifier = Modifier.fillMaxWidth()) {
+                    val tight = AdaptiveLayoutRules.isTightLayout(maxWidth, LocalDensity.current.fontScale)
+                    if (tight) {
+                        Column(verticalArrangement = Arrangement.spacedBy(spacing.xs)) {
+                            GlassButton(
+                                text = "A4 PDF",
+                                onClick = {
+                                    viewModel.generateLowAttendancePdf(
+                                        schoolDocId = selectedSchoolDocId,
+                                        classNameFilter = if (lowScopeWholeSchool) null else selectedClassName,
+                                        sectionFilter = if (lowScopeWholeSchool) null else normSec,
+                                        startDate = summaryStart.trim(),
+                                        endDate = summaryEnd.trim(),
+                                        thresholdPercent = lowThreshold
+                                    )
+                                },
+                                leadingIcon = Icons.Filled.PictureAsPdf,
+                                variant = GlassButtonVariant.Primary,
                                 modifier = Modifier
                                     .fillMaxWidth()
-                                    .padding(vertical = 3.dp),
-                                verticalAlignment = Alignment.CenterVertically,
-                                horizontalArrangement = Arrangement.SpaceBetween
-                            ) {
-                                Column(modifier = Modifier.weight(1f)) {
-                                    Text(
-                                        text = "${row.student.className}-${row.student.section} • Roll ${row.student.rollNo} • ${row.student.name}",
-                                        style = MaterialTheme.typography.bodyMedium,
-                                        fontWeight = FontWeight.Medium,
-                                        maxLines = 1,
-                                        overflow = TextOverflow.Ellipsis
-                                    )
-                                    Text(
-                                        text = "Present: ${String.format(Locale.US, "%.1f", row.weightedDaysPresent)}/${row.totalWorkingDays}  •  Absent: ${row.absentCount}  •  Leave: ${row.leaveCount}",
-                                        style = MaterialTheme.typography.labelSmall,
-                                        color = MaterialTheme.colorScheme.onSurfaceVariant
-                                    )
-                                }
-                                Text(
-                                    text = String.format(Locale.US, "%.1f%%", row.attendancePercent),
-                                    style = MaterialTheme.typography.titleSmall,
-                                    fontWeight = FontWeight.Bold,
-                                    color = FailRed
-                                )
-                            }
-                        }
-                        if (lowRows.size > 25) {
-                            Text(
-                                text = "Showing first 25 of ${lowRows.size}. Export PDF or CSV for the full list.",
-                                style = MaterialTheme.typography.labelSmall,
-                                color = MaterialTheme.colorScheme.onSurfaceVariant
+                                    .testTag("report_low_pdf_button")
+                            )
+                            GlassButton(
+                                text = "Export CSV",
+                                onClick = {
+                                    val scopeSlug = if (lowScopeWholeSchool) "WholeSchool" else "${selectedClassName}_$normSec"
+                                    exportCsvLauncher.launch("LowAttendance_${scopeSlug}_below${lowThreshold}pct.csv")
+                                },
+                                leadingIcon = Icons.Filled.Download,
+                                variant = GlassButtonVariant.Secondary,
+                                modifier = Modifier
+                                    .fillMaxWidth()
+                                    .testTag("report_low_csv_button")
                             )
                         }
+                    } else {
+                        Row(
+                            modifier = Modifier.fillMaxWidth(),
+                            horizontalArrangement = Arrangement.spacedBy(spacing.sm)
+                        ) {
+                            GlassButton(
+                                text = "A4 PDF",
+                                onClick = {
+                                    viewModel.generateLowAttendancePdf(
+                                        schoolDocId = selectedSchoolDocId,
+                                        classNameFilter = if (lowScopeWholeSchool) null else selectedClassName,
+                                        sectionFilter = if (lowScopeWholeSchool) null else normSec,
+                                        startDate = summaryStart.trim(),
+                                        endDate = summaryEnd.trim(),
+                                        thresholdPercent = lowThreshold
+                                    )
+                                },
+                                leadingIcon = Icons.Filled.PictureAsPdf,
+                                variant = GlassButtonVariant.Primary,
+                                modifier = Modifier
+                                    .weight(1f)
+                                    .testTag("report_low_pdf_button")
+                            )
+                            GlassButton(
+                                text = "Export CSV",
+                                onClick = {
+                                    val scopeSlug = if (lowScopeWholeSchool) "WholeSchool" else "${selectedClassName}_$normSec"
+                                    exportCsvLauncher.launch("LowAttendance_${scopeSlug}_below${lowThreshold}pct.csv")
+                                },
+                                leadingIcon = Icons.Filled.Download,
+                                variant = GlassButtonVariant.Secondary,
+                                modifier = Modifier
+                                    .weight(1f)
+                                    .testTag("report_low_csv_button")
+                            )
+                        }
+                    }
+                }
+
+                if (lowRows.isNotEmpty()) {
+                    HorizontalDivider(color = colors.solidBorder.copy(alpha = 0.5f))
+                    lowRows.take(25).forEach { row ->
+                        Row(
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .padding(vertical = 3.dp),
+                            verticalAlignment = Alignment.CenterVertically,
+                            horizontalArrangement = Arrangement.SpaceBetween
+                        ) {
+                            Column(modifier = Modifier.weight(1f)) {
+                                Text(
+                                    text = "${row.student.className}-${row.student.section} • Roll ${row.student.rollNo} • ${row.student.name}",
+                                    style = MaterialTheme.typography.bodyMedium,
+                                    fontWeight = FontWeight.Medium,
+                                    color = colors.textPrimary,
+                                    maxLines = 1,
+                                    overflow = TextOverflow.Ellipsis
+                                )
+                                Text(
+                                    text = "Present: ${String.format(Locale.US, "%.1f", row.weightedDaysPresent)}/${row.totalWorkingDays}  •  Absent: ${row.absentCount}  •  Leave: ${row.leaveCount}",
+                                    style = MaterialTheme.typography.labelSmall,
+                                    color = colors.textSecondary
+                                )
+                            }
+                            Text(
+                                text = String.format(Locale.US, "%.1f%%", row.attendancePercent),
+                                style = MaterialTheme.typography.titleSmall,
+                                fontWeight = FontWeight.Bold,
+                                color = colors.negativeAmount
+                            )
+                        }
+                    }
+                    if (lowRows.size > 25) {
+                        Text(
+                            text = "Showing first 25 of ${lowRows.size}. Export PDF or CSV for the full list.",
+                            style = MaterialTheme.typography.labelSmall,
+                            color = colors.textSecondary
+                        )
                     }
                 }
             }

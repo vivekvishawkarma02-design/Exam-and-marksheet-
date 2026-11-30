@@ -5,48 +5,34 @@ import androidx.activity.compose.BackHandler
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.foundation.BorderStroke
-import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.ExperimentalLayoutApi
 import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
-import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
-import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
-import androidx.compose.foundation.layout.size
-import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.automirrored.filled.ArrowBack
 import androidx.compose.material.icons.automirrored.filled.KeyboardArrowLeft
 import androidx.compose.material.icons.automirrored.filled.KeyboardArrowRight
 import androidx.compose.material.icons.filled.Download
 import androidx.compose.material.icons.filled.EventBusy
 import androidx.compose.material.icons.filled.PictureAsPdf
 import androidx.compose.material.icons.filled.SwapHoriz
-import androidx.compose.material3.Button
-import androidx.compose.material3.ButtonDefaults
-import androidx.compose.material3.Card
-import androidx.compose.material3.CardDefaults
-import androidx.compose.material3.FilterChip
-import androidx.compose.material3.FilterChipDefaults
+import androidx.compose.material.icons.filled.Tune
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.Surface
-import androidx.compose.material3.Tab
-import androidx.compose.material3.TabRow
 import androidx.compose.material3.Text
-import androidx.compose.material3.TextButton
 import androidx.compose.material3.minimumInteractiveComponentSize
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
@@ -58,6 +44,7 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
@@ -68,15 +55,24 @@ import com.example.domain.Phase6DateUtils
 import com.example.domain.TeacherAttendanceStatus
 import com.example.domain.TeacherDailyAttendanceRow
 import com.example.domain.TeacherMonthlyAttendanceSummaryRow
-import com.example.domain.TeacherProfile
 import com.example.domain.TeacherWorkloadReportRow
 import com.example.domain.WorkloadReportPeriodMode
-import com.example.ui.theme.AbsentAmber
-import com.example.ui.theme.AbsentAmberContainer
-import com.example.ui.theme.FailRed
-import com.example.ui.theme.FailRedContainer
-import com.example.ui.theme.PassGreen
-import com.example.ui.theme.PassGreenContainer
+import com.example.ui.designsystem.AdaptiveLayoutRules
+import com.example.ui.designsystem.AdaptiveTitleText
+import com.example.ui.designsystem.AppIcons
+import com.example.ui.designsystem.CollapsibleGlassSection
+import com.example.ui.designsystem.EmptyState
+import com.example.ui.designsystem.GlassBackdropCanvas
+import com.example.ui.designsystem.GlassButton
+import com.example.ui.designsystem.GlassButtonVariant
+import com.example.ui.designsystem.GlassCard
+import com.example.ui.designsystem.GlassChip
+import com.example.ui.designsystem.GlassIntensity
+import com.example.ui.designsystem.GlassScrollableTabStrip
+import com.example.ui.designsystem.GlassSurface
+import com.example.ui.designsystem.GlassTopBar
+import com.example.ui.designsystem.StickyGlassActionBar
+import com.example.ui.theme.AppTheme
 import java.text.SimpleDateFormat
 import java.util.Calendar
 import java.util.GregorianCalendar
@@ -96,6 +92,9 @@ fun WorkloadReportScreen(
 ) {
     BackHandler(onBack = onBack)
 
+    val colors = AppTheme.colors
+    val spacing = AppTheme.spacing
+    val radii = AppTheme.radii
     val pdfState by viewModel.timetablePdfState.collectAsStateWithLifecycle()
     var selectedSchoolDocId by remember { mutableStateOf("") } // "" = All Schools
     var selectedTeacherId by remember { mutableStateOf("") } // "" = All Teachers
@@ -147,190 +146,242 @@ fun WorkloadReportScreen(
         }
     }
 
-    Column(
-        modifier = modifier
-            .fillMaxSize()
-            .background(MaterialTheme.colorScheme.background)
-    ) {
-        Surface(color = MaterialTheme.colorScheme.surface, shadowElevation = 2.dp) {
-            Column(
+    GlassBackdropCanvas(modifier = modifier.fillMaxSize()) {
+        Column(modifier = Modifier.fillMaxSize()) {
+            GlassTopBar(
+                title = "Teacher Workload Report",
+                subtitle = "Session ${uiState.filter.session} • ${rows.size} teacher(s) • Periods, Free & Subs",
+                onNavigationClick = onBack,
+                backTestTag = "workload_back_button",
+                applyStatusBarInsets = false
+            )
+
+            LazyColumn(
                 modifier = Modifier
+                    .weight(1f)
                     .fillMaxWidth()
-                    .padding(horizontal = 12.dp, vertical = 10.dp),
-                verticalArrangement = Arrangement.spacedBy(8.dp)
+                    .testTag("workload_report_list"),
+                contentPadding = PaddingValues(
+                    start = spacing.lg,
+                    end = spacing.lg,
+                    top = spacing.md,
+                    bottom = spacing.lg
+                ),
+                verticalArrangement = Arrangement.spacedBy(spacing.md)
             ) {
-                Row(
-                    verticalAlignment = Alignment.CenterVertically,
-                    horizontalArrangement = Arrangement.spacedBy(6.dp)
-                ) {
-                    IconButton(
-                        onClick = onBack,
-                        modifier = Modifier.testTag("workload_back_button")
+                item {
+                    CollapsibleGlassSection(
+                        title = "Filters & Period",
+                        subtitle = "${periodMode.label} • $referenceDateIso",
+                        leadingIcon = Icons.Filled.Tune,
+                        initiallyExpanded = true
                     ) {
-                        Icon(Icons.AutoMirrored.Filled.ArrowBack, contentDescription = "Back")
-                    }
-                    Column(modifier = Modifier.weight(1f)) {
-                        Text(
-                            text = "Teacher Workload Report",
-                            style = MaterialTheme.typography.titleLarge,
-                            color = MaterialTheme.colorScheme.primary
-                        )
-                        Text(
-                            text = "Session ${uiState.filter.session} • ${rows.size} teacher(s) • Periods, Free & Substitutions",
-                            style = MaterialTheme.typography.bodySmall,
-                            color = MaterialTheme.colorScheme.onSurfaceVariant
-                        )
-                    }
-                }
+                        BoxWithConstraints(modifier = Modifier.fillMaxWidth()) {
+                            val tight = AdaptiveLayoutRules.isTightLayout(maxWidth, LocalDensity.current.fontScale)
+                            if (tight) {
+                                Column(verticalArrangement = Arrangement.spacedBy(spacing.xs)) {
+                                    if (schoolOptions.size > 2) {
+                                        CompactDropdownSelector(
+                                            label = "School Scope",
+                                            selectedValue = schoolOptions.firstOrNull { it.first == selectedSchoolDocId }?.second ?: "All Schools",
+                                            options = schoolOptions.map { it.second },
+                                            onSelect = { picked ->
+                                                selectedSchoolDocId = schoolOptions.firstOrNull { it.second == picked }?.first.orEmpty()
+                                            },
+                                            modifier = Modifier.fillMaxWidth(),
+                                            testTag = "workload_school_filter"
+                                        )
+                                    }
+                                    CompactDropdownSelector(
+                                        label = "Teacher",
+                                        selectedValue = teacherOptions.firstOrNull { it.first == selectedTeacherId }?.second ?: "All Teachers",
+                                        options = teacherOptions.map { it.second },
+                                        onSelect = { picked ->
+                                            selectedTeacherId = teacherOptions.firstOrNull { it.second == picked }?.first.orEmpty()
+                                        },
+                                        modifier = Modifier.fillMaxWidth(),
+                                        testTag = "workload_teacher_filter"
+                                    )
+                                }
+                            } else {
+                                Row(
+                                    modifier = Modifier.fillMaxWidth(),
+                                    horizontalArrangement = Arrangement.spacedBy(spacing.sm)
+                                ) {
+                                    if (schoolOptions.size > 2) {
+                                        Box(modifier = Modifier.weight(1f)) {
+                                            CompactDropdownSelector(
+                                                label = "School Scope",
+                                                selectedValue = schoolOptions.firstOrNull { it.first == selectedSchoolDocId }?.second ?: "All Schools",
+                                                options = schoolOptions.map { it.second },
+                                                onSelect = { picked ->
+                                                    selectedSchoolDocId = schoolOptions.firstOrNull { it.second == picked }?.first.orEmpty()
+                                                },
+                                                testTag = "workload_school_filter"
+                                            )
+                                        }
+                                    }
+                                    Box(modifier = Modifier.weight(1f)) {
+                                        CompactDropdownSelector(
+                                            label = "Teacher",
+                                            selectedValue = teacherOptions.firstOrNull { it.first == selectedTeacherId }?.second ?: "All Teachers",
+                                            options = teacherOptions.map { it.second },
+                                            onSelect = { picked ->
+                                                selectedTeacherId = teacherOptions.firstOrNull { it.second == picked }?.first.orEmpty()
+                                            },
+                                            testTag = "workload_teacher_filter"
+                                        )
+                                    }
+                                }
+                            }
+                        }
 
-                // Filters: School & Teacher
-                Row(
-                    modifier = Modifier.fillMaxWidth(),
-                    horizontalArrangement = Arrangement.spacedBy(8.dp)
-                ) {
-                    if (schoolOptions.size > 2) {
-                        Box(modifier = Modifier.weight(1f)) {
-                            CompactDropdownSelector(
-                                label = "School Scope",
-                                selectedValue = schoolOptions.firstOrNull { it.first == selectedSchoolDocId }?.second ?: "All Schools",
-                                options = schoolOptions.map { it.second },
-                                onSelect = { picked ->
-                                    selectedSchoolDocId = schoolOptions.firstOrNull { it.second == picked }?.first.orEmpty()
+                        FlowRow(
+                            modifier = Modifier.fillMaxWidth(),
+                            horizontalArrangement = Arrangement.spacedBy(spacing.xs),
+                            verticalArrangement = Arrangement.spacedBy(spacing.xs)
+                        ) {
+                            WorkloadReportPeriodMode.entries.forEach { mode ->
+                                GlassChip(
+                                    label = mode.label,
+                                    selected = periodMode == mode,
+                                    onClick = { periodMode = mode },
+                                    modifier = Modifier.testTag("workload_mode_${mode.name}")
+                                )
+                            }
+                        }
+
+                        Row(
+                            modifier = Modifier.fillMaxWidth(),
+                            verticalAlignment = Alignment.CenterVertically,
+                            horizontalArrangement = Arrangement.SpaceBetween
+                        ) {
+                            IconButton(
+                                onClick = {
+                                    val delta = if (periodMode == WorkloadReportPeriodMode.WEEK) -7 else -30
+                                    referenceDateIso = Phase6DateUtils.addDays(referenceDateIso, delta)
                                 },
-                                testTag = "workload_school_filter"
+                                modifier = Modifier
+                                    .minimumInteractiveComponentSize()
+                                    .testTag("workload_prev_period")
+                            ) {
+                                Icon(
+                                    Icons.AutoMirrored.Filled.KeyboardArrowLeft,
+                                    contentDescription = "Previous period",
+                                    tint = colors.primaryAccent
+                                )
+                            }
+                            Text(
+                                text = referenceDateIso,
+                                style = MaterialTheme.typography.titleSmall,
+                                fontWeight = FontWeight.Bold,
+                                color = colors.textPrimary
                             )
-                        }
-                    }
-                    Box(modifier = Modifier.weight(1f)) {
-                        CompactDropdownSelector(
-                            label = "Teacher",
-                            selectedValue = teacherOptions.firstOrNull { it.first == selectedTeacherId }?.second ?: "All Teachers",
-                            options = teacherOptions.map { it.second },
-                            onSelect = { picked ->
-                                selectedTeacherId = teacherOptions.firstOrNull { it.second == picked }?.first.orEmpty()
-                            },
-                            testTag = "workload_teacher_filter"
-                        )
-                    }
-                }
-
-                // Period Mode + Reference Date Stepper
-                Row(
-                    modifier = Modifier.fillMaxWidth(),
-                    verticalAlignment = Alignment.CenterVertically,
-                    horizontalArrangement = Arrangement.SpaceBetween
-                ) {
-                    Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
-                        WorkloadReportPeriodMode.entries.forEach { mode ->
-                            FilterChip(
-                                selected = periodMode == mode,
-                                onClick = { periodMode = mode },
-                                label = { Text(mode.label) },
-                                colors = FilterChipDefaults.filterChipColors(
-                                    selectedContainerColor = MaterialTheme.colorScheme.primary,
-                                    selectedLabelColor = MaterialTheme.colorScheme.onPrimary
-                                ),
-                                modifier = Modifier.testTag("workload_mode_${mode.name}")
-                            )
-                        }
-                    }
-                    Row(verticalAlignment = Alignment.CenterVertically) {
-                        IconButton(
-                            onClick = {
-                                val delta = if (periodMode == WorkloadReportPeriodMode.WEEK) -7 else -30
-                                referenceDateIso = Phase6DateUtils.addDays(referenceDateIso, delta)
-                            },
-                            modifier = Modifier.testTag("workload_prev_period")
-                        ) {
-                            Icon(Icons.AutoMirrored.Filled.KeyboardArrowLeft, contentDescription = "Previous period")
-                        }
-                        Text(
-                            text = referenceDateIso,
-                            style = MaterialTheme.typography.labelMedium,
-                            fontWeight = FontWeight.Bold
-                        )
-                        IconButton(
-                            onClick = {
-                                val delta = if (periodMode == WorkloadReportPeriodMode.WEEK) 7 else 30
-                                referenceDateIso = Phase6DateUtils.addDays(referenceDateIso, delta)
-                            },
-                            modifier = Modifier.testTag("workload_next_period")
-                        ) {
-                            Icon(Icons.AutoMirrored.Filled.KeyboardArrowRight, contentDescription = "Next period")
+                            IconButton(
+                                onClick = {
+                                    val delta = if (periodMode == WorkloadReportPeriodMode.WEEK) 7 else 30
+                                    referenceDateIso = Phase6DateUtils.addDays(referenceDateIso, delta)
+                                },
+                                modifier = Modifier
+                                    .minimumInteractiveComponentSize()
+                                    .testTag("workload_next_period")
+                            ) {
+                                Icon(
+                                    Icons.AutoMirrored.Filled.KeyboardArrowRight,
+                                    contentDescription = "Next period",
+                                    tint = colors.primaryAccent
+                                )
+                            }
                         }
                     }
                 }
 
-                // Export Actions Row: A4 PDF & CSV
-                Row(
-                    modifier = Modifier.fillMaxWidth(),
-                    horizontalArrangement = Arrangement.spacedBy(8.dp)
-                ) {
-                    Button(
-                        onClick = {
-                            viewModel.generateWorkloadReportPdf(
-                                referenceDateIso = referenceDateIso,
-                                periodMode = periodMode,
-                                schoolIdFilter = selectedSchoolDocId.ifBlank { null },
-                                teacherIdFilter = selectedTeacherId.ifBlank { null }
-                            )
-                        },
-                        enabled = rows.isNotEmpty(),
-                        modifier = Modifier
-                            .weight(1f)
-                            .heightIn(min = 48.dp)
-                            .testTag("workload_export_pdf_button")
-                    ) {
-                        Icon(Icons.Default.PictureAsPdf, contentDescription = null, modifier = Modifier.size(18.dp))
-                        Spacer(modifier = Modifier.width(6.dp))
-                        Text("Export A4 PDF")
+                if (rows.isEmpty()) {
+                    item {
+                        EmptyState(
+                            icon = AppIcons.Timetable,
+                            title = "No Matching Teachers",
+                            message = "No teachers match the selected filters yet. Add teachers or timetable periods to view workload."
+                        )
                     }
-                    OutlinedButton(
-                        onClick = {
-                            exportCsvLauncher.launch("Workload_Report_${referenceDateIso}.csv")
-                        },
-                        enabled = rows.isNotEmpty(),
-                        modifier = Modifier
-                            .weight(1f)
-                            .heightIn(min = 48.dp)
-                            .testTag("workload_export_csv_button")
-                    ) {
-                        Icon(Icons.Default.Download, contentDescription = null, modifier = Modifier.size(18.dp))
-                        Spacer(modifier = Modifier.width(6.dp))
-                        Text("Export CSV")
+                } else {
+                    items(rows, key = { it.teacherId }) { row ->
+                        WorkloadTeacherCard(
+                            row = row,
+                            periodMode = periodMode,
+                            schoolNamesByDocId = uiState.schoolNamesByDocId
+                        )
                     }
                 }
             }
-        }
 
-        LazyColumn(
-            modifier = Modifier
-                .fillMaxSize()
-                .testTag("workload_report_list"),
-            contentPadding = PaddingValues(16.dp),
-            verticalArrangement = Arrangement.spacedBy(10.dp)
-        ) {
-            if (rows.isEmpty()) {
-                item {
-                    Card(
-                        shape = RoundedCornerShape(14.dp),
-                        colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surface)
-                    ) {
-                        Text(
-                            text = "No teachers match the selected filters yet. Add teachers or timetable periods to view workload.",
-                            style = MaterialTheme.typography.bodyMedium,
-                            color = MaterialTheme.colorScheme.onSurfaceVariant,
-                            modifier = Modifier.padding(16.dp)
-                        )
+            StickyGlassActionBar(applyNavigationBarInsets = false) {
+                BoxWithConstraints(modifier = Modifier.fillMaxWidth()) {
+                    val tight = AdaptiveLayoutRules.isTightLayout(maxWidth, LocalDensity.current.fontScale)
+                    if (tight) {
+                        Column(verticalArrangement = Arrangement.spacedBy(spacing.xs)) {
+                            GlassButton(
+                                text = "Export A4 PDF",
+                                onClick = {
+                                    viewModel.generateWorkloadReportPdf(
+                                        referenceDateIso = referenceDateIso,
+                                        periodMode = periodMode,
+                                        schoolIdFilter = selectedSchoolDocId.ifBlank { null },
+                                        teacherIdFilter = selectedTeacherId.ifBlank { null }
+                                    )
+                                },
+                                enabled = rows.isNotEmpty(),
+                                leadingIcon = Icons.Filled.PictureAsPdf,
+                                variant = GlassButtonVariant.Primary,
+                                modifier = Modifier
+                                    .fillMaxWidth()
+                                    .testTag("workload_export_pdf_button")
+                            )
+                            GlassButton(
+                                text = "Export CSV",
+                                onClick = { exportCsvLauncher.launch("Workload_Report_${referenceDateIso}.csv") },
+                                enabled = rows.isNotEmpty(),
+                                leadingIcon = Icons.Filled.Download,
+                                variant = GlassButtonVariant.Secondary,
+                                modifier = Modifier
+                                    .fillMaxWidth()
+                                    .testTag("workload_export_csv_button")
+                            )
+                        }
+                    } else {
+                        Row(
+                            modifier = Modifier.fillMaxWidth(),
+                            horizontalArrangement = Arrangement.spacedBy(spacing.sm)
+                        ) {
+                            GlassButton(
+                                text = "Export A4 PDF",
+                                onClick = {
+                                    viewModel.generateWorkloadReportPdf(
+                                        referenceDateIso = referenceDateIso,
+                                        periodMode = periodMode,
+                                        schoolIdFilter = selectedSchoolDocId.ifBlank { null },
+                                        teacherIdFilter = selectedTeacherId.ifBlank { null }
+                                    )
+                                },
+                                enabled = rows.isNotEmpty(),
+                                leadingIcon = Icons.Filled.PictureAsPdf,
+                                variant = GlassButtonVariant.Primary,
+                                modifier = Modifier
+                                    .weight(1f)
+                                    .testTag("workload_export_pdf_button")
+                            )
+                            GlassButton(
+                                text = "Export CSV",
+                                onClick = { exportCsvLauncher.launch("Workload_Report_${referenceDateIso}.csv") },
+                                enabled = rows.isNotEmpty(),
+                                leadingIcon = Icons.Filled.Download,
+                                variant = GlassButtonVariant.Secondary,
+                                modifier = Modifier
+                                    .weight(1f)
+                                    .testTag("workload_export_csv_button")
+                            )
+                        }
                     }
-                }
-            } else {
-                items(rows, key = { it.teacherId }) { row ->
-                    WorkloadTeacherCard(
-                        row = row,
-                        periodMode = periodMode,
-                        schoolNamesByDocId = uiState.schoolNamesByDocId
-                    )
                 }
             }
         }
@@ -353,106 +404,123 @@ private fun WorkloadTeacherCard(
     periodMode: WorkloadReportPeriodMode,
     schoolNamesByDocId: Map<String, String>
 ) {
+    val colors = AppTheme.colors
+    val spacing = AppTheme.spacing
+    val radii = AppTheme.radii
     val totalLoad = if (periodMode == WorkloadReportPeriodMode.WEEK) row.totalLoadThisWeek else row.totalLoadThisMonth
-    Card(
-        shape = RoundedCornerShape(14.dp),
-        colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surface),
-        border = BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant),
+
+    GlassCard(
+        intensity = GlassIntensity.Regular,
         modifier = Modifier
             .fillMaxWidth()
             .testTag("workload_card_${row.teacherId}")
     ) {
-        Column(
-            modifier = Modifier.padding(14.dp),
-            verticalArrangement = Arrangement.spacedBy(8.dp)
+        Row(
+            modifier = Modifier.fillMaxWidth(),
+            verticalAlignment = Alignment.CenterVertically,
+            horizontalArrangement = Arrangement.SpaceBetween
         ) {
-            Row(
-                modifier = Modifier.fillMaxWidth(),
-                verticalAlignment = Alignment.CenterVertically,
-                horizontalArrangement = Arrangement.SpaceBetween
-            ) {
-                Column(modifier = Modifier.weight(1f)) {
+            Column(modifier = Modifier.weight(1f)) {
+                AdaptiveTitleText(
+                    text = row.teacherName + if (!row.active) " (Inactive)" else "",
+                    style = MaterialTheme.typography.titleSmall,
+                    fontWeight = FontWeight.Bold,
+                    color = colors.primaryAccent
+                )
+                if (row.schoolNames.isNotEmpty()) {
                     Text(
-                        text = row.teacherName + if (!row.active) " (Inactive)" else "",
-                        style = MaterialTheme.typography.titleSmall,
-                        fontWeight = FontWeight.Bold,
-                        color = MaterialTheme.colorScheme.primary
+                        text = row.schoolNames.joinToString(" • "),
+                        style = MaterialTheme.typography.bodySmall,
+                        color = colors.textSecondary,
+                        maxLines = 2,
+                        overflow = TextOverflow.Ellipsis
                     )
-                    if (row.schoolNames.isNotEmpty()) {
+                }
+            }
+            GlassSurface(
+                shape = RoundedCornerShape(radii.sm),
+                intensity = GlassIntensity.Subtle,
+                tintOverride = colors.secondaryContainer
+            ) {
+                Text(
+                    text = "Total: $totalLoad",
+                    style = MaterialTheme.typography.labelLarge,
+                    fontWeight = FontWeight.Bold,
+                    color = colors.onSecondaryContainer,
+                    maxLines = 1,
+                    modifier = Modifier.padding(horizontal = spacing.sm, vertical = 4.dp)
+                )
+            }
+        }
+
+        BoxWithConstraints(modifier = Modifier.fillMaxWidth()) {
+            val tight = AdaptiveLayoutRules.isTightLayout(maxWidth, LocalDensity.current.fontScale)
+            if (tight) {
+                Column(verticalArrangement = Arrangement.spacedBy(spacing.xs)) {
+                    Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(spacing.xs)) {
+                        WorkloadStatChip("Periods/wk", "${row.scheduledPeriodsPerWeek}/${row.maxWeeklyCapacity}", Modifier.weight(1f))
+                        WorkloadStatChip("Free/wk", "${row.freePeriodsPerWeek}", Modifier.weight(1f))
+                    }
+                    Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(spacing.xs)) {
+                        WorkloadStatChip("Subs Wk", "${row.substitutionsThisWeek}", Modifier.weight(1f))
+                        WorkloadStatChip("Subs Mo", "${row.substitutionsThisMonth}", Modifier.weight(1f))
+                    }
+                }
+            } else {
+                Row(
+                    modifier = Modifier.fillMaxWidth(),
+                    horizontalArrangement = Arrangement.spacedBy(spacing.xs)
+                ) {
+                    WorkloadStatChip("Periods/wk", "${row.scheduledPeriodsPerWeek}/${row.maxWeeklyCapacity}", Modifier.weight(1f))
+                    WorkloadStatChip("Free/wk", "${row.freePeriodsPerWeek}", Modifier.weight(1f))
+                    WorkloadStatChip("Subs Wk", "${row.substitutionsThisWeek}", Modifier.weight(1f))
+                    WorkloadStatChip("Subs Mo", "${row.substitutionsThisMonth}", Modifier.weight(1f))
+                }
+            }
+        }
+
+        if (row.schoolIds.size > 1) {
+            val perSchoolSummary = row.schoolIds.joinToString("  |  ") { schId ->
+                val sName = schoolNamesByDocId[schId] ?: schId
+                val p = row.perSchoolScheduledPeriods[schId] ?: 0
+                val sub = if (periodMode == WorkloadReportPeriodMode.WEEK) {
+                    row.perSchoolSubsWeek[schId] ?: 0
+                } else {
+                    row.perSchoolSubsMonth[schId] ?: 0
+                }
+                "$sName: ${p}p + ${sub} sub"
+            }
+            GlassSurface(
+                shape = RoundedCornerShape(radii.sm),
+                intensity = GlassIntensity.Subtle,
+                tintOverride = colors.secondaryContainer,
+                modifier = Modifier.fillMaxWidth()
+            ) {
+                Text(
+                    text = "Multi-school: $perSchoolSummary",
+                    style = MaterialTheme.typography.labelSmall,
+                    color = colors.onSecondaryContainer,
+                    modifier = Modifier.padding(horizontal = spacing.sm, vertical = 6.dp)
+                )
+            }
+        }
+
+        if (row.classSubjectBreakdown.isNotEmpty()) {
+            FlowRow(
+                horizontalArrangement = Arrangement.spacedBy(spacing.xs),
+                verticalArrangement = Arrangement.spacedBy(spacing.xs)
+            ) {
+                row.classSubjectBreakdown.forEach { item ->
+                    GlassSurface(
+                        shape = RoundedCornerShape(radii.sm),
+                        intensity = GlassIntensity.Subtle
+                    ) {
                         Text(
-                            text = row.schoolNames.joinToString(" • "),
-                            style = MaterialTheme.typography.bodySmall,
-                            color = MaterialTheme.colorScheme.onSurfaceVariant,
-                            maxLines = 2,
-                            overflow = TextOverflow.Ellipsis
+                            text = "${item.className}-${item.section} ${item.subjectName} (${item.periodsPerWeek})",
+                            style = MaterialTheme.typography.labelSmall,
+                            color = colors.textPrimary,
+                            modifier = Modifier.padding(horizontal = spacing.sm, vertical = 4.dp)
                         )
-                    }
-                }
-                Surface(
-                    shape = RoundedCornerShape(8.dp),
-                    color = MaterialTheme.colorScheme.primaryContainer
-                ) {
-                    Text(
-                        text = "Total: $totalLoad",
-                        style = MaterialTheme.typography.labelLarge,
-                        fontWeight = FontWeight.Bold,
-                        color = MaterialTheme.colorScheme.onPrimaryContainer,
-                        modifier = Modifier.padding(horizontal = 10.dp, vertical = 4.dp)
-                    )
-                }
-            }
-
-            Row(
-                modifier = Modifier.fillMaxWidth(),
-                horizontalArrangement = Arrangement.spacedBy(6.dp)
-            ) {
-                WorkloadStatChip("Periods/wk", "${row.scheduledPeriodsPerWeek}/${row.maxWeeklyCapacity}", Modifier.weight(1f))
-                WorkloadStatChip("Free/wk", "${row.freePeriodsPerWeek}", Modifier.weight(1f))
-                WorkloadStatChip("Subs Wk", "${row.substitutionsThisWeek}", Modifier.weight(1f))
-                WorkloadStatChip("Subs Mo", "${row.substitutionsThisMonth}", Modifier.weight(1f))
-            }
-
-            if (row.schoolIds.size > 1) {
-                val perSchoolSummary = row.schoolIds.joinToString("  |  ") { schId ->
-                    val sName = schoolNamesByDocId[schId] ?: schId
-                    val p = row.perSchoolScheduledPeriods[schId] ?: 0
-                    val sub = if (periodMode == WorkloadReportPeriodMode.WEEK) {
-                        row.perSchoolSubsWeek[schId] ?: 0
-                    } else {
-                        row.perSchoolSubsMonth[schId] ?: 0
-                    }
-                    "$sName: ${p}p + ${sub} sub"
-                }
-                Surface(
-                    shape = RoundedCornerShape(8.dp),
-                    color = MaterialTheme.colorScheme.secondaryContainer.copy(alpha = 0.6f),
-                    modifier = Modifier.fillMaxWidth()
-                ) {
-                    Text(
-                        text = "Multi-school: $perSchoolSummary",
-                        style = MaterialTheme.typography.labelSmall,
-                        color = MaterialTheme.colorScheme.onSecondaryContainer,
-                        modifier = Modifier.padding(horizontal = 10.dp, vertical = 6.dp)
-                    )
-                }
-            }
-
-            if (row.classSubjectBreakdown.isNotEmpty()) {
-                FlowRow(
-                    horizontalArrangement = Arrangement.spacedBy(6.dp),
-                    verticalArrangement = Arrangement.spacedBy(6.dp)
-                ) {
-                    row.classSubjectBreakdown.forEach { item ->
-                        Surface(
-                            shape = RoundedCornerShape(8.dp),
-                            color = MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.6f)
-                        ) {
-                            Text(
-                                text = "${item.className}-${item.section} ${item.subjectName} (${item.periodsPerWeek})",
-                                style = MaterialTheme.typography.labelSmall,
-                                modifier = Modifier.padding(horizontal = 8.dp, vertical = 4.dp)
-                            )
-                        }
                     }
                 }
             }
@@ -466,26 +534,32 @@ private fun WorkloadStatChip(
     value: String,
     modifier: Modifier = Modifier
 ) {
-    Surface(
-        shape = RoundedCornerShape(8.dp),
-        color = MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.55f),
+    val colors = AppTheme.colors
+    val radii = AppTheme.radii
+    GlassSurface(
+        shape = RoundedCornerShape(radii.sm),
+        intensity = GlassIntensity.Subtle,
         modifier = modifier
     ) {
         Column(
-            modifier = Modifier.padding(horizontal = 6.dp, vertical = 6.dp),
+            modifier = Modifier
+                .fillMaxWidth()
+                .padding(horizontal = 6.dp, vertical = 6.dp),
             horizontalAlignment = Alignment.CenterHorizontally
         ) {
             Text(
                 text = label,
                 style = MaterialTheme.typography.labelSmall,
-                color = MaterialTheme.colorScheme.onSurfaceVariant,
-                maxLines = 1
+                color = colors.textSecondary,
+                maxLines = 1,
+                softWrap = false,
+                overflow = TextOverflow.Ellipsis
             )
             Text(
                 text = value,
                 style = MaterialTheme.typography.labelLarge,
                 fontWeight = FontWeight.Bold,
-                color = MaterialTheme.colorScheme.onSurface,
+                color = colors.textPrimary,
                 maxLines = 1
             )
         }
@@ -506,6 +580,8 @@ fun TeacherAttendanceScreen(
 ) {
     BackHandler(onBack = onBack)
 
+    val colors = AppTheme.colors
+    val spacing = AppTheme.spacing
     val canEdit = uiState.canEdit(AppModule.TIMETABLE)
     val pdfState by viewModel.timetablePdfState.collectAsStateWithLifecycle()
 
@@ -561,101 +637,69 @@ fun TeacherAttendanceScreen(
         else uiState.buildMonthlyTeacherAttendance(selectedSchoolDocId, selectedYear, selectedMonth)
     }
 
-    Column(
-        modifier = modifier
-            .fillMaxSize()
-            .background(MaterialTheme.colorScheme.background)
-    ) {
-        Surface(color = MaterialTheme.colorScheme.surface, shadowElevation = 2.dp) {
-            Column(
-                modifier = Modifier.fillMaxWidth(),
-                verticalArrangement = Arrangement.spacedBy(6.dp)
-            ) {
-                Row(
+    GlassBackdropCanvas(modifier = modifier.fillMaxSize()) {
+        Column(modifier = Modifier.fillMaxSize()) {
+            GlassTopBar(
+                title = "Teacher Attendance",
+                subtitle = "${uiState.schoolNameByDocId(selectedSchoolDocId)} • ${if (canEdit) "Timetable edit access" else "View only"}",
+                onNavigationClick = onBack,
+                backTestTag = "teacher_att_back_button",
+                applyStatusBarInsets = false
+            )
+
+            if (uiState.activeSchools.size > 1) {
+                Box(
                     modifier = Modifier
                         .fillMaxWidth()
-                        .padding(horizontal = 8.dp, vertical = 6.dp),
-                    verticalAlignment = Alignment.CenterVertically
+                        .padding(horizontal = spacing.lg, vertical = spacing.xs)
                 ) {
-                    IconButton(
-                        onClick = onBack,
-                        modifier = Modifier.testTag("teacher_att_back_button")
-                    ) {
-                        Icon(Icons.AutoMirrored.Filled.ArrowBack, contentDescription = "Back")
-                    }
-                    Column(modifier = Modifier.weight(1f)) {
-                        Text(
-                            text = "Teacher Attendance",
-                            style = MaterialTheme.typography.titleLarge,
-                            color = MaterialTheme.colorScheme.primary
-                        )
-                        Text(
-                            text = "${uiState.schoolNameByDocId(selectedSchoolDocId)} • ${if (canEdit) "Timetable edit access" else "View only"}",
-                            style = MaterialTheme.typography.bodySmall,
-                            color = MaterialTheme.colorScheme.onSurfaceVariant,
-                            maxLines = 1,
-                            overflow = TextOverflow.Ellipsis
-                        )
-                    }
-                }
-
-                if (uiState.activeSchools.size > 1) {
-                    Box(modifier = Modifier.padding(horizontal = 12.dp)) {
-                        CompactDropdownSelector(
-                            label = "School",
-                            selectedValue = uiState.schoolNameByDocId(selectedSchoolDocId),
-                            options = uiState.activeSchools.map { it.name },
-                            onSelect = { picked ->
-                                uiState.activeSchools.firstOrNull { it.name == picked }?.let { s ->
-                                    uiState.schoolDocIdByLongId[s.id]?.let { selectedSchoolDocId = it }
-                                }
-                            },
-                            testTag = "teacher_att_school_picker"
-                        )
-                    }
-                }
-
-                TabRow(selectedTabIndex = selectedTab) {
-                    Tab(
-                        selected = selectedTab == 0,
-                        onClick = { selectedTab = 0 },
-                        text = { Text("Daily Sheet") },
-                        modifier = Modifier.testTag("teacher_att_tab_daily")
-                    )
-                    Tab(
-                        selected = selectedTab == 1,
-                        onClick = { selectedTab = 1 },
-                        text = { Text("Monthly Summary") },
-                        modifier = Modifier.testTag("teacher_att_tab_monthly")
+                    CompactDropdownSelector(
+                        label = "School",
+                        selectedValue = uiState.schoolNameByDocId(selectedSchoolDocId),
+                        options = uiState.activeSchools.map { it.name },
+                        onSelect = { picked ->
+                            uiState.activeSchools.firstOrNull { it.name == picked }?.let { s ->
+                                uiState.schoolDocIdByLongId[s.id]?.let { selectedSchoolDocId = it }
+                            }
+                        },
+                        testTag = "teacher_att_school_picker"
                     )
                 }
             }
-        }
 
-        if (selectedTab == 0) {
-            // DAILY SHEET
-            val presentCount = dailyRows.count { it.effectiveStatus == TeacherAttendanceStatus.PRESENT }
-            val halfDayCount = dailyRows.count { it.effectiveStatus == TeacherAttendanceStatus.HALF_DAY }
-            val leaveCount = dailyRows.count { it.effectiveStatus == TeacherAttendanceStatus.ON_LEAVE }
-            val absentCount = dailyRows.count { it.effectiveStatus == TeacherAttendanceStatus.ABSENT }
-
-            LazyColumn(
+            GlassScrollableTabStrip(
+                selectedTabIndex = selectedTab,
+                tabs = listOf(
+                    "Daily Sheet" to "teacher_att_tab_daily",
+                    "Monthly Summary" to "teacher_att_tab_monthly"
+                ),
+                onSelectTab = { selectedTab = it },
                 modifier = Modifier
-                    .fillMaxSize()
-                    .testTag("teacher_att_daily_list"),
-                contentPadding = PaddingValues(16.dp),
-                verticalArrangement = Arrangement.spacedBy(10.dp)
-            ) {
-                item {
-                    Card(
-                        shape = RoundedCornerShape(14.dp),
-                        colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surface),
-                        border = BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant)
-                    ) {
-                        Column(
-                            modifier = Modifier.padding(12.dp),
-                            verticalArrangement = Arrangement.spacedBy(8.dp)
-                        ) {
+                    .fillMaxWidth()
+                    .padding(horizontal = spacing.lg, vertical = spacing.xs)
+            )
+
+            if (selectedTab == 0) {
+                val presentCount = dailyRows.count { it.effectiveStatus == TeacherAttendanceStatus.PRESENT }
+                val halfDayCount = dailyRows.count { it.effectiveStatus == TeacherAttendanceStatus.HALF_DAY }
+                val leaveCount = dailyRows.count { it.effectiveStatus == TeacherAttendanceStatus.ON_LEAVE }
+                val absentCount = dailyRows.count { it.effectiveStatus == TeacherAttendanceStatus.ABSENT }
+
+                LazyColumn(
+                    modifier = Modifier
+                        .weight(1f)
+                        .fillMaxWidth()
+                        .testTag("teacher_att_daily_list"),
+                    contentPadding = PaddingValues(
+                        start = spacing.lg,
+                        end = spacing.lg,
+                        top = spacing.md,
+                        bottom = spacing.xl
+                    ),
+                    verticalArrangement = Arrangement.spacedBy(spacing.md)
+                ) {
+                    item {
+                        GlassCard(intensity = GlassIntensity.Regular) {
                             Row(
                                 modifier = Modifier.fillMaxWidth(),
                                 verticalAlignment = Alignment.CenterVertically,
@@ -663,219 +707,271 @@ fun TeacherAttendanceScreen(
                             ) {
                                 IconButton(
                                     onClick = { selectedDateIso = Phase6DateUtils.addDays(selectedDateIso, -1) },
-                                    modifier = Modifier.testTag("teacher_att_prev_day")
+                                    modifier = Modifier
+                                        .minimumInteractiveComponentSize()
+                                        .testTag("teacher_att_prev_day")
                                 ) {
-                                    Icon(Icons.AutoMirrored.Filled.KeyboardArrowLeft, contentDescription = "Previous day")
+                                    Icon(
+                                        Icons.AutoMirrored.Filled.KeyboardArrowLeft,
+                                        contentDescription = "Previous day",
+                                        tint = colors.primaryAccent
+                                    )
                                 }
-                                Column(horizontalAlignment = Alignment.CenterHorizontally) {
+                                Column(
+                                    horizontalAlignment = Alignment.CenterHorizontally,
+                                    modifier = Modifier.weight(1f)
+                                ) {
                                     val dow = Phase6DateUtils.dayOfWeekForDate(selectedDateIso)?.fullLabel.orEmpty()
-                                    Text(
+                                    AdaptiveTitleText(
                                         text = "$dow, $selectedDateIso",
                                         style = MaterialTheme.typography.titleSmall,
                                         fontWeight = FontWeight.Bold,
-                                        color = MaterialTheme.colorScheme.primary
+                                        color = colors.primaryAccent,
+                                        maxLines = 1
                                     )
-                                    TextButton(
+                                    GlassButton(
+                                        text = "Jump to Today",
                                         onClick = { selectedDateIso = Phase6DateUtils.todayIsoDate() },
-                                        modifier = Modifier.minimumInteractiveComponentSize()
-                                    ) {
-                                        Text("Jump to Today")
-                                    }
+                                        variant = GlassButtonVariant.Text
+                                    )
                                 }
                                 IconButton(
                                     onClick = { selectedDateIso = Phase6DateUtils.addDays(selectedDateIso, 1) },
-                                    modifier = Modifier.testTag("teacher_att_next_day")
+                                    modifier = Modifier
+                                        .minimumInteractiveComponentSize()
+                                        .testTag("teacher_att_next_day")
                                 ) {
-                                    Icon(Icons.AutoMirrored.Filled.KeyboardArrowRight, contentDescription = "Next day")
+                                    Icon(
+                                        Icons.AutoMirrored.Filled.KeyboardArrowRight,
+                                        contentDescription = "Next day",
+                                        tint = colors.primaryAccent
+                                    )
                                 }
                             }
 
-                            Row(
-                                modifier = Modifier.fillMaxWidth(),
-                                horizontalArrangement = Arrangement.spacedBy(6.dp)
-                            ) {
-                                AttendanceBadgeChip("Present: $presentCount", PassGreenContainer, PassGreen, Modifier.weight(1f))
-                                AttendanceBadgeChip("Half: $halfDayCount", AbsentAmberContainer, Color(0xFF4E2D00), Modifier.weight(1f))
-                                AttendanceBadgeChip("Leave: $leaveCount", MaterialTheme.colorScheme.secondaryContainer, MaterialTheme.colorScheme.onSecondaryContainer, Modifier.weight(1f))
-                                AttendanceBadgeChip("Absent: $absentCount", FailRedContainer, FailRed, Modifier.weight(1f))
+                            BoxWithConstraints(modifier = Modifier.fillMaxWidth()) {
+                                val tight = AdaptiveLayoutRules.isTightLayout(maxWidth, LocalDensity.current.fontScale)
+                                if (tight) {
+                                    Column(verticalArrangement = Arrangement.spacedBy(spacing.xs)) {
+                                        Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(spacing.xs)) {
+                                            AttendanceBadgeChip("Present: $presentCount", colors.positiveAmountContainer, colors.positiveAmount, Modifier.weight(1f))
+                                            AttendanceBadgeChip("Half: $halfDayCount", colors.warningMoneyDueContainer, colors.onWarningMoneyDue, Modifier.weight(1f))
+                                        }
+                                        Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(spacing.xs)) {
+                                            AttendanceBadgeChip("Leave: $leaveCount", colors.secondaryContainer, colors.onSecondaryContainer, Modifier.weight(1f))
+                                            AttendanceBadgeChip("Absent: $absentCount", colors.negativeAmountContainer, colors.negativeAmount, Modifier.weight(1f))
+                                        }
+                                    }
+                                } else {
+                                    Row(
+                                        modifier = Modifier.fillMaxWidth(),
+                                        horizontalArrangement = Arrangement.spacedBy(spacing.xs)
+                                    ) {
+                                        AttendanceBadgeChip("Present: $presentCount", colors.positiveAmountContainer, colors.positiveAmount, Modifier.weight(1f))
+                                        AttendanceBadgeChip("Half: $halfDayCount", colors.warningMoneyDueContainer, colors.onWarningMoneyDue, Modifier.weight(1f))
+                                        AttendanceBadgeChip("Leave: $leaveCount", colors.secondaryContainer, colors.onSecondaryContainer, Modifier.weight(1f))
+                                        AttendanceBadgeChip("Absent: $absentCount", colors.negativeAmountContainer, colors.negativeAmount, Modifier.weight(1f))
+                                    }
+                                }
                             }
                         }
                     }
-                }
 
-                if (dailyRows.isEmpty()) {
-                    item {
-                        Card(
-                            shape = RoundedCornerShape(14.dp),
-                            colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surface)
-                        ) {
-                            Text(
-                                text = "No active teachers assigned to this school yet.",
-                                style = MaterialTheme.typography.bodyMedium,
-                                color = MaterialTheme.colorScheme.onSurfaceVariant,
-                                modifier = Modifier.padding(16.dp)
+                    if (dailyRows.isEmpty()) {
+                        item {
+                            EmptyState(
+                                icon = AppIcons.Teacher,
+                                title = "No Active Teachers",
+                                message = "No active teachers assigned to this school yet."
+                            )
+                        }
+                    } else {
+                        items(dailyRows, key = { it.teacher.id }) { row ->
+                            DailyTeacherAttendanceCard(
+                                row = row,
+                                canEdit = canEdit,
+                                onSelectStatus = { newStatus ->
+                                    viewModel.saveTeacherAttendance(
+                                        schoolDocId = selectedSchoolDocId,
+                                        dateIso = selectedDateIso,
+                                        teacher = row.teacher,
+                                        status = newStatus,
+                                        linkedLeaveId = row.approvedLeave?.id.orEmpty()
+                                    )
+                                },
+                                onCreateLeaveAndOpenSubs = {
+                                    viewModel.markTeacherAbsentAndCreateLeave(
+                                        schoolDocId = selectedSchoolDocId,
+                                        dateIso = selectedDateIso,
+                                        teacher = row.teacher,
+                                        onReadyForSubstitutions = { date ->
+                                            onJumpToSubstitutionsForDate(date)
+                                        }
+                                    )
+                                },
+                                onOpenExistingSubs = {
+                                    onJumpToSubstitutionsForDate(selectedDateIso)
+                                }
                             )
                         }
                     }
-                } else {
-                    items(dailyRows, key = { it.teacher.id }) { row ->
-                        DailyTeacherAttendanceCard(
-                            row = row,
-                            canEdit = canEdit,
-                            onSelectStatus = { newStatus ->
-                                viewModel.saveTeacherAttendance(
-                                    schoolDocId = selectedSchoolDocId,
-                                    dateIso = selectedDateIso,
-                                    teacher = row.teacher,
-                                    status = newStatus,
-                                    linkedLeaveId = row.approvedLeave?.id.orEmpty()
-                                )
-                            },
-                            onCreateLeaveAndOpenSubs = {
-                                viewModel.markTeacherAbsentAndCreateLeave(
-                                    schoolDocId = selectedSchoolDocId,
-                                    dateIso = selectedDateIso,
-                                    teacher = row.teacher,
-                                    onReadyForSubstitutions = { date ->
-                                        onJumpToSubstitutionsForDate(date)
+                }
+            } else {
+                Column(modifier = Modifier.weight(1f).fillMaxWidth()) {
+                    LazyColumn(
+                        modifier = Modifier
+                            .weight(1f)
+                            .fillMaxWidth()
+                            .testTag("teacher_att_monthly_list"),
+                        contentPadding = PaddingValues(
+                            start = spacing.lg,
+                            end = spacing.lg,
+                            top = spacing.md,
+                            bottom = spacing.lg
+                        ),
+                        verticalArrangement = Arrangement.spacedBy(spacing.md)
+                    ) {
+                        item {
+                            GlassCard(intensity = GlassIntensity.Regular) {
+                                Row(
+                                    modifier = Modifier.fillMaxWidth(),
+                                    verticalAlignment = Alignment.CenterVertically,
+                                    horizontalArrangement = Arrangement.SpaceBetween
+                                ) {
+                                    IconButton(
+                                        onClick = {
+                                            if (selectedMonth == 1) {
+                                                selectedMonth = 12
+                                                selectedYear -= 1
+                                            } else {
+                                                selectedMonth -= 1
+                                            }
+                                        },
+                                        modifier = Modifier
+                                            .minimumInteractiveComponentSize()
+                                            .testTag("teacher_att_prev_month")
+                                    ) {
+                                        Icon(
+                                            Icons.AutoMirrored.Filled.KeyboardArrowLeft,
+                                            contentDescription = "Previous month",
+                                            tint = colors.primaryAccent
+                                        )
                                     }
+                                    Text(
+                                        text = monthLabel,
+                                        style = MaterialTheme.typography.titleMedium,
+                                        fontWeight = FontWeight.Bold,
+                                        color = colors.primaryAccent
+                                    )
+                                    IconButton(
+                                        onClick = {
+                                            if (selectedMonth == 12) {
+                                                selectedMonth = 1
+                                                selectedYear += 1
+                                            } else {
+                                                selectedMonth += 1
+                                            }
+                                        },
+                                        modifier = Modifier
+                                            .minimumInteractiveComponentSize()
+                                            .testTag("teacher_att_next_month")
+                                    ) {
+                                        Icon(
+                                            Icons.AutoMirrored.Filled.KeyboardArrowRight,
+                                            contentDescription = "Next month",
+                                            tint = colors.primaryAccent
+                                        )
+                                    }
+                                }
+                            }
+                        }
+
+                        if (monthlyRows.isEmpty()) {
+                            item {
+                                EmptyState(
+                                    icon = AppIcons.Teacher,
+                                    title = "No Monthly Summary",
+                                    message = "No active teachers found for $monthLabel."
+                                )
+                            }
+                        } else {
+                            items(monthlyRows, key = { it.teacherId }) { row ->
+                                GlassCard(intensity = GlassIntensity.Regular) {
+                                    Row(
+                                        modifier = Modifier.fillMaxWidth(),
+                                        verticalAlignment = Alignment.CenterVertically,
+                                        horizontalArrangement = Arrangement.SpaceBetween
+                                    ) {
+                                        AdaptiveTitleText(
+                                            text = row.teacherName,
+                                            style = MaterialTheme.typography.titleSmall,
+                                            fontWeight = FontWeight.Bold,
+                                            color = colors.primaryAccent,
+                                            modifier = Modifier.weight(1f)
+                                        )
+                                        val pctText = String.format(Locale.US, "%.1f%%", row.attendancePercent)
+                                        GlassSurface(
+                                            shape = RoundedCornerShape(AppTheme.radii.sm),
+                                            intensity = GlassIntensity.Subtle,
+                                            tintOverride = colors.secondaryContainer
+                                        ) {
+                                            Text(
+                                                text = pctText,
+                                                style = MaterialTheme.typography.labelLarge,
+                                                fontWeight = FontWeight.Bold,
+                                                color = colors.onSecondaryContainer,
+                                                modifier = Modifier.padding(horizontal = spacing.sm, vertical = 4.dp)
+                                            )
+                                        }
+                                    }
+                                    BoxWithConstraints(modifier = Modifier.fillMaxWidth()) {
+                                        val tight = AdaptiveLayoutRules.isTightLayout(maxWidth, LocalDensity.current.fontScale)
+                                        if (tight) {
+                                            Column(verticalArrangement = Arrangement.spacedBy(spacing.xs)) {
+                                                Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(spacing.xs)) {
+                                                    WorkloadStatChip("Present", "${row.presentDays}", Modifier.weight(1f))
+                                                    WorkloadStatChip("Half-Day", "${row.halfDays}", Modifier.weight(1f))
+                                                }
+                                                Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(spacing.xs)) {
+                                                    WorkloadStatChip("Leave", "${row.onLeaveDays}", Modifier.weight(1f))
+                                                    WorkloadStatChip("Absent", "${row.absentDays}", Modifier.weight(1f))
+                                                }
+                                            }
+                                        } else {
+                                            Row(
+                                                modifier = Modifier.fillMaxWidth(),
+                                                horizontalArrangement = Arrangement.spacedBy(spacing.xs)
+                                            ) {
+                                                WorkloadStatChip("Present", "${row.presentDays}", Modifier.weight(1f))
+                                                WorkloadStatChip("Half-Day", "${row.halfDays}", Modifier.weight(1f))
+                                                WorkloadStatChip("Leave", "${row.onLeaveDays}", Modifier.weight(1f))
+                                                WorkloadStatChip("Absent", "${row.absentDays}", Modifier.weight(1f))
+                                            }
+                                        }
+                                    }
+                                }
+                            }
+                        }
+                    }
+
+                    StickyGlassActionBar(applyNavigationBarInsets = false) {
+                        GlassButton(
+                            text = "Export Monthly Attendance A4 PDF",
+                            onClick = {
+                                viewModel.generateMonthlyTeacherAttendancePdf(
+                                    schoolDocId = selectedSchoolDocId,
+                                    year = selectedYear,
+                                    month1Based = selectedMonth,
+                                    monthLabel = monthLabel
                                 )
                             },
-                            onOpenExistingSubs = {
-                                onJumpToSubstitutionsForDate(selectedDateIso)
-                            }
+                            enabled = monthlyRows.isNotEmpty(),
+                            leadingIcon = Icons.Filled.PictureAsPdf,
+                            variant = GlassButtonVariant.Primary,
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .testTag("teacher_att_export_pdf_button")
                         )
-                    }
-                }
-            }
-        } else {
-            // MONTHLY SUMMARY
-            LazyColumn(
-                modifier = Modifier
-                    .fillMaxSize()
-                    .testTag("teacher_att_monthly_list"),
-                contentPadding = PaddingValues(16.dp),
-                verticalArrangement = Arrangement.spacedBy(10.dp)
-            ) {
-                item {
-                    Card(
-                        shape = RoundedCornerShape(14.dp),
-                        colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surface),
-                        border = BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant)
-                    ) {
-                        Column(
-                            modifier = Modifier.padding(12.dp),
-                            verticalArrangement = Arrangement.spacedBy(10.dp)
-                        ) {
-                            Row(
-                                modifier = Modifier.fillMaxWidth(),
-                                verticalAlignment = Alignment.CenterVertically,
-                                horizontalArrangement = Arrangement.SpaceBetween
-                            ) {
-                                IconButton(
-                                    onClick = {
-                                        if (selectedMonth == 1) {
-                                            selectedMonth = 12
-                                            selectedYear -= 1
-                                        } else {
-                                            selectedMonth -= 1
-                                        }
-                                    },
-                                    modifier = Modifier.testTag("teacher_att_prev_month")
-                                ) {
-                                    Icon(Icons.AutoMirrored.Filled.KeyboardArrowLeft, contentDescription = "Previous month")
-                                }
-                                Text(
-                                    text = monthLabel,
-                                    style = MaterialTheme.typography.titleMedium,
-                                    fontWeight = FontWeight.Bold,
-                                    color = MaterialTheme.colorScheme.primary
-                                )
-                                IconButton(
-                                    onClick = {
-                                        if (selectedMonth == 12) {
-                                            selectedMonth = 1
-                                            selectedYear += 1
-                                        } else {
-                                            selectedMonth += 1
-                                        }
-                                    },
-                                    modifier = Modifier.testTag("teacher_att_next_month")
-                                ) {
-                                    Icon(Icons.AutoMirrored.Filled.KeyboardArrowRight, contentDescription = "Next month")
-                                }
-                            }
-
-                            Button(
-                                onClick = {
-                                    viewModel.generateMonthlyTeacherAttendancePdf(
-                                        schoolDocId = selectedSchoolDocId,
-                                        year = selectedYear,
-                                        month1Based = selectedMonth,
-                                        monthLabel = monthLabel
-                                    )
-                                },
-                                enabled = monthlyRows.isNotEmpty(),
-                                modifier = Modifier
-                                    .fillMaxWidth()
-                                    .heightIn(min = 48.dp)
-                                    .testTag("teacher_att_export_pdf_button")
-                            ) {
-                                Icon(Icons.Default.PictureAsPdf, contentDescription = null, modifier = Modifier.size(18.dp))
-                                Spacer(modifier = Modifier.width(6.dp))
-                                Text("Export Monthly Attendance A4 PDF")
-                            }
-                        }
-                    }
-                }
-
-                items(monthlyRows, key = { it.teacherId }) { row ->
-                    Card(
-                        shape = RoundedCornerShape(14.dp),
-                        colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surface),
-                        border = BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant),
-                        modifier = Modifier.fillMaxWidth()
-                    ) {
-                        Column(
-                            modifier = Modifier.padding(14.dp),
-                            verticalArrangement = Arrangement.spacedBy(8.dp)
-                        ) {
-                            Row(
-                                modifier = Modifier.fillMaxWidth(),
-                                verticalAlignment = Alignment.CenterVertically,
-                                horizontalArrangement = Arrangement.SpaceBetween
-                            ) {
-                                Text(
-                                    text = row.teacherName,
-                                    style = MaterialTheme.typography.titleSmall,
-                                    fontWeight = FontWeight.Bold,
-                                    color = MaterialTheme.colorScheme.primary,
-                                    modifier = Modifier.weight(1f)
-                                )
-                                val pctText = String.format(Locale.US, "%.1f%%", row.attendancePercent)
-                                Surface(
-                                    shape = RoundedCornerShape(8.dp),
-                                    color = MaterialTheme.colorScheme.primaryContainer
-                                ) {
-                                    Text(
-                                        text = pctText,
-                                        style = MaterialTheme.typography.labelLarge,
-                                        fontWeight = FontWeight.Bold,
-                                        color = MaterialTheme.colorScheme.onPrimaryContainer,
-                                        modifier = Modifier.padding(horizontal = 8.dp, vertical = 4.dp)
-                                    )
-                                }
-                            }
-                            Row(
-                                modifier = Modifier.fillMaxWidth(),
-                                horizontalArrangement = Arrangement.spacedBy(6.dp)
-                            ) {
-                                WorkloadStatChip("Present", "${row.presentDays}", Modifier.weight(1f))
-                                WorkloadStatChip("Half-Day", "${row.halfDays}", Modifier.weight(1f))
-                                WorkloadStatChip("Leave", "${row.onLeaveDays}", Modifier.weight(1f))
-                                WorkloadStatChip("Absent", "${row.absentDays}", Modifier.weight(1f))
-                            }
-                        }
                     }
                 }
             }
@@ -892,146 +988,120 @@ fun TeacherAttendanceScreen(
     }
 }
 
+@OptIn(ExperimentalLayoutApi::class)
 @Composable
-private fun DailyTeacherAttendanceCard(
+internal fun DailyTeacherAttendanceCard(
     row: TeacherDailyAttendanceRow,
     canEdit: Boolean,
     onSelectStatus: (TeacherAttendanceStatus) -> Unit,
     onCreateLeaveAndOpenSubs: () -> Unit,
     onOpenExistingSubs: () -> Unit
 ) {
+    val colors = AppTheme.colors
+    val spacing = AppTheme.spacing
+    val radii = AppTheme.radii
     val statuses = listOf(
         TeacherAttendanceStatus.PRESENT,
         TeacherAttendanceStatus.HALF_DAY,
         TeacherAttendanceStatus.ON_LEAVE,
         TeacherAttendanceStatus.ABSENT
     )
-    Card(
-        shape = RoundedCornerShape(14.dp),
-        colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surface),
-        border = BorderStroke(
-            width = if (row.effectiveStatus == TeacherAttendanceStatus.ABSENT) 1.5.dp else 1.dp,
-            color = if (row.effectiveStatus == TeacherAttendanceStatus.ABSENT) FailRed.copy(alpha = 0.6f) else MaterialTheme.colorScheme.outlineVariant
-        ),
+    GlassCard(
+        intensity = GlassIntensity.Regular,
+        borderOverride = if (row.effectiveStatus == TeacherAttendanceStatus.ABSENT) {
+            BorderStroke(1.5.dp, colors.negativeAmount.copy(alpha = 0.6f))
+        } else null,
         modifier = Modifier
             .fillMaxWidth()
             .testTag("att_row_${row.teacher.id}")
     ) {
-        Column(
-            modifier = Modifier.padding(14.dp),
-            verticalArrangement = Arrangement.spacedBy(8.dp)
+        Row(
+            modifier = Modifier.fillMaxWidth(),
+            verticalAlignment = Alignment.CenterVertically,
+            horizontalArrangement = Arrangement.SpaceBetween
         ) {
-            Row(
-                modifier = Modifier.fillMaxWidth(),
-                verticalAlignment = Alignment.CenterVertically,
-                horizontalArrangement = Arrangement.SpaceBetween
-            ) {
-                Column(modifier = Modifier.weight(1f)) {
+            Column(modifier = Modifier.weight(1f)) {
+                Text(
+                    text = row.teacher.name,
+                    style = MaterialTheme.typography.titleSmall,
+                    fontWeight = FontWeight.Bold,
+                    color = colors.textPrimary
+                )
+                if (row.isAutoFromApprovedLeave && row.approvedLeave != null) {
                     Text(
-                        text = row.teacher.name,
-                        style = MaterialTheme.typography.titleSmall,
-                        fontWeight = FontWeight.Bold,
-                        color = MaterialTheme.colorScheme.onSurface
+                        text = "Auto from approved leave (${row.approvedLeave.reasonType.label})",
+                        style = MaterialTheme.typography.labelSmall,
+                        color = colors.secondaryAccent,
+                        fontWeight = FontWeight.SemiBold
                     )
-                    if (row.isAutoFromApprovedLeave && row.approvedLeave != null) {
-                        Text(
-                            text = "Auto from approved leave (${row.approvedLeave.reasonType.label})",
-                            style = MaterialTheme.typography.labelSmall,
-                            color = MaterialTheme.colorScheme.secondary,
-                            fontWeight = FontWeight.SemiBold
-                        )
-                    }
                 }
-                Surface(
-                    shape = RoundedCornerShape(8.dp),
+            }
+            Surface(
+                shape = RoundedCornerShape(radii.sm),
+                color = when (row.effectiveStatus) {
+                    TeacherAttendanceStatus.PRESENT -> colors.positiveAmountContainer
+                    TeacherAttendanceStatus.HALF_DAY -> colors.warningMoneyDueContainer
+                    TeacherAttendanceStatus.ON_LEAVE -> colors.secondaryContainer
+                    TeacherAttendanceStatus.ABSENT -> colors.negativeAmountContainer
+                    TeacherAttendanceStatus.UNMARKED -> colors.solidSubtleSurface
+                }
+            ) {
+                Text(
+                    text = row.effectiveStatus.label,
+                    style = MaterialTheme.typography.labelMedium,
+                    fontWeight = FontWeight.Bold,
                     color = when (row.effectiveStatus) {
-                        TeacherAttendanceStatus.PRESENT -> PassGreenContainer
-                        TeacherAttendanceStatus.HALF_DAY -> AbsentAmberContainer
-                        TeacherAttendanceStatus.ON_LEAVE -> MaterialTheme.colorScheme.secondaryContainer
-                        TeacherAttendanceStatus.ABSENT -> FailRedContainer
-                        TeacherAttendanceStatus.UNMARKED -> MaterialTheme.colorScheme.surfaceVariant
-                    }
-                ) {
-                    Text(
-                        text = row.effectiveStatus.label,
-                        style = MaterialTheme.typography.labelMedium,
-                        fontWeight = FontWeight.Bold,
-                        color = when (row.effectiveStatus) {
-                            TeacherAttendanceStatus.PRESENT -> PassGreen
-                            TeacherAttendanceStatus.HALF_DAY -> Color(0xFF4E2D00)
-                            TeacherAttendanceStatus.ON_LEAVE -> MaterialTheme.colorScheme.onSecondaryContainer
-                            TeacherAttendanceStatus.ABSENT -> FailRed
-                            TeacherAttendanceStatus.UNMARKED -> MaterialTheme.colorScheme.onSurfaceVariant
-                        },
-                        modifier = Modifier.padding(horizontal = 8.dp, vertical = 4.dp)
-                    )
-                }
+                        TeacherAttendanceStatus.PRESENT -> colors.positiveAmount
+                        TeacherAttendanceStatus.HALF_DAY -> colors.onWarningMoneyDue
+                        TeacherAttendanceStatus.ON_LEAVE -> colors.onSecondaryContainer
+                        TeacherAttendanceStatus.ABSENT -> colors.negativeAmount
+                        TeacherAttendanceStatus.UNMARKED -> colors.textSecondary
+                    },
+                    modifier = Modifier.padding(horizontal = spacing.sm, vertical = 4.dp)
+                )
             }
+        }
 
-            Row(
-                modifier = Modifier.fillMaxWidth(),
-                horizontalArrangement = Arrangement.spacedBy(6.dp)
-            ) {
-                statuses.forEach { st ->
-                    val selected = row.effectiveStatus == st
-                    val selectedBg = when (st) {
-                        TeacherAttendanceStatus.PRESENT -> PassGreen
-                        TeacherAttendanceStatus.HALF_DAY -> AbsentAmber
-                        TeacherAttendanceStatus.ON_LEAVE -> MaterialTheme.colorScheme.secondary
-                        TeacherAttendanceStatus.ABSENT -> FailRed
-                        TeacherAttendanceStatus.UNMARKED -> MaterialTheme.colorScheme.surfaceVariant
-                    }
-                    FilterChip(
-                        selected = selected,
-                        onClick = { if (canEdit) onSelectStatus(st) },
-                        enabled = canEdit,
-                        label = {
-                            Text(
-                                text = st.shortCode,
-                                fontWeight = FontWeight.Bold,
-                                maxLines = 1
-                            )
-                        },
-                        colors = FilterChipDefaults.filterChipColors(
-                            selectedContainerColor = selectedBg,
-                            selectedLabelColor = Color.White
-                        ),
-                        modifier = Modifier
-                            .weight(1f)
-                            .heightIn(min = 48.dp)
-                            .testTag("att_btn_${row.teacher.id}_${st.wireValue}")
-                    )
-                }
+        FlowRow(
+            modifier = Modifier.fillMaxWidth(),
+            horizontalArrangement = Arrangement.spacedBy(spacing.xs),
+            verticalArrangement = Arrangement.spacedBy(spacing.xs)
+        ) {
+            statuses.forEach { st ->
+                val selected = row.effectiveStatus == st
+                GlassChip(
+                    label = st.shortCode,
+                    selected = selected,
+                    isWarning = st == TeacherAttendanceStatus.ABSENT && selected,
+                    onClick = { if (canEdit) onSelectStatus(st) },
+                    modifier = Modifier.testTag("att_btn_${row.teacher.id}_${st.wireValue}")
+                )
             }
+        }
 
-            if (row.effectiveStatus == TeacherAttendanceStatus.ABSENT && canEdit) {
-                HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant)
-                if (row.approvedLeave == null) {
-                    Button(
-                        onClick = onCreateLeaveAndOpenSubs,
-                        colors = ButtonDefaults.buttonColors(containerColor = AbsentAmber),
-                        modifier = Modifier
-                            .fillMaxWidth()
-                            .heightIn(min = 48.dp)
-                            .testTag("att_create_leave_subs_${row.teacher.id}")
-                    ) {
-                        Icon(Icons.Default.EventBusy, contentDescription = null, modifier = Modifier.size(18.dp))
-                        Spacer(modifier = Modifier.width(6.dp))
-                        Text("Create Approved Leave & Open Substitutions")
-                    }
-                } else {
-                    OutlinedButton(
-                        onClick = onOpenExistingSubs,
-                        modifier = Modifier
-                            .fillMaxWidth()
-                            .heightIn(min = 48.dp)
-                            .testTag("att_open_subs_${row.teacher.id}")
-                    ) {
-                        Icon(Icons.Default.SwapHoriz, contentDescription = null, modifier = Modifier.size(18.dp))
-                        Spacer(modifier = Modifier.width(6.dp))
-                        Text("Open Substitutions for ${row.date}")
-                    }
-                }
+        if (row.effectiveStatus == TeacherAttendanceStatus.ABSENT && canEdit) {
+            HorizontalDivider(color = colors.solidBorder.copy(alpha = 0.5f))
+            if (row.approvedLeave == null) {
+                GlassButton(
+                    text = "Create Approved Leave & Open Subs",
+                    onClick = onCreateLeaveAndOpenSubs,
+                    leadingIcon = Icons.Filled.EventBusy,
+                    variant = GlassButtonVariant.Primary,
+                    isDestructive = true,
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .testTag("att_create_leave_subs_${row.teacher.id}")
+                )
+            } else {
+                GlassButton(
+                    text = "Open Substitutions for ${row.date}",
+                    onClick = onOpenExistingSubs,
+                    leadingIcon = Icons.Filled.SwapHoriz,
+                    variant = GlassButtonVariant.Secondary,
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .testTag("att_open_subs_${row.teacher.id}")
+                )
             }
         }
     }
@@ -1044,9 +1114,10 @@ private fun AttendanceBadgeChip(
     content: Color,
     modifier: Modifier = Modifier
 ) {
-    Surface(
-        shape = RoundedCornerShape(8.dp),
-        color = container,
+    GlassSurface(
+        shape = RoundedCornerShape(AppTheme.radii.sm),
+        intensity = GlassIntensity.Subtle,
+        tintOverride = container,
         modifier = modifier
     ) {
         Text(
@@ -1055,6 +1126,7 @@ private fun AttendanceBadgeChip(
             fontWeight = FontWeight.Bold,
             color = content,
             maxLines = 1,
+            softWrap = false,
             overflow = TextOverflow.Ellipsis,
             modifier = Modifier.padding(horizontal = 6.dp, vertical = 6.dp)
         )

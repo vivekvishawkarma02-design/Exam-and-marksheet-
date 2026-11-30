@@ -1,9 +1,11 @@
 package com.example.ui
 
 import android.content.Intent
+import androidx.activity.compose.BackHandler
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.ExperimentalLayoutApi
 import androidx.compose.foundation.layout.FlowRow
@@ -19,52 +21,38 @@ import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
-import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.text.KeyboardOptions
-import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.automirrored.filled.ArrowBack
-import androidx.compose.material.icons.filled.AccountBalanceWallet
+import androidx.compose.material.icons.automirrored.filled.KeyboardArrowLeft
+import androidx.compose.material.icons.automirrored.filled.KeyboardArrowRight
 import androidx.compose.material.icons.filled.Add
-import androidx.compose.material.icons.filled.CheckCircle
-import androidx.compose.material.icons.filled.ChevronLeft
-import androidx.compose.material.icons.filled.ChevronRight
 import androidx.compose.material.icons.filled.Delete
 import androidx.compose.material.icons.filled.Edit
+import androidx.compose.material.icons.filled.History
 import androidx.compose.material.icons.filled.Lock
 import androidx.compose.material.icons.filled.LockOpen
 import androidx.compose.material.icons.filled.Payments
-import androidx.compose.material.icons.filled.PersonAdd
 import androidx.compose.material.icons.filled.PictureAsPdf
-import androidx.compose.material.icons.filled.Refresh
+import androidx.compose.material.icons.filled.Save
 import androidx.compose.material.icons.filled.Share
 import androidx.compose.material.icons.filled.Sync
 import androidx.compose.material.icons.filled.Tune
-import androidx.compose.material3.AlertDialog
-import androidx.compose.material3.Button
-import androidx.compose.material3.Card
-import androidx.compose.material3.CardDefaults
 import androidx.compose.material3.Checkbox
 import androidx.compose.material3.ExperimentalMaterial3Api
-import androidx.compose.material3.FilterChip
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.LinearProgressIndicator
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.OutlinedButton
-import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.PrimaryScrollableTabRow
-import androidx.compose.material3.Scaffold
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Switch
 import androidx.compose.material3.Tab
 import androidx.compose.material3.Text
-import androidx.compose.material3.TextButton
-import androidx.compose.material3.TopAppBar
 import androidx.compose.material3.minimumInteractiveComponentSize
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateListOf
@@ -73,13 +61,17 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.core.content.FileProvider
+import com.example.domain.AuthorDisplayHelper
+import com.example.domain.EntityLookup
 import com.example.domain.PaymentMode
 import com.example.domain.Phase6DateUtils
 import com.example.domain.SalaryAdvanceStatus
@@ -92,14 +84,25 @@ import com.example.domain.SalaryRuleConfig
 import com.example.domain.SalarySlipPageSize
 import com.example.domain.StaffSalaryAdvanceRecord
 import com.example.domain.StaffSalaryProfileRecord
-import com.example.ui.theme.AbsentAmber
-import com.example.ui.theme.AbsentAmberContainer
-import com.example.ui.theme.FailRed
-import com.example.ui.theme.FailRedContainer
-import com.example.ui.theme.PassGreen
-import androidx.compose.runtime.LaunchedEffect
-import com.example.domain.EntityLookup
-import com.example.ui.theme.PassGreenContainer
+import com.example.ui.designsystem.AdaptiveLayoutRules
+import com.example.ui.designsystem.AdaptiveTitleText
+import com.example.ui.designsystem.AppIcons
+import com.example.ui.designsystem.CollapsibleGlassSection
+import com.example.ui.designsystem.EmptyState
+import com.example.ui.designsystem.GlassBackdropCanvas
+import com.example.ui.designsystem.GlassButton
+import com.example.ui.designsystem.GlassButtonVariant
+import com.example.ui.designsystem.GlassCard
+import com.example.ui.designsystem.GlassChip
+import com.example.ui.designsystem.GlassDialog
+import com.example.ui.designsystem.GlassIntensity
+import com.example.ui.designsystem.GlassSurface
+import com.example.ui.designsystem.GlassTextField
+import com.example.ui.designsystem.GlassTopBar
+import com.example.ui.designsystem.KeyNumberSummaryCard
+import com.example.ui.designsystem.StickyGlassActionBar
+import com.example.ui.designsystem.SummaryDetailMetric
+import com.example.ui.theme.AppTheme
 import java.util.Locale
 
 @OptIn(ExperimentalMaterial3Api::class, ExperimentalLayoutApi::class)
@@ -111,7 +114,12 @@ fun Phase12SalaryScreen(
     onInitialJumpConsumed: () -> Unit = {},
     onBack: () -> Unit
 ) {
+    BackHandler(onBack = onBack)
+
     val context = LocalContext.current
+    val colors = AppTheme.colors
+    val spacing = AppTheme.spacing
+    val glass = AppTheme.glass
     val isHindi = uiState.phase10HindiLabels
     val schoolDocId = uiState.activeSchoolDocId
     val canView = uiState.canViewSalary
@@ -160,225 +168,238 @@ fun Phase12SalaryScreen(
     var showLockMonthDialog by remember { mutableStateOf(false) }
     var showComputeLockedMonthDialog by remember { mutableStateOf(false) }
 
-    Scaffold(
-        topBar = {
-            TopAppBar(
-                title = {
-                    Column {
-                        Text(
-                            text = p10Label(isHindi, "स्टाफ वेतन (Staff Salary)", "Staff Salary"),
-                            style = MaterialTheme.typography.titleMedium,
-                            fontWeight = FontWeight.Bold,
-                            maxLines = 1,
-                            overflow = TextOverflow.Ellipsis
-                        )
-                        Text(
-                            text = p10Label(
-                                isHindi,
-                                "${uiState.activeSchool.name} • गोपनीय (Owner / अधिकृत एडमिन)",
-                                "${uiState.activeSchool.name} • Sensitive Access"
-                            ),
-                            style = MaterialTheme.typography.bodySmall,
-                            color = MaterialTheme.colorScheme.onSurfaceVariant,
-                            maxLines = 1,
-                            overflow = TextOverflow.Ellipsis
-                        )
-                    }
-                },
-                navigationIcon = {
-                    IconButton(
-                        onClick = onBack,
-                        modifier = Modifier
-                            .minimumInteractiveComponentSize()
-                            .testTag("salary_back_button")
-                    ) {
-                        Icon(Icons.AutoMirrored.Filled.ArrowBack, contentDescription = "Back")
-                    }
-                },
+    GlassBackdropCanvas(
+        modifier = Modifier
+            .fillMaxSize()
+            .testTag("salary_screen")
+    ) {
+        Column(modifier = Modifier.fillMaxSize()) {
+            GlassTopBar(
+                title = p10Label(isHindi, "स्टाफ वेतन (Staff Salary)", "Staff Salary"),
+                subtitle = p10Label(
+                    isHindi,
+                    "${uiState.activeSchool.name} • गोपनीय (Owner / अधिकृत एडमिन)",
+                    "${uiState.activeSchool.name} • Sensitive Access"
+                ),
+                onNavigationClick = onBack,
+                navigationContentDescription = "Back",
+                backTestTag = "salary_back_button",
+                applyStatusBarInsets = false,
                 actions = {
                     Phase10LanguageToggleChip(
                         isHindi = isHindi,
                         onToggle = { viewModel.togglePhase10HindiLabels() },
-                        modifier = Modifier.padding(end = 8.dp)
+                        modifier = Modifier.padding(end = spacing.xs)
                     )
                 }
             )
-        }
-    ) { innerPadding ->
-        if (!canView) {
-            Box(
-                modifier = Modifier
-                    .fillMaxSize()
-                    .padding(innerPadding)
-                    .padding(24.dp),
-                contentAlignment = Alignment.Center
-            ) {
-                Text(
-                    text = p10Label(
-                        isHindi,
-                        "वेतन मॉड्यूल गोपनीय है। केवल Owner या Owner द्वारा अनुमति प्राप्त एडमिन इसे देख सकते हैं।",
-                        "Salary data is restricted. Only the Owner or an explicitly granted Admin has access."
-                    ),
-                    style = MaterialTheme.typography.bodyLarge
-                )
-            }
-            return@Scaffold
-        }
 
-        Column(
-            modifier = Modifier
-                .fillMaxSize()
-                .padding(innerPadding)
-        ) {
-            PrimaryScrollableTabRow(selectedTabIndex = selectedTab) {
-                Tab(
-                    selected = selectedTab == 0,
-                    onClick = { selectedTab = 0 },
-                    text = {
-                        Text(
-                            p10Label(
-                                isHindi,
-                                "मासिक वेतन (${monthlyRecordsForMonth.size})",
-                                "Monthly Sheet (${monthlyRecordsForMonth.size})"
-                            )
+            if (!canView) {
+                Box(
+                    modifier = Modifier
+                        .fillMaxSize()
+                        .padding(spacing.lg),
+                    contentAlignment = Alignment.Center
+                ) {
+                    EmptyState(
+                        icon = AppIcons.Salary,
+                        title = p10Label(isHindi, "गोपनीय पहुँच", "Restricted Module"),
+                        message = p10Label(
+                            isHindi,
+                            "वेतन मॉड्यूल गोपनीय है। केवल Owner या Owner द्वारा अनुमति प्राप्त एडमिन इसे देख सकते हैं।",
+                            "Salary data is restricted. Only the Owner or an explicitly granted Admin has access."
                         )
-                    },
-                    modifier = Modifier
-                        .heightIn(min = 48.dp)
-                        .testTag("salary_tab_monthly")
-                )
-                Tab(
-                    selected = selectedTab == 1,
-                    onClick = { selectedTab = 1 },
-                    text = {
-                        Text(
-                            p10Label(
-                                isHindi,
-                                "स्टाफ सेटअप (${profilesForSchool.size})",
-                                "Staff Setup (${profilesForSchool.size})"
-                            )
-                        )
-                    },
-                    modifier = Modifier
-                        .heightIn(min = 48.dp)
-                        .testTag("salary_tab_setup")
-                )
-                Tab(
-                    selected = selectedTab == 2,
-                    onClick = { selectedTab = 2 },
-                    text = {
-                        val activeAdvCount = advancesForSchool.count { it.status == SalaryAdvanceStatus.ACTIVE }
-                        Text(
-                            p10Label(
-                                isHindi,
-                                "अग्रिम / लोन ($activeAdvCount)",
-                                "Advances ($activeAdvCount)"
-                            )
-                        )
-                    },
-                    modifier = Modifier
-                        .heightIn(min = 48.dp)
-                        .testTag("salary_tab_advances")
-                )
-                Tab(
-                    selected = selectedTab == 3,
-                    onClick = { selectedTab = 3 },
-                    text = {
-                        Text(p10Label(isHindi, "नियम व लॉग", "Rules & Audit"))
-                    },
-                    modifier = Modifier
-                        .heightIn(min = 48.dp)
-                        .testTag("salary_tab_rules")
-                )
-            }
-
-            when (selectedTab) {
-                0 -> MonthlySalarySheetTab(
-                    isHindi = isHindi,
-                    canEdit = canEdit,
-                    isOwner = isOwner,
-                    selectedYearMonth = selectedYearMonth,
-                    onChangeYearMonth = { selectedYearMonth = it },
-                    isMonthLocked = isMonthLocked,
-                    ruleConfig = ruleConfig,
-                    records = monthlyRecordsForMonth,
-                    profilesCount = profilesForSchool.count { it.active },
-                    entityLookup = entityLookup,
-                    onPullAndCompute = {
-                        if (isMonthLocked) {
-                            showComputeLockedMonthDialog = true
-                        } else {
-                            viewModel.pullAttendanceAndComputeMonthlySalarySheet(selectedYearMonth)
+                    )
+                }
+            } else {
+                GlassSurface(
+                    shape = RoundedCornerShape(0.dp),
+                    intensity = GlassIntensity.Regular,
+                    modifier = Modifier.fillMaxWidth()
+                ) {
+                    PrimaryScrollableTabRow(
+                        selectedTabIndex = selectedTab,
+                        edgePadding = spacing.md,
+                        containerColor = if (glass.glassEnabled) Color.Transparent else colors.solidSurface,
+                        contentColor = colors.primaryAccent,
+                        divider = {
+                            HorizontalDivider(color = colors.solidBorder.copy(alpha = 0.6f))
                         }
-                    },
-                    onToggleLockClick = { showLockMonthDialog = true },
-                    onEditRulesClick = { selectedTab = 3 },
-                    onGoToSetupClick = { selectedTab = 1 },
-                    onAdjustRecord = { adjustingRecord = it },
-                    onMarkPaidRecord = { payingRecord = it },
-                    onPrintSlip = { rec, size ->
-                        viewModel.generateSalarySlipPdfAndPreview(rec, size)
-                    },
-                    onPrintMonthSummary = {
-                        viewModel.generateSalaryMonthSummaryPdfAndPreview(selectedYearMonth)
-                    },
-                    onExportCsv = {
-                        viewModel.exportSalaryMonthCsvFile(selectedYearMonth) { csvFile ->
-                            runCatching {
-                                val uri = FileProvider.getUriForFile(
-                                    context,
-                                    "${context.packageName}.fileprovider",
-                                    csvFile
+                    ) {
+                        Tab(
+                            selected = selectedTab == 0,
+                            onClick = { selectedTab = 0 },
+                            selectedContentColor = colors.primaryAccent,
+                            unselectedContentColor = colors.textSecondary,
+                            text = {
+                                Text(
+                                    text = p10Label(
+                                        isHindi,
+                                        "मासिक वेतन (${monthlyRecordsForMonth.size})",
+                                        "Monthly Sheet (${monthlyRecordsForMonth.size})"
+                                    ),
+                                    maxLines = 1,
+                                    softWrap = false,
+                                    overflow = TextOverflow.Ellipsis
                                 )
-                                val intent = Intent(Intent.ACTION_SEND).apply {
-                                    type = "text/csv"
-                                    putExtra(Intent.EXTRA_STREAM, uri)
-                                    addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION)
+                            },
+                            modifier = Modifier
+                                .heightIn(min = 48.dp)
+                                .testTag("salary_tab_monthly")
+                        )
+                        Tab(
+                            selected = selectedTab == 1,
+                            onClick = { selectedTab = 1 },
+                            selectedContentColor = colors.primaryAccent,
+                            unselectedContentColor = colors.textSecondary,
+                            text = {
+                                Text(
+                                    text = p10Label(
+                                        isHindi,
+                                        "स्टाफ सेटअप (${profilesForSchool.size})",
+                                        "Staff Setup (${profilesForSchool.size})"
+                                    ),
+                                    maxLines = 1,
+                                    softWrap = false,
+                                    overflow = TextOverflow.Ellipsis
+                                )
+                            },
+                            modifier = Modifier
+                                .heightIn(min = 48.dp)
+                                .testTag("salary_tab_setup")
+                        )
+                        Tab(
+                            selected = selectedTab == 2,
+                            onClick = { selectedTab = 2 },
+                            selectedContentColor = colors.primaryAccent,
+                            unselectedContentColor = colors.textSecondary,
+                            text = {
+                                val activeAdvCount = advancesForSchool.count { it.status == SalaryAdvanceStatus.ACTIVE }
+                                Text(
+                                    text = p10Label(
+                                        isHindi,
+                                        "अग्रिम / लोन ($activeAdvCount)",
+                                        "Advances ($activeAdvCount)"
+                                    ),
+                                    maxLines = 1,
+                                    softWrap = false,
+                                    overflow = TextOverflow.Ellipsis
+                                )
+                            },
+                            modifier = Modifier
+                                .heightIn(min = 48.dp)
+                                .testTag("salary_tab_advances")
+                        )
+                        Tab(
+                            selected = selectedTab == 3,
+                            onClick = { selectedTab = 3 },
+                            selectedContentColor = colors.primaryAccent,
+                            unselectedContentColor = colors.textSecondary,
+                            text = {
+                                Text(
+                                    text = p10Label(isHindi, "नियम व लॉग", "Rules & Audit"),
+                                    maxLines = 1,
+                                    softWrap = false,
+                                    overflow = TextOverflow.Ellipsis
+                                )
+                            },
+                            modifier = Modifier
+                                .heightIn(min = 48.dp)
+                                .testTag("salary_tab_rules")
+                        )
+                    }
+                }
+
+                Box(modifier = Modifier.weight(1f)) {
+                    when (selectedTab) {
+                        0 -> MonthlySalarySheetTab(
+                            isHindi = isHindi,
+                            canEdit = canEdit,
+                            isOwner = isOwner,
+                            selectedYearMonth = selectedYearMonth,
+                            onChangeYearMonth = { selectedYearMonth = it },
+                            isMonthLocked = isMonthLocked,
+                            ruleConfig = ruleConfig,
+                            records = monthlyRecordsForMonth,
+                            profilesCount = profilesForSchool.count { it.active },
+                            entityLookup = entityLookup,
+                            onPullAndCompute = {
+                                if (isMonthLocked) {
+                                    showComputeLockedMonthDialog = true
+                                } else {
+                                    viewModel.pullAttendanceAndComputeMonthlySalarySheet(selectedYearMonth)
                                 }
-                                context.startActivity(Intent.createChooser(intent, "Share Salary CSV"))
+                            },
+                            onToggleLockClick = { showLockMonthDialog = true },
+                            onEditRulesClick = { selectedTab = 3 },
+                            onGoToSetupClick = { selectedTab = 1 },
+                            onAdjustRecord = { adjustingRecord = it },
+                            onMarkPaidRecord = { payingRecord = it },
+                            onPrintSlip = { rec, size ->
+                                viewModel.generateSalarySlipPdfAndPreview(rec, size)
+                            },
+                            onPrintMonthSummary = {
+                                viewModel.generateSalaryMonthSummaryPdfAndPreview(selectedYearMonth)
+                            },
+                            onExportCsv = {
+                                viewModel.exportSalaryMonthCsvFile(selectedYearMonth) { csvFile ->
+                                    runCatching {
+                                        val uri = FileProvider.getUriForFile(
+                                            context,
+                                            "${context.packageName}.fileprovider",
+                                            csvFile
+                                        )
+                                        val intent = Intent(Intent.ACTION_SEND).apply {
+                                            type = "text/csv"
+                                            putExtra(Intent.EXTRA_STREAM, uri)
+                                            addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION)
+                                        }
+                                        context.startActivity(Intent.createChooser(intent, "Share Salary CSV"))
+                                    }
+                                }
                             }
-                        }
+                        )
+
+                        1 -> StaffSalarySetupTab(
+                            isHindi = isHindi,
+                            canEdit = canEdit,
+                            profiles = profilesForSchool,
+                            entityLookup = entityLookup,
+                            onSyncTeachers = { viewModel.syncTeachersToSalaryProfiles() },
+                            onAddStaff = {
+                                editingProfile = null
+                                showProfileDialog = true
+                            },
+                            onEditStaff = {
+                                editingProfile = it
+                                showProfileDialog = true
+                            },
+                            onDeleteStaff = { viewModel.deleteStaffSalaryProfileForActiveSchool(it) }
+                        )
+
+                        2 -> StaffSalaryAdvancesTab(
+                            isHindi = isHindi,
+                            canEdit = canEdit,
+                            advances = advancesForSchool,
+                            profiles = profilesForSchool,
+                            entityLookup = entityLookup,
+                            onIssueAdvanceClick = { showIssueAdvanceDialog = true },
+                            onRepayAdvanceClick = { repayingAdvance = it }
+                        )
+
+                        3 -> SalaryRulesAndAuditTab(
+                            isHindi = isHindi,
+                            canEdit = canEdit,
+                            isOwner = isOwner,
+                            ruleConfig = ruleConfig,
+                            auditLogs = auditLogsForSchool,
+                            deletedUserUids = uiState.deletedUserUids,
+                            onSaveRuleConfig = { updated ->
+                                viewModel.saveSalaryRuleConfigForActiveSchool(updated)
+                            }
+                        )
                     }
-                )
-
-                1 -> StaffSalarySetupTab(
-                    isHindi = isHindi,
-                    canEdit = canEdit,
-                    profiles = profilesForSchool,
-                    entityLookup = entityLookup,
-                    onSyncTeachers = { viewModel.syncTeachersToSalaryProfiles() },
-                    onAddStaff = {
-                        editingProfile = null
-                        showProfileDialog = true
-                    },
-                    onEditStaff = {
-                        editingProfile = it
-                        showProfileDialog = true
-                    },
-                    onDeleteStaff = { viewModel.deleteStaffSalaryProfileForActiveSchool(it) }
-                )
-
-                2 -> StaffSalaryAdvancesTab(
-                    isHindi = isHindi,
-                    canEdit = canEdit,
-                    advances = advancesForSchool,
-                    profiles = profilesForSchool,
-                    entityLookup = entityLookup,
-                    onIssueAdvanceClick = { showIssueAdvanceDialog = true },
-                    onRepayAdvanceClick = { repayingAdvance = it }
-                )
-
-                3 -> SalaryRulesAndAuditTab(
-                    isHindi = isHindi,
-                    canEdit = canEdit,
-                    isOwner = isOwner,
-                    ruleConfig = ruleConfig,
-                    auditLogs = auditLogsForSchool,
-                    deletedUserUids = uiState.deletedUserUids,
-                    onSaveRuleConfig = { updated ->
-                        viewModel.saveSalaryRuleConfigForActiveSchool(updated)
-                    }
-                )
+                }
             }
         }
     }
@@ -525,7 +546,7 @@ fun Phase12SalaryScreen(
 
 @OptIn(ExperimentalLayoutApi::class)
 @Composable
-private fun MonthlySalarySheetTab(
+internal fun MonthlySalarySheetTab(
     isHindi: Boolean,
     canEdit: Boolean,
     isOwner: Boolean,
@@ -546,260 +567,332 @@ private fun MonthlySalarySheetTab(
     onPrintMonthSummary: () -> Unit,
     onExportCsv: () -> Unit
 ) {
+    val colors = AppTheme.colors
+    val spacing = AppTheme.spacing
+    val radii = AppTheme.radii
+
     val totalNet = records.sumOf { it.netPayableRs }
     val totalPaid = records.filter { it.status == SalaryPaymentStatus.PAID }.sumOf { it.netPayableRs }
     val totalPending = (totalNet - totalPaid).coerceAtLeast(0)
 
-    LazyColumn(
-        contentPadding = PaddingValues(16.dp),
-        verticalArrangement = Arrangement.spacedBy(12.dp)
-    ) {
-        // Month Selector + Owner Lock Control
-        item {
-            Card(
-                shape = RoundedCornerShape(14.dp),
-                colors = CardDefaults.cardColors(
-                    containerColor = MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.55f)
-                )
-            ) {
-                Column(
-                    modifier = Modifier.padding(14.dp),
-                    verticalArrangement = Arrangement.spacedBy(10.dp)
-                ) {
-                    Column(
+    Column(modifier = Modifier.fillMaxSize()) {
+        LazyColumn(
+            modifier = Modifier.weight(1f),
+            contentPadding = PaddingValues(
+                start = spacing.lg,
+                end = spacing.lg,
+                top = spacing.md,
+                bottom = spacing.lg
+            ),
+            verticalArrangement = Arrangement.spacedBy(spacing.md)
+        ) {
+            // Month Selector + Owner Lock Control
+            item {
+                GlassCard(intensity = GlassIntensity.Regular) {
+                    Row(
                         modifier = Modifier.fillMaxWidth(),
-                        verticalArrangement = Arrangement.spacedBy(8.dp)
+                        verticalAlignment = Alignment.CenterVertically,
+                        horizontalArrangement = Arrangement.SpaceBetween
                     ) {
-                        Row(
-                            modifier = Modifier.fillMaxWidth(),
-                            verticalAlignment = Alignment.CenterVertically,
-                            horizontalArrangement = Arrangement.SpaceBetween
+                        IconButton(
+                            onClick = { onChangeYearMonth(stepYearMonth(selectedYearMonth, -1)) },
+                            modifier = Modifier.minimumInteractiveComponentSize()
                         ) {
-                            IconButton(
-                                onClick = { onChangeYearMonth(stepYearMonth(selectedYearMonth, -1)) },
-                                modifier = Modifier.minimumInteractiveComponentSize()
-                            ) {
-                                Icon(Icons.Default.ChevronLeft, contentDescription = "Previous month")
-                            }
-                            Text(
-                                text = selectedYearMonth,
-                                style = MaterialTheme.typography.titleLarge,
-                                fontWeight = FontWeight.Bold,
-                                maxLines = 1,
-                                overflow = TextOverflow.Ellipsis
+                            Icon(
+                                imageVector = Icons.AutoMirrored.Filled.KeyboardArrowLeft,
+                                contentDescription = "Previous month",
+                                tint = colors.primaryAccent
                             )
-                            IconButton(
-                                onClick = { onChangeYearMonth(stepYearMonth(selectedYearMonth, 1)) },
-                                modifier = Modifier.minimumInteractiveComponentSize()
-                            ) {
-                                Icon(Icons.Default.ChevronRight, contentDescription = "Next month")
-                            }
                         }
+                        Text(
+                            text = selectedYearMonth,
+                            style = MaterialTheme.typography.titleLarge,
+                            fontWeight = FontWeight.Bold,
+                            color = colors.textPrimary,
+                            maxLines = 1,
+                            overflow = TextOverflow.Ellipsis
+                        )
+                        IconButton(
+                            onClick = { onChangeYearMonth(stepYearMonth(selectedYearMonth, 1)) },
+                            modifier = Modifier.minimumInteractiveComponentSize()
+                        ) {
+                            Icon(
+                                imageVector = Icons.AutoMirrored.Filled.KeyboardArrowRight,
+                                contentDescription = "Next month",
+                                tint = colors.primaryAccent
+                            )
+                        }
+                    }
 
-                        if (isOwner) {
-                            OutlinedButton(
-                                onClick = onToggleLockClick,
-                                modifier = Modifier
-                                    .fillMaxWidth()
-                                    .heightIn(min = 48.dp)
-                                    .testTag("salary_lock_month_button")
+                    if (isOwner) {
+                        GlassButton(
+                            text = if (isMonthLocked) p10Label(isHindi, "माह लॉक है", "Locked")
+                            else p10Label(isHindi, "माह लॉक करें", "Lock Month"),
+                            onClick = onToggleLockClick,
+                            leadingIcon = if (isMonthLocked) Icons.Filled.Lock else Icons.Filled.LockOpen,
+                            variant = GlassButtonVariant.Secondary,
+                            isDestructive = isMonthLocked,
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .testTag("salary_lock_month_button")
+                        )
+                    } else if (isMonthLocked) {
+                        GlassSurface(
+                            tintOverride = colors.negativeAmountContainer,
+                            shape = RoundedCornerShape(radii.sm),
+                            modifier = Modifier.fillMaxWidth()
+                        ) {
+                            Row(
+                                modifier = Modifier.padding(horizontal = spacing.sm, vertical = spacing.xs),
+                                verticalAlignment = Alignment.CenterVertically,
+                                horizontalArrangement = Arrangement.Center
                             ) {
                                 Icon(
-                                    imageVector = if (isMonthLocked) Icons.Default.Lock else Icons.Default.LockOpen,
+                                    imageVector = Icons.Filled.Lock,
                                     contentDescription = null,
-                                    modifier = Modifier.size(18.dp),
-                                    tint = if (isMonthLocked) FailRed else PassGreen
+                                    tint = colors.negativeAmount,
+                                    modifier = Modifier.size(16.dp)
                                 )
                                 Spacer(Modifier.width(6.dp))
                                 Text(
-                                    text = if (isMonthLocked) p10Label(isHindi, "माह लॉक है", "Locked")
-                                    else p10Label(isHindi, "माह लॉक करें", "Lock Month"),
+                                    text = p10Label(isHindi, "माह लॉक है", "Month Locked"),
+                                    color = colors.negativeAmount,
+                                    fontWeight = FontWeight.Bold,
                                     maxLines = 1,
                                     overflow = TextOverflow.Ellipsis
                                 )
                             }
-                        } else if (isMonthLocked) {
-                            Surface(
-                                color = FailRedContainer,
-                                shape = RoundedCornerShape(8.dp),
-                                modifier = Modifier.fillMaxWidth()
+                        }
+                    }
+                }
+            }
+
+            // Monthly Key Number Summary Card + Active Rule Banner
+            item {
+                KeyNumberSummaryCard(
+                    title = p10Label(isHindi, "मासिक वेतन सारांश", "Monthly Payroll Summary"),
+                    subtitle = "$selectedYearMonth • ${records.size} staff",
+                    keyLabel = p10Label(isHindi, "कुल शुद्ध वेतन", "Total Net Salary"),
+                    keyValue = "₹$totalNet",
+                    keyValueTestTag = "salary_total_net_value",
+                    leadingIcon = AppIcons.Salary,
+                    isWarning = totalPending > 0,
+                    badgeText = if (totalPending > 0) p10Label(isHindi, "बकाया", "Due")
+                    else p10Label(isHindi, "पूर्ण", "Settled"),
+                    details = listOf(
+                        SummaryDetailMetric(
+                            label = p10Label(isHindi, "भुगतान पूर्ण (Cash Book)", "Paid (in Cash Book)"),
+                            value = "₹$totalPaid",
+                            accentColor = colors.positiveAmount,
+                            testTag = "salary_total_paid_metric"
+                        ),
+                        SummaryDetailMetric(
+                            label = p10Label(isHindi, "बकाया वेतन", "Pending"),
+                            value = "₹$totalPending",
+                            accentColor = if (totalPending > 0) colors.warningMoneyDue else colors.positiveAmount,
+                            testTag = "salary_total_pending_metric"
+                        )
+                    ),
+                    extraContent = {
+                        GlassSurface(
+                            shape = RoundedCornerShape(radii.md),
+                            intensity = GlassIntensity.Subtle,
+                            modifier = Modifier.fillMaxWidth()
+                        ) {
+                            BoxWithConstraints(
+                                modifier = Modifier
+                                    .fillMaxWidth()
+                                    .padding(spacing.sm)
                             ) {
-                                Row(
-                                    modifier = Modifier.padding(horizontal = 10.dp, vertical = 8.dp),
-                                    verticalAlignment = Alignment.CenterVertically,
-                                    horizontalArrangement = Arrangement.Center
-                                ) {
-                                    Icon(Icons.Default.Lock, contentDescription = null, tint = FailRed, modifier = Modifier.size(16.dp))
-                                    Spacer(Modifier.width(6.dp))
-                                    Text(
-                                        text = p10Label(isHindi, "माह लॉक है", "Month Locked"),
-                                        color = FailRed,
-                                        fontWeight = FontWeight.Bold,
-                                        maxLines = 1,
-                                        overflow = TextOverflow.Ellipsis
-                                    )
+                                val tight = AdaptiveLayoutRules.isTightLayout(maxWidth, LocalDensity.current.fontScale)
+                                if (tight) {
+                                    Column(verticalArrangement = Arrangement.spacedBy(spacing.xs)) {
+                                        Text(
+                                            text = p10Label(
+                                                isHindi,
+                                                "सक्रिय उपस्थिति नियम (Phase 7):",
+                                                "Active Attendance Deduction Rule (Phase 7):"
+                                            ),
+                                            style = MaterialTheme.typography.labelSmall,
+                                            fontWeight = FontWeight.Bold,
+                                            color = colors.primaryAccent
+                                        )
+                                        Text(
+                                            text = ruleConfig.ruleSummaryText(isHindi),
+                                            style = MaterialTheme.typography.bodySmall,
+                                            color = colors.textSecondary
+                                        )
+                                        GlassButton(
+                                            text = p10Label(isHindi, "नियम बदलें", "Edit Rule"),
+                                            onClick = onEditRulesClick,
+                                            leadingIcon = Icons.Filled.Tune,
+                                            variant = GlassButtonVariant.Text,
+                                            modifier = Modifier.fillMaxWidth()
+                                        )
+                                    }
+                                } else {
+                                    Row(
+                                        modifier = Modifier.fillMaxWidth(),
+                                        verticalAlignment = Alignment.CenterVertically,
+                                        horizontalArrangement = Arrangement.spacedBy(spacing.sm)
+                                    ) {
+                                        Column(modifier = Modifier.weight(1f)) {
+                                            Text(
+                                                text = p10Label(
+                                                    isHindi,
+                                                    "सक्रिय उपस्थिति व कटौती नियम (Phase 7):",
+                                                    "Active Attendance Deduction Rule (Phase 7):"
+                                                ),
+                                                style = MaterialTheme.typography.labelSmall,
+                                                fontWeight = FontWeight.Bold,
+                                                color = colors.primaryAccent
+                                            )
+                                            Text(
+                                                text = ruleConfig.ruleSummaryText(isHindi),
+                                                style = MaterialTheme.typography.bodySmall,
+                                                color = colors.textSecondary
+                                            )
+                                        }
+                                        GlassButton(
+                                            text = p10Label(isHindi, "नियम", "Rule"),
+                                            onClick = onEditRulesClick,
+                                            leadingIcon = Icons.Filled.Tune,
+                                            variant = GlassButtonVariant.Text
+                                        )
+                                    }
                                 }
                             }
                         }
                     }
+                )
+            }
 
-                    // Active Attendance Deduction Rule Banner
-                    Surface(
-                        shape = RoundedCornerShape(10.dp),
-                        color = MaterialTheme.colorScheme.surface,
-                        border = BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant)
-                    ) {
-                        Row(
-                            modifier = Modifier
-                                .fillMaxWidth()
-                                .padding(10.dp),
-                            verticalAlignment = Alignment.CenterVertically,
-                            horizontalArrangement = Arrangement.SpaceBetween
-                        ) {
-                            Column(modifier = Modifier.weight(1f)) {
-                                Text(
-                                    text = p10Label(
-                                        isHindi,
-                                        "सक्रिय उपस्थिति व कटौती नियम (Phase 7 से जुड़ा):",
-                                        "Active Attendance Deduction Rule (linked to Phase 7):"
-                                    ),
-                                    style = MaterialTheme.typography.labelSmall,
-                                    fontWeight = FontWeight.Bold,
-                                    color = MaterialTheme.colorScheme.primary
-                                )
-                                Text(
-                                    text = ruleConfig.ruleSummaryText(isHindi),
-                                    style = MaterialTheme.typography.bodySmall
-                                )
-                            }
-                            TextButton(
-                                onClick = onEditRulesClick,
-                                modifier = Modifier.heightIn(min = 48.dp)
-                            ) {
-                                Icon(Icons.Default.Tune, contentDescription = null, modifier = Modifier.size(16.dp))
-                                Spacer(Modifier.width(4.dp))
-                                Text(p10Label(isHindi, "नियम", "Rule"))
-                            }
-                        }
-                    }
-
-                    // Monthly KPI Totals
-                    Row(
-                        modifier = Modifier.fillMaxWidth(),
-                        horizontalArrangement = Arrangement.SpaceBetween
-                    ) {
-                        Column {
-                            Text(p10Label(isHindi, "कुल शुद्ध वेतन", "Total Net"), style = MaterialTheme.typography.labelSmall)
-                            Text("₹$totalNet", style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.Bold)
-                        }
-                        Column {
-                            Text(p10Label(isHindi, "भुगतान पूर्ण (Cash Book में)", "Paid (in Cash Book)"), style = MaterialTheme.typography.labelSmall)
-                            Text("₹$totalPaid", style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.Bold, color = PassGreen)
-                        }
-                        Column(horizontalAlignment = Alignment.End) {
-                            Text(p10Label(isHindi, "बकाया वेतन", "Pending"), style = MaterialTheme.typography.labelSmall)
-                            Text("₹$totalPending", style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.Bold, color = if (totalPending > 0) AbsentAmber else PassGreen)
-                        }
-                    }
-
-                    FlowRow(
-                        horizontalArrangement = Arrangement.spacedBy(8.dp),
-                        verticalArrangement = Arrangement.spacedBy(8.dp)
-                    ) {
-                        if (canEdit) {
-                            Button(
-                                onClick = onPullAndCompute,
-                                modifier = Modifier
-                                    .heightIn(min = 48.dp)
-                                    .testTag("salary_compute_sheet_button")
-                            ) {
-                                Icon(Icons.Default.Refresh, contentDescription = null, modifier = Modifier.size(18.dp))
-                                Spacer(Modifier.width(6.dp))
-                                Text(
-                                    p10Label(
-                                        isHindi,
-                                        "उपस्थिति से वेतन गणना करें",
-                                        "Pull Attendance & Compute"
-                                    )
-                                )
-                            }
-                        }
-                        if (records.isNotEmpty()) {
-                            OutlinedButton(
-                                onClick = onPrintMonthSummary,
-                                modifier = Modifier
-                                    .heightIn(min = 48.dp)
-                                    .testTag("salary_month_pdf_button")
-                            ) {
-                                Icon(Icons.Default.PictureAsPdf, contentDescription = null, modifier = Modifier.size(18.dp))
-                                Spacer(Modifier.width(4.dp))
-                                Text(p10Label(isHindi, "माह सारांश PDF", "Month PDF"))
-                            }
-                            OutlinedButton(
-                                onClick = onExportCsv,
-                                modifier = Modifier
-                                    .heightIn(min = 48.dp)
-                                    .testTag("salary_export_csv_button")
-                            ) {
-                                Icon(Icons.Default.Share, contentDescription = null, modifier = Modifier.size(18.dp))
-                                Spacer(Modifier.width(4.dp))
-                                Text("CSV")
-                            }
-                        }
-                    }
+            if (records.isEmpty()) {
+                item {
+                    EmptyState(
+                        icon = AppIcons.Salary,
+                        title = p10Label(isHindi, "वेतन पत्रक तैयार नहीं", "No Monthly Sheet Yet"),
+                        message = if (profilesCount == 0) {
+                            p10Label(
+                                isHindi,
+                                "अभी किसी स्टाफ का वेतन सेटअप नहीं है। पहले 'स्टाफ सेटअप' टैब में शिक्षकों को इम्पोर्ट या जोड़ें।",
+                                "No staff salary profiles found yet. Import teachers or add staff in the Staff Setup tab first."
+                            )
+                        } else {
+                            p10Label(
+                                isHindi,
+                                "$selectedYearMonth के लिए वेतन पत्रक तैयार करने हेतु नीचे 'उपस्थिति से वेतन गणना करें' दबाएँ।",
+                                "Tap 'Pull Attendance & Compute' below to generate the salary sheet for $selectedYearMonth."
+                            )
+                        },
+                        actionLabel = if (profilesCount == 0) p10Label(isHindi, "स्टाफ सेटअप खोलें", "Open Staff Setup") else null,
+                        onAction = if (profilesCount == 0) onGoToSetupClick else null
+                    )
+                }
+            } else {
+                items(records, key = { it.id }) { rec ->
+                    StaffMonthlySalaryCard(
+                        record = rec,
+                        isHindi = isHindi,
+                        canEdit = canEdit,
+                        entityLookup = entityLookup,
+                        onAdjust = { onAdjustRecord(rec) },
+                        onMarkPaid = { onMarkPaidRecord(rec) },
+                        onPrintA4 = { onPrintSlip(rec, SalarySlipPageSize.A4) },
+                        onPrintA5 = { onPrintSlip(rec, SalarySlipPageSize.A5) }
+                    )
                 }
             }
         }
 
-        if (records.isEmpty()) {
-            item {
-                Card(shape = RoundedCornerShape(14.dp)) {
-                    Column(
-                        modifier = Modifier
-                            .fillMaxWidth()
-                            .padding(20.dp),
-                        horizontalAlignment = Alignment.CenterHorizontally,
-                        verticalArrangement = Arrangement.spacedBy(10.dp)
-                    ) {
-                        Text(
-                            text = if (profilesCount == 0) {
-                                p10Label(
-                                    isHindi,
-                                    "अभी किसी स्टाफ का वेतन सेटअप नहीं है। पहले 'स्टाफ सेटअप' टैब में शिक्षकों को इम्पोर्ट या जोड़ें।",
-                                    "No staff salary profiles found yet. Import teachers or add staff in the Staff Setup tab first."
+        if (canEdit || records.isNotEmpty()) {
+            StickyGlassActionBar(applyNavigationBarInsets = false) {
+                BoxWithConstraints(modifier = Modifier.fillMaxWidth()) {
+                    val tight = AdaptiveLayoutRules.isTightLayout(maxWidth, LocalDensity.current.fontScale)
+                    if (tight) {
+                        Column(
+                            modifier = Modifier.fillMaxWidth(),
+                            verticalArrangement = Arrangement.spacedBy(spacing.xs)
+                        ) {
+                            if (canEdit) {
+                                GlassButton(
+                                    text = p10Label(
+                                        isHindi,
+                                        "उपस्थिति से वेतन गणना करें",
+                                        "Pull Attendance & Compute"
+                                    ),
+                                    onClick = onPullAndCompute,
+                                    leadingIcon = Icons.Filled.Sync,
+                                    variant = GlassButtonVariant.Primary,
+                                    modifier = Modifier
+                                        .fillMaxWidth()
+                                        .testTag("salary_compute_sheet_button")
                                 )
-                            } else {
-                                p10Label(
-                                    isHindi,
-                                    "$selectedYearMonth के लिए वेतन पत्रक तैयार करने हेतु ऊपर 'उपस्थिति से वेतन गणना करें' दबाएँ।",
-                                    "Tap 'Pull Attendance & Compute' above to generate the salary sheet for $selectedYearMonth."
+                            }
+                            if (records.isNotEmpty()) {
+                                Row(
+                                    modifier = Modifier.fillMaxWidth(),
+                                    horizontalArrangement = Arrangement.spacedBy(spacing.xs)
+                                ) {
+                                    GlassButton(
+                                        text = p10Label(isHindi, "माह सारांश PDF", "Month PDF"),
+                                        onClick = onPrintMonthSummary,
+                                        leadingIcon = Icons.Filled.PictureAsPdf,
+                                        variant = GlassButtonVariant.Secondary,
+                                        modifier = Modifier
+                                            .weight(1f)
+                                            .testTag("salary_month_pdf_button")
+                                    )
+                                    GlassButton(
+                                        text = "CSV",
+                                        onClick = onExportCsv,
+                                        leadingIcon = Icons.Filled.Share,
+                                        variant = GlassButtonVariant.Secondary,
+                                        modifier = Modifier
+                                            .weight(1f)
+                                            .testTag("salary_export_csv_button")
+                                    )
+                                }
+                            }
+                        }
+                    } else {
+                        FlowRow(
+                            modifier = Modifier.fillMaxWidth(),
+                            horizontalArrangement = Arrangement.spacedBy(spacing.sm),
+                            verticalArrangement = Arrangement.spacedBy(spacing.xs)
+                        ) {
+                            if (canEdit) {
+                                GlassButton(
+                                    text = p10Label(
+                                        isHindi,
+                                        "उपस्थिति से वेतन गणना करें",
+                                        "Pull Attendance & Compute"
+                                    ),
+                                    onClick = onPullAndCompute,
+                                    leadingIcon = Icons.Filled.Sync,
+                                    variant = GlassButtonVariant.Primary,
+                                    modifier = Modifier.testTag("salary_compute_sheet_button")
                                 )
-                            },
-                            style = MaterialTheme.typography.bodyMedium
-                        )
-                        if (profilesCount == 0) {
-                            Button(
-                                onClick = onGoToSetupClick,
-                                modifier = Modifier.heightIn(min = 48.dp)
-                            ) {
-                                Text(p10Label(isHindi, "स्टाफ सेटअप खोलें", "Open Staff Setup"))
+                            }
+                            if (records.isNotEmpty()) {
+                                GlassButton(
+                                    text = p10Label(isHindi, "माह सारांश PDF", "Month PDF"),
+                                    onClick = onPrintMonthSummary,
+                                    leadingIcon = Icons.Filled.PictureAsPdf,
+                                    variant = GlassButtonVariant.Secondary,
+                                    modifier = Modifier.testTag("salary_month_pdf_button")
+                                )
+                                GlassButton(
+                                    text = "CSV",
+                                    onClick = onExportCsv,
+                                    leadingIcon = Icons.Filled.Share,
+                                    variant = GlassButtonVariant.Secondary,
+                                    modifier = Modifier.testTag("salary_export_csv_button")
+                                )
                             }
                         }
                     }
                 }
-            }
-        } else {
-            items(records, key = { it.id }) { rec ->
-                StaffMonthlySalaryCard(
-                    record = rec,
-                    isHindi = isHindi,
-                    canEdit = canEdit,
-                    entityLookup = entityLookup,
-                    onAdjust = { onAdjustRecord(rec) },
-                    onMarkPaid = { onMarkPaidRecord(rec) },
-                    onPrintA4 = { onPrintSlip(rec, SalarySlipPageSize.A4) },
-                    onPrintA5 = { onPrintSlip(rec, SalarySlipPageSize.A5) }
-                )
             }
         }
     }
@@ -817,176 +910,189 @@ private fun StaffMonthlySalaryCard(
     onPrintA4: () -> Unit,
     onPrintA5: () -> Unit
 ) {
+    val colors = AppTheme.colors
+    val spacing = AppTheme.spacing
+    val radii = AppTheme.radii
     val isPaid = record.status == SalaryPaymentStatus.PAID
     val resolvedStaff = entityLookup.resolveStaff(
         staffId = record.staffId,
         staffUid = record.staffUid,
         storedName = record.staffName
     )
-    Card(
-        shape = RoundedCornerShape(14.dp),
-        border = BorderStroke(
-            1.dp,
-            if (isPaid) PassGreen.copy(alpha = 0.5f) else MaterialTheme.colorScheme.outlineVariant
-        )
+
+    GlassCard(
+        intensity = GlassIntensity.Regular,
+        borderOverride = if (isPaid) BorderStroke(1.dp, colors.positiveAmount.copy(alpha = 0.55f)) else null
     ) {
-        Column(
-            modifier = Modifier.padding(14.dp),
-            verticalArrangement = Arrangement.spacedBy(8.dp)
+        Row(
+            modifier = Modifier.fillMaxWidth(),
+            verticalAlignment = Alignment.CenterVertically,
+            horizontalArrangement = Arrangement.spacedBy(spacing.sm)
         ) {
-            Row(
-                modifier = Modifier.fillMaxWidth(),
-                verticalAlignment = Alignment.CenterVertically,
-                horizontalArrangement = Arrangement.SpaceBetween
-            ) {
-                Column(modifier = Modifier.weight(1f)) {
-                    Text(
-                        text = resolvedStaff.displayNameWithStatus,
-                        style = MaterialTheme.typography.titleMedium,
-                        fontWeight = FontWeight.Bold
-                    )
-                    Text(
-                        text = "${record.designation} • Basic ₹${record.basicSalaryRs} + Allowances ₹${record.totalAllowancesRs}",
-                        style = MaterialTheme.typography.bodySmall,
-                        color = MaterialTheme.colorScheme.onSurfaceVariant
-                    )
-                }
-                Surface(
-                    color = if (isPaid) PassGreenContainer else AbsentAmberContainer,
-                    shape = RoundedCornerShape(10.dp)
-                ) {
-                    Text(
-                        text = if (isPaid) p10Label(isHindi, "भुगतान पूर्ण", "PAID")
-                        else p10Label(isHindi, "बकाया", "PENDING"),
-                        color = if (isPaid) PassGreen else AbsentAmber,
-                        fontWeight = FontWeight.Bold,
-                        modifier = Modifier.padding(horizontal = 10.dp, vertical = 5.dp)
-                    )
-                }
-            }
-
-            // Attendance counts row
-            Surface(
-                color = MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.45f),
-                shape = RoundedCornerShape(8.dp)
-            ) {
-                Text(
-                    text = p10Label(
-                        isHindi,
-                        "उपस्थिति: उपस्थित ${record.presentDays} • अनुपस्थित ${record.absentDays} • छुट्टी ${record.onLeaveDays} (मुफ्त ${record.freeLeavesApplied}) • हाफ-डे ${record.halfDays} • देरी ${record.lateDays} • कटौती योग्य दिन: ${record.unpaidAbsenceDays}",
-                        "Attendance: P ${record.presentDays} • A ${record.absentDays} • Leave ${record.onLeaveDays} (Free ${record.freeLeavesApplied}) • Half ${record.halfDays} • Late ${record.lateDays} • Unpaid Days: ${record.unpaidAbsenceDays}"
-                    ),
-                    style = MaterialTheme.typography.bodySmall,
-                    modifier = Modifier.padding(8.dp)
-                )
-            }
-
-            // Earnings & Deductions summary
-            Text(
-                text = "Gross: ₹${record.grossEarningsRs}  |  Att. Ded: -₹${record.attendanceDeductionRs}  |  Fixed Ded: -₹${record.totalFixedDeductionsRs}  |  Advance Ded: -₹${record.advanceDeductionRs}",
-                style = MaterialTheme.typography.bodySmall
-            )
-            if (record.manualAdjustmentRs != 0) {
-                val sign = if (record.manualAdjustmentRs > 0) "+" else ""
-                Text(
-                    text = p10Label(
-                        isHindi,
-                        "हस्त समायोजन (Manual Adjustment): ${sign}₹${record.manualAdjustmentRs} • कारण: ${record.adjustmentRemark}",
-                        "Manual Adjustment: ${sign}₹${record.manualAdjustmentRs} • Remark: ${record.adjustmentRemark}"
-                    ),
-                    style = MaterialTheme.typography.bodySmall,
-                    fontWeight = FontWeight.SemiBold,
-                    color = MaterialTheme.colorScheme.primary
-                )
-            }
-            if (record.lastLockOverrideReason.isNotBlank()) {
-                Text(
-                    text = p10Label(
-                        isHindi,
-                        "लॉक के बाद संशोधन कारण: ${record.lastLockOverrideReason}",
-                        "Post-lock change reason: ${record.lastLockOverrideReason}"
-                    ),
-                    style = MaterialTheme.typography.labelSmall,
-                    color = FailRed
-                )
-            }
-
-            Row(
-                modifier = Modifier.fillMaxWidth(),
-                verticalAlignment = Alignment.CenterVertically,
-                horizontalArrangement = Arrangement.SpaceBetween
-            ) {
-                Text(
-                    text = p10Label(isHindi, "शुद्ध देय वेतन: ₹${record.netPayableRs}", "Net Salary: ₹${record.netPayableRs}"),
+            Column(modifier = Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(2.dp)) {
+                AdaptiveTitleText(
+                    text = resolvedStaff.displayNameWithStatus,
                     style = MaterialTheme.typography.titleMedium,
                     fontWeight = FontWeight.Bold,
-                    color = MaterialTheme.colorScheme.primary
+                    color = colors.textPrimary,
+                    maxLines = 2
                 )
-                if (isPaid) {
-                    Text(
-                        text = "${record.paidDateIso} • ${record.paymentMode.label}",
-                        style = MaterialTheme.typography.labelSmall,
-                        color = PassGreen
-                    )
-                }
+                Text(
+                    text = "${record.designation} • Basic ₹${record.basicSalaryRs} + Allowances ₹${record.totalAllowancesRs}",
+                    style = MaterialTheme.typography.bodySmall,
+                    color = colors.textSecondary
+                )
             }
-
-            FlowRow(
-                horizontalArrangement = Arrangement.spacedBy(8.dp),
-                verticalArrangement = Arrangement.spacedBy(8.dp)
+            Surface(
+                color = if (isPaid) colors.positiveAmountContainer else colors.warningMoneyDueContainer,
+                shape = RoundedCornerShape(radii.sm)
             ) {
-                if (canEdit) {
-                    OutlinedButton(
-                        onClick = onAdjust,
-                        modifier = Modifier
-                            .heightIn(min = 48.dp)
-                            .testTag("salary_adjust_${record.staffId}")
-                    ) {
-                        Icon(Icons.Default.Edit, contentDescription = null, modifier = Modifier.size(16.dp))
-                        Spacer(Modifier.width(4.dp))
-                        Text(p10Label(isHindi, "संशोधन", "Adjust"))
-                    }
-                    Button(
-                        onClick = onMarkPaid,
-                        modifier = Modifier
-                            .heightIn(min = 48.dp)
-                            .testTag("salary_pay_${record.staffId}")
-                    ) {
-                        Icon(Icons.Default.Payments, contentDescription = null, modifier = Modifier.size(16.dp))
-                        Spacer(Modifier.width(4.dp))
+                Text(
+                    text = if (isPaid) p10Label(isHindi, "भुगतान पूर्ण", "PAID")
+                    else p10Label(isHindi, "बकाया", "PENDING"),
+                    color = if (isPaid) colors.positiveAmount else colors.warningMoneyDue,
+                    style = MaterialTheme.typography.labelMedium,
+                    fontWeight = FontWeight.Bold,
+                    maxLines = 1,
+                    softWrap = false,
+                    modifier = Modifier.padding(horizontal = spacing.sm, vertical = 5.dp)
+                )
+            }
+        }
+
+        GlassSurface(
+            intensity = GlassIntensity.Subtle,
+            shape = RoundedCornerShape(radii.sm),
+            modifier = Modifier.fillMaxWidth()
+        ) {
+            Text(
+                text = p10Label(
+                    isHindi,
+                    "उपस्थिति: उपस्थित ${record.presentDays} • अनुपस्थित ${record.absentDays} • छुट्टी ${record.onLeaveDays} (मुफ्त ${record.freeLeavesApplied}) • हाफ-डे ${record.halfDays} • देरी ${record.lateDays} • कटौती योग्य दिन: ${record.unpaidAbsenceDays}",
+                    "Attendance: P ${record.presentDays} • A ${record.absentDays} • Leave ${record.onLeaveDays} (Free ${record.freeLeavesApplied}) • Half ${record.halfDays} • Late ${record.lateDays} • Unpaid Days: ${record.unpaidAbsenceDays}"
+                ),
+                style = MaterialTheme.typography.bodySmall,
+                color = colors.textSecondary,
+                modifier = Modifier.padding(spacing.sm)
+            )
+        }
+
+        Text(
+            text = "Gross: ₹${record.grossEarningsRs}  |  Att. Ded: -₹${record.attendanceDeductionRs}  |  Fixed Ded: -₹${record.totalFixedDeductionsRs}  |  Advance Ded: -₹${record.advanceDeductionRs}",
+            style = MaterialTheme.typography.bodySmall,
+            color = colors.textPrimary
+        )
+
+        if (record.manualAdjustmentRs != 0) {
+            val sign = if (record.manualAdjustmentRs > 0) "+" else ""
+            Text(
+                text = p10Label(
+                    isHindi,
+                    "हस्त समायोजन (Manual Adjustment): ${sign}₹${record.manualAdjustmentRs} • कारण: ${record.adjustmentRemark}",
+                    "Manual Adjustment: ${sign}₹${record.manualAdjustmentRs} • Remark: ${record.adjustmentRemark}"
+                ),
+                style = MaterialTheme.typography.bodySmall,
+                fontWeight = FontWeight.SemiBold,
+                color = colors.primaryAccent
+            )
+        }
+
+        if (record.lastLockOverrideReason.isNotBlank()) {
+            Text(
+                text = p10Label(
+                    isHindi,
+                    "लॉक के बाद संशोधन कारण: ${record.lastLockOverrideReason}",
+                    "Post-lock change reason: ${record.lastLockOverrideReason}"
+                ),
+                style = MaterialTheme.typography.labelSmall,
+                color = colors.negativeAmount
+            )
+        }
+
+        BoxWithConstraints(modifier = Modifier.fillMaxWidth()) {
+            val tight = AdaptiveLayoutRules.isTightLayout(maxWidth, LocalDensity.current.fontScale)
+            if (tight) {
+                Column(verticalArrangement = Arrangement.spacedBy(2.dp)) {
+                    Text(
+                        text = p10Label(isHindi, "शुद्ध देय वेतन: ₹${record.netPayableRs}", "Net Salary: ₹${record.netPayableRs}"),
+                        style = MaterialTheme.typography.titleMedium,
+                        fontWeight = FontWeight.Bold,
+                        color = colors.primaryAccent,
+                        modifier = Modifier.testTag("salary_net_value_${record.staffId}")
+                    )
+                    if (isPaid) {
                         Text(
-                            if (isPaid) p10Label(isHindi, "भुगतान बदलें", "Update Pay")
-                            else p10Label(isHindi, "भुगतान करें", "Mark Paid")
+                            text = "${record.paidDateIso} • ${record.paymentMode.label}",
+                            style = MaterialTheme.typography.labelSmall,
+                            color = colors.positiveAmount
                         )
                     }
                 }
-                OutlinedButton(
-                    onClick = onPrintA4,
-                    modifier = Modifier
-                        .heightIn(min = 48.dp)
-                        .testTag("salary_slip_a4_${record.staffId}")
+            } else {
+                Row(
+                    modifier = Modifier.fillMaxWidth(),
+                    verticalAlignment = Alignment.CenterVertically,
+                    horizontalArrangement = Arrangement.SpaceBetween
                 ) {
-                    Icon(Icons.Default.PictureAsPdf, contentDescription = null, modifier = Modifier.size(16.dp))
-                    Spacer(Modifier.width(4.dp))
-                    Text("A4 Slip")
-                }
-                OutlinedButton(
-                    onClick = onPrintA5,
-                    modifier = Modifier
-                        .heightIn(min = 48.dp)
-                        .testTag("salary_slip_a5_${record.staffId}")
-                ) {
-                    Icon(Icons.Default.PictureAsPdf, contentDescription = null, modifier = Modifier.size(16.dp))
-                    Spacer(Modifier.width(4.dp))
-                    Text("A5 Slip")
+                    Text(
+                        text = p10Label(isHindi, "शुद्ध देय वेतन: ₹${record.netPayableRs}", "Net Salary: ₹${record.netPayableRs}"),
+                        style = MaterialTheme.typography.titleMedium,
+                        fontWeight = FontWeight.Bold,
+                        color = colors.primaryAccent,
+                        modifier = Modifier.testTag("salary_net_value_${record.staffId}")
+                    )
+                    if (isPaid) {
+                        Text(
+                            text = "${record.paidDateIso} • ${record.paymentMode.label}",
+                            style = MaterialTheme.typography.labelSmall,
+                            color = colors.positiveAmount
+                        )
+                    }
                 }
             }
+        }
+
+        FlowRow(
+            horizontalArrangement = Arrangement.spacedBy(spacing.xs),
+            verticalArrangement = Arrangement.spacedBy(spacing.xs)
+        ) {
+            if (canEdit) {
+                GlassButton(
+                    text = p10Label(isHindi, "संशोधन", "Adjust"),
+                    onClick = onAdjust,
+                    leadingIcon = Icons.Filled.Edit,
+                    variant = GlassButtonVariant.Secondary,
+                    modifier = Modifier.testTag("salary_adjust_${record.staffId}")
+                )
+                GlassButton(
+                    text = if (isPaid) p10Label(isHindi, "भुगतान बदलें", "Update Pay")
+                    else p10Label(isHindi, "भुगतान करें", "Mark Paid"),
+                    onClick = onMarkPaid,
+                    leadingIcon = AppIcons.Salary,
+                    variant = GlassButtonVariant.Primary,
+                    modifier = Modifier.testTag("salary_pay_${record.staffId}")
+                )
+            }
+            GlassButton(
+                text = "A4 Slip",
+                onClick = onPrintA4,
+                leadingIcon = Icons.Filled.PictureAsPdf,
+                variant = GlassButtonVariant.Secondary,
+                modifier = Modifier.testTag("salary_slip_a4_${record.staffId}")
+            )
+            GlassButton(
+                text = "A5 Slip",
+                onClick = onPrintA5,
+                leadingIcon = Icons.Filled.PictureAsPdf,
+                variant = GlassButtonVariant.Secondary,
+                modifier = Modifier.testTag("salary_slip_a5_${record.staffId}")
+            )
         }
     }
 }
 
 @Composable
-private fun StaffSalarySetupTab(
+internal fun StaffSalarySetupTab(
     isHindi: Boolean,
     canEdit: Boolean,
     profiles: List<StaffSalaryProfileRecord>,
@@ -996,84 +1102,60 @@ private fun StaffSalarySetupTab(
     onEditStaff: (StaffSalaryProfileRecord) -> Unit,
     onDeleteStaff: (StaffSalaryProfileRecord) -> Unit
 ) {
-    LazyColumn(
-        contentPadding = PaddingValues(16.dp),
-        verticalArrangement = Arrangement.spacedBy(12.dp)
-    ) {
-        if (canEdit) {
-            item {
-                Row(
-                    modifier = Modifier.fillMaxWidth(),
-                    horizontalArrangement = Arrangement.spacedBy(8.dp)
-                ) {
-                    OutlinedButton(
-                        onClick = onSyncTeachers,
-                        modifier = Modifier
-                            .weight(1f)
-                            .heightIn(min = 48.dp)
-                            .testTag("salary_sync_teachers_button")
-                    ) {
-                        Icon(Icons.Default.Sync, contentDescription = null, modifier = Modifier.size(18.dp))
-                        Spacer(Modifier.width(6.dp))
-                        Text(p10Label(isHindi, "शिक्षक इम्पोर्ट करें", "Import Teachers"))
-                    }
-                    Button(
-                        onClick = onAddStaff,
-                        modifier = Modifier
-                            .weight(1f)
-                            .heightIn(min = 48.dp)
-                            .testTag("salary_add_staff_button")
-                    ) {
-                        Icon(Icons.Default.PersonAdd, contentDescription = null, modifier = Modifier.size(18.dp))
-                        Spacer(Modifier.width(6.dp))
-                        Text(p10Label(isHindi, "नया स्टाफ जोड़ें", "Add Staff"))
-                    }
-                }
-            }
-        }
+    val colors = AppTheme.colors
+    val spacing = AppTheme.spacing
 
-        if (profiles.isEmpty()) {
-            item {
-                Card(shape = RoundedCornerShape(14.dp)) {
-                    Text(
-                        text = p10Label(
+    Column(modifier = Modifier.fillMaxSize()) {
+        LazyColumn(
+            modifier = Modifier.weight(1f),
+            contentPadding = PaddingValues(
+                start = spacing.lg,
+                end = spacing.lg,
+                top = spacing.md,
+                bottom = spacing.lg
+            ),
+            verticalArrangement = Arrangement.spacedBy(spacing.md)
+        ) {
+            if (profiles.isEmpty()) {
+                item {
+                    EmptyState(
+                        icon = AppIcons.Students,
+                        title = p10Label(isHindi, "कोई स्टाफ सेटअप नहीं", "No Staff Salary Profiles"),
+                        message = p10Label(
                             isHindi,
-                            "शिक्षकों या गैर-शैक्षणिक स्टाफ (क्लर्क, ड्राइवर, चपरासी आदि) का वेतन सेटअप जोड़ने के लिए ऊपर बटन दबाएँ।",
-                            "Tap 'Import Teachers' or 'Add Staff' above to configure basic salary, allowances, and deductions."
-                        ),
-                        modifier = Modifier.padding(20.dp)
+                            "शिक्षकों या गैर-शैक्षणिक स्टाफ (क्लर्क, ड्राइवर, चपरासी आदि) का वेतन सेटअप जोड़ने के लिए नीचे बटन दबाएँ।",
+                            "Tap 'Import Teachers' or 'Add Staff' below to configure basic salary, allowances, and deductions."
+                        )
                     )
                 }
-            }
-        } else {
-            items(profiles, key = { it.id }) { prof ->
-                val resolvedStaff = entityLookup.resolveStaff(
-                    staffId = prof.staffId,
-                    staffUid = prof.linkedMemberUid,
-                    storedName = prof.staffName,
-                    isTeachingStaff = prof.isTeachingStaff
-                )
-                Card(
-                    shape = RoundedCornerShape(14.dp),
-                    border = BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant)
-                ) {
-                    Column(
-                        modifier = Modifier.padding(14.dp),
-                        verticalArrangement = Arrangement.spacedBy(6.dp)
-                    ) {
+            } else {
+                items(profiles, key = { it.id }) { prof ->
+                    val resolvedStaff = entityLookup.resolveStaff(
+                        staffId = prof.staffId,
+                        staffUid = prof.linkedMemberUid,
+                        storedName = prof.staffName,
+                        isTeachingStaff = prof.isTeachingStaff
+                    )
+                    GlassCard(intensity = GlassIntensity.Regular) {
                         Row(
                             modifier = Modifier.fillMaxWidth(),
                             verticalAlignment = Alignment.CenterVertically,
-                            horizontalArrangement = Arrangement.SpaceBetween
+                            horizontalArrangement = Arrangement.spacedBy(spacing.xs)
                         ) {
-                            Column(modifier = Modifier.weight(1f)) {
-                                Text(resolvedStaff.displayNameWithStatus, style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.Bold)
+                            Column(modifier = Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(2.dp)) {
+                                AdaptiveTitleText(
+                                    text = resolvedStaff.displayNameWithStatus,
+                                    style = MaterialTheme.typography.titleMedium,
+                                    fontWeight = FontWeight.Bold,
+                                    color = colors.textPrimary,
+                                    maxLines = 2
+                                )
                                 Text(
                                     text = "${prof.designation} • " +
                                         (if (prof.allSchools) p10Label(isHindi, "सभी स्कूल", "All Schools") else p10Label(isHindi, "यह स्कूल", "This School")) +
                                         (if (prof.joiningDateIso.isNotBlank()) " • Joining: ${prof.joiningDateIso}" else ""),
                                     style = MaterialTheme.typography.bodySmall,
-                                    color = MaterialTheme.colorScheme.onSurfaceVariant
+                                    color = colors.textSecondary
                                 )
                             }
                             if (canEdit) {
@@ -1082,13 +1164,21 @@ private fun StaffSalarySetupTab(
                                         onClick = { onEditStaff(prof) },
                                         modifier = Modifier.minimumInteractiveComponentSize()
                                     ) {
-                                        Icon(Icons.Default.Edit, contentDescription = "Edit staff salary")
+                                        Icon(
+                                            imageVector = Icons.Filled.Edit,
+                                            contentDescription = "Edit staff salary",
+                                            tint = colors.primaryAccent
+                                        )
                                     }
                                     IconButton(
                                         onClick = { onDeleteStaff(prof) },
                                         modifier = Modifier.minimumInteractiveComponentSize()
                                     ) {
-                                        Icon(Icons.Default.Delete, contentDescription = "Delete staff salary", tint = FailRed)
+                                        Icon(
+                                            imageVector = Icons.Filled.Delete,
+                                            contentDescription = "Delete staff salary",
+                                            tint = colors.negativeAmount
+                                        )
                                     }
                                 }
                             }
@@ -1096,8 +1186,66 @@ private fun StaffSalarySetupTab(
                         Text(
                             text = "Basic: ₹${prof.basicMonthlySalaryRs}  |  Allowances: +₹${prof.totalAllowancesRs}  |  Fixed Deductions: -₹${prof.totalFixedDeductionsRs}  |  Gross: ₹${prof.grossMonthlySalaryRs}",
                             style = MaterialTheme.typography.bodyMedium,
-                            fontWeight = FontWeight.SemiBold
+                            fontWeight = FontWeight.SemiBold,
+                            color = colors.textPrimary
                         )
+                    }
+                }
+            }
+        }
+
+        if (canEdit) {
+            StickyGlassActionBar(applyNavigationBarInsets = false) {
+                BoxWithConstraints(modifier = Modifier.fillMaxWidth()) {
+                    val tight = AdaptiveLayoutRules.isTightLayout(maxWidth, LocalDensity.current.fontScale)
+                    if (tight) {
+                        Column(
+                            modifier = Modifier.fillMaxWidth(),
+                            verticalArrangement = Arrangement.spacedBy(spacing.xs)
+                        ) {
+                            GlassButton(
+                                text = p10Label(isHindi, "नया स्टाफ जोड़ें", "Add Staff"),
+                                onClick = onAddStaff,
+                                leadingIcon = Icons.Filled.Add,
+                                variant = GlassButtonVariant.Primary,
+                                modifier = Modifier
+                                    .fillMaxWidth()
+                                    .testTag("salary_add_staff_button")
+                            )
+                            GlassButton(
+                                text = p10Label(isHindi, "शिक्षक इम्पोर्ट करें", "Import Teachers"),
+                                onClick = onSyncTeachers,
+                                leadingIcon = Icons.Filled.Sync,
+                                variant = GlassButtonVariant.Secondary,
+                                modifier = Modifier
+                                    .fillMaxWidth()
+                                    .testTag("salary_sync_teachers_button")
+                            )
+                        }
+                    } else {
+                        Row(
+                            modifier = Modifier.fillMaxWidth(),
+                            horizontalArrangement = Arrangement.spacedBy(spacing.sm)
+                        ) {
+                            GlassButton(
+                                text = p10Label(isHindi, "शिक्षक इम्पोर्ट करें", "Import Teachers"),
+                                onClick = onSyncTeachers,
+                                leadingIcon = Icons.Filled.Sync,
+                                variant = GlassButtonVariant.Secondary,
+                                modifier = Modifier
+                                    .weight(1f)
+                                    .testTag("salary_sync_teachers_button")
+                            )
+                            GlassButton(
+                                text = p10Label(isHindi, "नया स्टाफ जोड़ें", "Add Staff"),
+                                onClick = onAddStaff,
+                                leadingIcon = Icons.Filled.Add,
+                                variant = GlassButtonVariant.Primary,
+                                modifier = Modifier
+                                    .weight(1f)
+                                    .testTag("salary_add_staff_button")
+                            )
+                        }
                     }
                 }
             }
@@ -1115,108 +1263,113 @@ private fun StaffSalaryAdvancesTab(
     onIssueAdvanceClick: () -> Unit,
     onRepayAdvanceClick: (StaffSalaryAdvanceRecord) -> Unit
 ) {
+    val colors = AppTheme.colors
+    val spacing = AppTheme.spacing
+    val radii = AppTheme.radii
+
     val totalOutstanding = advances
         .filter { it.status == SalaryAdvanceStatus.ACTIVE }
         .sumOf { it.remainingBalanceRs }
+    val activeCount = advances.count { it.status == SalaryAdvanceStatus.ACTIVE }
 
-    LazyColumn(
-        contentPadding = PaddingValues(16.dp),
-        verticalArrangement = Arrangement.spacedBy(12.dp)
-    ) {
-        item {
-            Card(
-                shape = RoundedCornerShape(14.dp),
-                colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.55f))
-            ) {
-                Row(
-                    modifier = Modifier
-                        .fillMaxWidth()
-                        .padding(14.dp),
-                    verticalAlignment = Alignment.CenterVertically,
-                    horizontalArrangement = Arrangement.SpaceBetween
-                ) {
-                    Column {
-                        Text(p10Label(isHindi, "कुल बकाया अग्रिम / लोन", "Total Outstanding Advances"), style = MaterialTheme.typography.labelSmall)
-                        Text("₹$totalOutstanding", style = MaterialTheme.typography.titleLarge, fontWeight = FontWeight.Bold)
-                    }
-                    if (canEdit && profiles.isNotEmpty()) {
-                        Button(
-                            onClick = onIssueAdvanceClick,
-                            modifier = Modifier
-                                .heightIn(min = 48.dp)
-                                .testTag("salary_issue_advance_button")
-                        ) {
-                            Icon(Icons.Default.Add, contentDescription = null, modifier = Modifier.size(18.dp))
-                            Spacer(Modifier.width(4.dp))
-                            Text(p10Label(isHindi, "अग्रिम दें", "Give Advance"))
-                        }
-                    }
-                }
-            }
-        }
-
-        if (advances.isEmpty()) {
+    Column(modifier = Modifier.fillMaxSize()) {
+        LazyColumn(
+            modifier = Modifier.weight(1f),
+            contentPadding = PaddingValues(
+                start = spacing.lg,
+                end = spacing.lg,
+                top = spacing.md,
+                bottom = spacing.lg
+            ),
+            verticalArrangement = Arrangement.spacedBy(spacing.md)
+        ) {
             item {
-                Card(shape = RoundedCornerShape(14.dp)) {
-                    Text(
-                        text = p10Label(
+                KeyNumberSummaryCard(
+                    title = p10Label(isHindi, "स्टाफ अग्रिम व लोन", "Staff Advances & Loans"),
+                    keyLabel = p10Label(isHindi, "कुल बकाया अग्रिम / लोन", "Total Outstanding Advances"),
+                    keyValue = "₹$totalOutstanding",
+                    keyValueTestTag = "salary_advances_outstanding_value",
+                    leadingIcon = AppIcons.Salary,
+                    isWarning = totalOutstanding > 0,
+                    badgeText = p10Label(isHindi, "$activeCount सक्रिय", "$activeCount Active"),
+                    details = listOf(
+                        SummaryDetailMetric(
+                            label = p10Label(isHindi, "कुल रिकॉर्ड", "Total Records"),
+                            value = "${advances.size}"
+                        ),
+                        SummaryDetailMetric(
+                            label = p10Label(isHindi, "बकाया अग्रिम", "Active Advances"),
+                            value = "$activeCount"
+                        )
+                    )
+                )
+            }
+
+            if (advances.isEmpty()) {
+                item {
+                    EmptyState(
+                        icon = AppIcons.Salary,
+                        title = p10Label(isHindi, "कोई अग्रिम दर्ज नहीं", "No Advances Recorded"),
+                        message = p10Label(
                             isHindi,
                             "कोई अग्रिम या लोन दर्ज नहीं है। अग्रिम देने पर हर महीने की वेतन पर्ची से किस्त अपने-आप कट सकती है।",
                             "No staff advances or loans recorded yet. Advances can deduct an automatic monthly instalment on the salary sheet."
-                        ),
-                        modifier = Modifier.padding(20.dp)
+                        )
                     )
                 }
-            }
-        } else {
-            items(advances, key = { it.id }) { adv ->
-                val isClosed = adv.status == SalaryAdvanceStatus.CLOSED || adv.remainingBalanceRs <= 0
-                val progress = if (adv.principalAmountRs > 0) {
-                    (adv.repaidAmountRs.toFloat() / adv.principalAmountRs.toFloat()).coerceIn(0f, 1f)
-                } else 1f
-                val resolvedStaff = entityLookup.resolveStaff(
-                    staffId = adv.staffId,
-                    staffUid = adv.staffUid,
-                    storedName = adv.staffName
-                )
+            } else {
+                items(advances, key = { it.id }) { adv ->
+                    val isClosed = adv.status == SalaryAdvanceStatus.CLOSED || adv.remainingBalanceRs <= 0
+                    val progress = if (adv.principalAmountRs > 0) {
+                        (adv.repaidAmountRs.toFloat() / adv.principalAmountRs.toFloat()).coerceIn(0f, 1f)
+                    } else 1f
+                    val resolvedStaff = entityLookup.resolveStaff(
+                        staffId = adv.staffId,
+                        staffUid = adv.staffUid,
+                        storedName = adv.staffName
+                    )
 
-                Card(
-                    shape = RoundedCornerShape(14.dp),
-                    border = BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant)
-                ) {
-                    Column(
-                        modifier = Modifier.padding(14.dp),
-                        verticalArrangement = Arrangement.spacedBy(8.dp)
-                    ) {
+                    GlassCard(intensity = GlassIntensity.Regular) {
                         Row(
                             modifier = Modifier.fillMaxWidth(),
                             verticalAlignment = Alignment.CenterVertically,
-                            horizontalArrangement = Arrangement.SpaceBetween
+                            horizontalArrangement = Arrangement.spacedBy(spacing.sm)
                         ) {
-                            Column(modifier = Modifier.weight(1f)) {
-                                Text(resolvedStaff.displayNameWithStatus, style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.Bold)
+                            Column(modifier = Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(2.dp)) {
+                                AdaptiveTitleText(
+                                    text = resolvedStaff.displayNameWithStatus,
+                                    style = MaterialTheme.typography.titleMedium,
+                                    fontWeight = FontWeight.Bold,
+                                    color = colors.textPrimary,
+                                    maxLines = 2
+                                )
                                 Text(
                                     text = "${adv.advanceDateIso} • ${adv.paymentMode.label}" +
                                         if (adv.note.isNotBlank()) " • ${adv.note}" else "",
                                     style = MaterialTheme.typography.bodySmall,
-                                    color = MaterialTheme.colorScheme.onSurfaceVariant
+                                    color = colors.textSecondary
                                 )
                             }
                             Surface(
-                                color = if (isClosed) PassGreenContainer else AbsentAmberContainer,
-                                shape = RoundedCornerShape(8.dp)
+                                color = if (isClosed) colors.positiveAmountContainer else colors.warningMoneyDueContainer,
+                                shape = RoundedCornerShape(radii.sm)
                             ) {
                                 Text(
                                     text = if (isClosed) adv.status.hindiLabel else "Balance ₹${adv.remainingBalanceRs}",
-                                    color = if (isClosed) PassGreen else AbsentAmber,
+                                    color = if (isClosed) colors.positiveAmount else colors.warningMoneyDue,
+                                    style = MaterialTheme.typography.labelMedium,
                                     fontWeight = FontWeight.Bold,
-                                    modifier = Modifier.padding(horizontal = 10.dp, vertical = 4.dp)
+                                    maxLines = 1,
+                                    softWrap = false,
+                                    modifier = Modifier.padding(horizontal = spacing.sm, vertical = 4.dp)
                                 )
                             }
                         }
 
                         LinearProgressIndicator(
                             progress = { progress },
+                            color = if (isClosed) colors.positiveAmount else colors.primaryAccent,
+                            trackColor = colors.solidBorder.copy(alpha = 0.35f),
                             modifier = Modifier
                                 .fillMaxWidth()
                                 .height(6.dp)
@@ -1228,7 +1381,8 @@ private fun StaffSalaryAdvancesTab(
                                 "मूल राशि: ₹${adv.principalAmountRs} • चुकाया गया: ₹${adv.repaidAmountRs} • शेष: ₹${adv.remainingBalanceRs} • मासिक किस्त: ₹${adv.monthlyInstalmentRs}",
                                 "Principal: ₹${adv.principalAmountRs} • Repaid: ₹${adv.repaidAmountRs} • Balance: ₹${adv.remainingBalanceRs} • Monthly Instalment: ₹${adv.monthlyInstalmentRs}"
                             ),
-                            style = MaterialTheme.typography.bodySmall
+                            style = MaterialTheme.typography.bodySmall,
+                            color = colors.textPrimary
                         )
 
                         if (adv.repayments.isNotEmpty()) {
@@ -1237,25 +1391,41 @@ private fun StaffSalaryAdvancesTab(
                                     "${it.dateIso}: ₹${it.amountRs} (${if (it.isAutoFromSalarySlip) "Auto Slip" else "Manual"})"
                                 },
                                 style = MaterialTheme.typography.labelSmall,
-                                color = MaterialTheme.colorScheme.onSurfaceVariant
+                                color = colors.textSecondary
                             )
                         }
 
                         if (canEdit && !isClosed) {
-                            OutlinedButton(
+                            GlassButton(
+                                text = p10Label(isHindi, "किस्त / वापसी दर्ज करें", "Record Repayment"),
                                 onClick = { onRepayAdvanceClick(adv) },
-                                modifier = Modifier.heightIn(min = 48.dp)
-                            ) {
-                                Text(p10Label(isHindi, "किस्त / वापसी दर्ज करें", "Record Repayment"))
-                            }
+                                leadingIcon = AppIcons.Salary,
+                                variant = GlassButtonVariant.Secondary,
+                                modifier = Modifier.fillMaxWidth()
+                            )
                         }
                     }
                 }
             }
         }
+
+        if (canEdit && profiles.isNotEmpty()) {
+            StickyGlassActionBar(applyNavigationBarInsets = false) {
+                GlassButton(
+                    text = p10Label(isHindi, "अग्रिम दें", "Give Advance"),
+                    onClick = onIssueAdvanceClick,
+                    leadingIcon = Icons.Filled.Add,
+                    variant = GlassButtonVariant.Primary,
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .testTag("salary_issue_advance_button")
+                )
+            }
+        }
     }
 }
 
+@OptIn(ExperimentalLayoutApi::class)
 @Composable
 private fun SalaryRulesAndAuditTab(
     isHindi: Boolean,
@@ -1266,6 +1436,9 @@ private fun SalaryRulesAndAuditTab(
     deletedUserUids: Set<String> = emptySet(),
     onSaveRuleConfig: (SalaryRuleConfig) -> Unit
 ) {
+    val colors = AppTheme.colors
+    val spacing = AppTheme.spacing
+
     var perDayBasis by remember(ruleConfig) { mutableStateOf(ruleConfig.perDayBasis) }
     var freeLeavesText by remember(ruleConfig) { mutableStateOf(ruleConfig.freeLeavesPerMonth.toString()) }
     var halfDayWeightText by remember(ruleConfig) { mutableStateOf(ruleConfig.halfDayAbsenceWeight.toString()) }
@@ -1274,73 +1447,91 @@ private fun SalaryRulesAndAuditTab(
     var fixedPerDayText by remember(ruleConfig) { mutableStateOf(ruleConfig.fixedPerAbsentDayDeductionRs.toString()) }
     var allowTeacherSelfView by remember(ruleConfig) { mutableStateOf(ruleConfig.allowTeachersToViewOwnSlips) }
 
-    LazyColumn(
-        contentPadding = PaddingValues(16.dp),
-        verticalArrangement = Arrangement.spacedBy(12.dp)
-    ) {
-        item {
-            Card(shape = RoundedCornerShape(14.dp)) {
-                Column(
-                    modifier = Modifier.padding(14.dp),
-                    verticalArrangement = Arrangement.spacedBy(10.dp)
+    Column(modifier = Modifier.fillMaxSize()) {
+        LazyColumn(
+            modifier = Modifier.weight(1f),
+            contentPadding = PaddingValues(
+                start = spacing.lg,
+                end = spacing.lg,
+                top = spacing.md,
+                bottom = spacing.lg
+            ),
+            verticalArrangement = Arrangement.spacedBy(spacing.md)
+        ) {
+            item {
+                CollapsibleGlassSection(
+                    title = p10Label(
+                        isHindi,
+                        "स्कूल वेतन व उपस्थिति कटौती नियम",
+                        "Per-School Attendance & Salary Rules"
+                    ),
+                    subtitle = p10Label(
+                        isHindi,
+                        "छुट्टी, हाफ-डे, देरी व शिक्षक पहुँच सेटिंग",
+                        "Leaves, half-day, late rules & slip visibility"
+                    ),
+                    leadingIcon = Icons.Filled.Tune,
+                    initiallyExpanded = true
                 ) {
-                    Text(
-                        text = p10Label(
-                            isHindi,
-                            "स्कूल वेतन व उपस्थिति कटौती नियम",
-                            "Per-School Attendance & Salary Rules"
-                        ),
-                        style = MaterialTheme.typography.titleMedium,
-                        fontWeight = FontWeight.Bold
-                    )
-
-                    Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                    FlowRow(
+                        horizontalArrangement = Arrangement.spacedBy(spacing.sm),
+                        verticalArrangement = Arrangement.spacedBy(spacing.xs)
+                    ) {
                         SalaryPerDayBasis.entries.forEach { basis ->
-                            FilterChip(
+                            GlassChip(
+                                label = if (isHindi) basis.hindiLabel else basis.englishLabel,
                                 selected = perDayBasis == basis,
-                                onClick = { if (canEdit) perDayBasis = basis },
-                                label = { Text(if (isHindi) basis.hindiLabel else basis.englishLabel) },
-                                modifier = Modifier.heightIn(min = 48.dp)
+                                onClick = { if (canEdit) perDayBasis = basis }
                             )
                         }
                     }
 
-                    Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                        OutlinedTextField(
-                            value = freeLeavesText,
-                            onValueChange = { if (canEdit) freeLeavesText = it.filter { c -> c.isDigit() } },
-                            label = { Text(p10Label(isHindi, "मुफ्त छुट्टी / माह", "Free Leaves / Month")) },
-                            singleLine = true,
-                            keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number),
-                            modifier = Modifier.weight(1f)
-                        )
-                        OutlinedTextField(
-                            value = halfDayWeightText,
-                            onValueChange = { if (canEdit) halfDayWeightText = it },
-                            label = { Text(p10Label(isHindi, "हाफ-डे भार (0.5)", "Half-Day Weight")) },
-                            singleLine = true,
-                            keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Decimal),
-                            modifier = Modifier.weight(1f)
-                        )
+                    Row(
+                        modifier = Modifier.fillMaxWidth(),
+                        horizontalArrangement = Arrangement.spacedBy(spacing.sm)
+                    ) {
+                        Box(modifier = Modifier.weight(1f)) {
+                            GlassTextField(
+                                value = freeLeavesText,
+                                onValueChange = { if (canEdit) freeLeavesText = it.filter { c -> c.isDigit() } },
+                                label = p10Label(isHindi, "मुफ्त छुट्टी / माह", "Free Leaves / Month"),
+                                singleLine = true,
+                                keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number)
+                            )
+                        }
+                        Box(modifier = Modifier.weight(1f)) {
+                            GlassTextField(
+                                value = halfDayWeightText,
+                                onValueChange = { if (canEdit) halfDayWeightText = it },
+                                label = p10Label(isHindi, "हाफ-डे भार (0.5)", "Half-Day Weight"),
+                                singleLine = true,
+                                keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Decimal)
+                            )
+                        }
                     }
 
-                    Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                        OutlinedTextField(
-                            value = lateDaysPenaltyText,
-                            onValueChange = { if (canEdit) lateDaysPenaltyText = it.filter { c -> c.isDigit() } },
-                            label = { Text(p10Label(isHindi, "कितनी देरी पर 0.5 दिन कटे (0=बंद)", "Lates per 0.5d Ded (0=Off)")) },
-                            singleLine = true,
-                            keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number),
-                            modifier = Modifier.weight(1f)
-                        )
-                        OutlinedTextField(
-                            value = fixedPerDayText,
-                            onValueChange = { if (canEdit) fixedPerDayText = it.filter { c -> c.isDigit() } },
-                            label = { Text(p10Label(isHindi, "निश्चित ₹/दिन (0=ऑटो)", "Fixed ₹/Day (0=Auto)")) },
-                            singleLine = true,
-                            keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number),
-                            modifier = Modifier.weight(1f)
-                        )
+                    Row(
+                        modifier = Modifier.fillMaxWidth(),
+                        horizontalArrangement = Arrangement.spacedBy(spacing.sm)
+                    ) {
+                        Box(modifier = Modifier.weight(1f)) {
+                            GlassTextField(
+                                value = lateDaysPenaltyText,
+                                onValueChange = { if (canEdit) lateDaysPenaltyText = it.filter { c -> c.isDigit() } },
+                                label = p10Label(isHindi, "कितनी देरी पर 0.5 दिन कटे (0=बंद)", "Lates per 0.5d Ded (0=Off)"),
+                                singleLine = true,
+                                keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number)
+                            )
+                        }
+                        Box(modifier = Modifier.weight(1f)) {
+                            GlassTextField(
+                                value = fixedPerDayText,
+                                onValueChange = { if (canEdit) fixedPerDayText = it.filter { c -> c.isDigit() } },
+                                label = p10Label(isHindi, "निश्चित ₹/दिन (0=ऑटो)", "Fixed ₹/Day (0=Auto)"),
+                                singleLine = true,
+                                keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number)
+                            )
+                        }
                     }
 
                     Row(
@@ -1355,6 +1546,7 @@ private fun SalaryRulesAndAuditTab(
                                 "Half-days consume remaining free leave balance first"
                             ),
                             style = MaterialTheme.typography.bodyMedium,
+                            color = colors.textPrimary,
                             modifier = Modifier.weight(1f)
                         )
                         Switch(
@@ -1363,9 +1555,8 @@ private fun SalaryRulesAndAuditTab(
                         )
                     }
 
-                    HorizontalDivider()
+                    HorizontalDivider(color = colors.solidBorder.copy(alpha = 0.55f))
 
-                    // Owner-only teacher self-slip toggle
                     Row(
                         verticalAlignment = Alignment.CenterVertically,
                         horizontalArrangement = Arrangement.SpaceBetween,
@@ -1379,7 +1570,8 @@ private fun SalaryRulesAndAuditTab(
                                     "Allow teachers to view their own salary slips (Owner only)"
                                 ),
                                 style = MaterialTheme.typography.bodyMedium,
-                                fontWeight = FontWeight.SemiBold
+                                fontWeight = FontWeight.SemiBold,
+                                color = colors.textPrimary
                             )
                             Text(
                                 text = p10Label(
@@ -1388,7 +1580,7 @@ private fun SalaryRulesAndAuditTab(
                                     "When enabled, teachers see only their own salary slips on Teacher Home."
                                 ),
                                 style = MaterialTheme.typography.bodySmall,
-                                color = MaterialTheme.colorScheme.onSurfaceVariant
+                                color = colors.textSecondary
                             )
                         }
                         Switch(
@@ -1398,69 +1590,103 @@ private fun SalaryRulesAndAuditTab(
                             modifier = Modifier.testTag("salary_teacher_self_view_switch")
                         )
                     }
+                }
+            }
 
-                    if (canEdit) {
-                        Button(
-                            onClick = {
-                                onSaveRuleConfig(
-                                    ruleConfig.copy(
-                                        perDayBasis = perDayBasis,
-                                        freeLeavesPerMonth = freeLeavesText.toIntOrNull()?.coerceIn(0, 31) ?: 1,
-                                        halfDayAbsenceWeight = halfDayWeightText.toDoubleOrNull()?.coerceIn(0.0, 1.0) ?: 0.5,
-                                        halfDayConsumesFreeLeave = halfDayUsesFreeLeave,
-                                        lateDaysPerHalfDayPenalty = lateDaysPenaltyText.toIntOrNull()?.coerceIn(0, 31) ?: 3,
-                                        fixedPerAbsentDayDeductionRs = fixedPerDayText.toIntOrNull()?.coerceAtLeast(0) ?: 0,
-                                        allowTeachersToViewOwnSlips = if (isOwner) allowTeacherSelfView else ruleConfig.allowTeachersToViewOwnSlips
-                                    )
-                                )
-                            },
-                            modifier = Modifier
-                                .fillMaxWidth()
-                                .heightIn(min = 48.dp)
-                                .testTag("salary_save_rules_button")
+            item {
+                AdaptiveTitleText(
+                    text = p10Label(isHindi, "वेतन ऑडिट लॉग (${auditLogs.size})", "Salary Audit Log (${auditLogs.size})"),
+                    style = MaterialTheme.typography.titleMedium,
+                    fontWeight = FontWeight.Bold,
+                    color = colors.textPrimary
+                )
+            }
+
+            if (auditLogs.isEmpty()) {
+                item {
+                    EmptyState(
+                        icon = Icons.Filled.History,
+                        title = p10Label(isHindi, "कोई ऑडिट लॉग नहीं", "No Audit Entries Yet"),
+                        message = p10Label(
+                            isHindi,
+                            "वेतन में किए गए लॉक, अनलॉक या संशोधन बदलाव यहाँ दिखेंगे।",
+                            "Salary locks, unlocks, and post-lock overrides will appear here."
+                        )
+                    )
+                }
+            } else {
+                items(auditLogs.take(40), key = { it.id }) { log ->
+                    GlassCard(intensity = GlassIntensity.Subtle) {
+                        Row(
+                            modifier = Modifier.fillMaxWidth(),
+                            horizontalArrangement = Arrangement.SpaceBetween
                         ) {
-                            Text(p10Label(isHindi, "वेतन नियम सेव करें", "Save Salary Rules"))
+                            Text(
+                                text = log.action,
+                                style = MaterialTheme.typography.labelMedium,
+                                fontWeight = FontWeight.Bold,
+                                color = colors.primaryAccent
+                            )
+                            Text(
+                                text = log.yearMonth,
+                                style = MaterialTheme.typography.labelSmall,
+                                color = colors.textSecondary
+                            )
+                        }
+                        Text(
+                            text = log.summary,
+                            style = MaterialTheme.typography.bodySmall,
+                            fontWeight = FontWeight.SemiBold,
+                            color = colors.textPrimary
+                        )
+                        if (log.reason.isNotBlank()) {
+                            Text(
+                                text = "Reason: ${log.reason}",
+                                style = MaterialTheme.typography.bodySmall,
+                                color = colors.textSecondary
+                            )
+                        }
+                        val actorLabel = AuthorDisplayHelper.resolveAuthorName(
+                            authorUid = log.actorUid,
+                            storedName = log.actorName,
+                            deletedUserUids = deletedUserUids,
+                            fallback = ""
+                        )
+                        if (actorLabel.isNotBlank()) {
+                            Text(
+                                text = "By: $actorLabel",
+                                style = MaterialTheme.typography.labelSmall,
+                                color = colors.textSecondary
+                            )
                         }
                     }
                 }
             }
         }
 
-        item {
-            Text(
-                text = p10Label(isHindi, "वेतन ऑडिट लॉग (${auditLogs.size})", "Salary Audit Log (${auditLogs.size})"),
-                style = MaterialTheme.typography.titleMedium,
-                fontWeight = FontWeight.Bold
-            )
-        }
-
-        items(auditLogs.take(40), key = { it.id }) { log ->
-            Card(
-                shape = RoundedCornerShape(10.dp),
-                colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.35f))
-            ) {
-                Column(modifier = Modifier.padding(12.dp), verticalArrangement = Arrangement.spacedBy(2.dp)) {
-                    Row(
-                        modifier = Modifier.fillMaxWidth(),
-                        horizontalArrangement = Arrangement.SpaceBetween
-                    ) {
-                        Text(log.action, style = MaterialTheme.typography.labelMedium, fontWeight = FontWeight.Bold, color = MaterialTheme.colorScheme.primary)
-                        Text(log.yearMonth, style = MaterialTheme.typography.labelSmall)
-                    }
-                    Text(log.summary, style = MaterialTheme.typography.bodySmall, fontWeight = FontWeight.SemiBold)
-                    if (log.reason.isNotBlank()) {
-                        Text("Reason: ${log.reason}", style = MaterialTheme.typography.bodySmall)
-                    }
-                    val actorLabel = com.example.domain.AuthorDisplayHelper.resolveAuthorName(
-                        authorUid = log.actorUid,
-                        storedName = log.actorName,
-                        deletedUserUids = deletedUserUids,
-                        fallback = ""
-                    )
-                    if (actorLabel.isNotBlank()) {
-                        Text("By: $actorLabel", style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
-                    }
-                }
+        if (canEdit) {
+            StickyGlassActionBar(applyNavigationBarInsets = false) {
+                GlassButton(
+                    text = p10Label(isHindi, "वेतन नियम सेव करें", "Save Salary Rules"),
+                    onClick = {
+                        onSaveRuleConfig(
+                            ruleConfig.copy(
+                                perDayBasis = perDayBasis,
+                                freeLeavesPerMonth = freeLeavesText.toIntOrNull()?.coerceIn(0, 31) ?: 1,
+                                halfDayAbsenceWeight = halfDayWeightText.toDoubleOrNull()?.coerceIn(0.0, 1.0) ?: 0.5,
+                                halfDayConsumesFreeLeave = halfDayUsesFreeLeave,
+                                lateDaysPerHalfDayPenalty = lateDaysPenaltyText.toIntOrNull()?.coerceIn(0, 31) ?: 3,
+                                fixedPerAbsentDayDeductionRs = fixedPerDayText.toIntOrNull()?.coerceAtLeast(0) ?: 0,
+                                allowTeachersToViewOwnSlips = if (isOwner) allowTeacherSelfView else ruleConfig.allowTeachersToViewOwnSlips
+                            )
+                        )
+                    },
+                    leadingIcon = Icons.Filled.Save,
+                    variant = GlassButtonVariant.Primary,
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .testTag("salary_save_rules_button")
+                )
             }
         }
     }
@@ -1478,94 +1704,91 @@ fun TeacherOwnSalarySlipsCard(
     modifier: Modifier = Modifier
 ) {
     if (slips.isEmpty()) return
-    Card(
+    val colors = AppTheme.colors
+    val spacing = AppTheme.spacing
+    val radii = AppTheme.radii
+
+    GlassCard(
         modifier = modifier
             .fillMaxWidth()
             .testTag("teacher_own_salary_slips_card"),
-        shape = RoundedCornerShape(16.dp),
-        border = BorderStroke(1.dp, MaterialTheme.colorScheme.primary.copy(alpha = 0.35f))
+        intensity = GlassIntensity.Prominent
     ) {
-        Column(
-            modifier = Modifier.padding(16.dp),
-            verticalArrangement = Arrangement.spacedBy(10.dp)
+        Row(
+            verticalAlignment = Alignment.CenterVertically,
+            horizontalArrangement = Arrangement.spacedBy(spacing.sm)
         ) {
-            Row(
-                verticalAlignment = Alignment.CenterVertically,
-                horizontalArrangement = Arrangement.spacedBy(8.dp)
-            ) {
-                Icon(
-                    imageVector = Icons.Default.AccountBalanceWallet,
-                    contentDescription = null,
-                    tint = MaterialTheme.colorScheme.primary
+            Icon(
+                imageVector = AppIcons.Salary,
+                contentDescription = null,
+                tint = colors.primaryAccent
+            )
+            Column(modifier = Modifier.weight(1f)) {
+                AdaptiveTitleText(
+                    text = p10Label(isHindi, "मेरी वेतन पर्ची (My Salary Slips)", "My Salary Slips"),
+                    style = MaterialTheme.typography.titleMedium,
+                    fontWeight = FontWeight.Bold,
+                    color = colors.textPrimary
                 )
-                Column {
-                    Text(
-                        text = p10Label(isHindi, "मेरी वेतन पर्ची (My Salary Slips)", "My Salary Slips"),
-                        style = MaterialTheme.typography.titleMedium,
-                        fontWeight = FontWeight.Bold
-                    )
-                    Text(
-                        text = p10Label(
-                            isHindi,
-                            "Owner द्वारा आपके लिए सक्षम • केवल आपकी स्वयं की पर्ची",
-                            "Enabled by Owner • Your personal salary slips"
-                        ),
-                        style = MaterialTheme.typography.bodySmall,
-                        color = MaterialTheme.colorScheme.onSurfaceVariant
-                    )
-                }
+                Text(
+                    text = p10Label(
+                        isHindi,
+                        "Owner द्वारा आपके लिए सक्षम • केवल आपकी स्वयं की पर्ची",
+                        "Enabled by Owner • Your personal salary slips"
+                    ),
+                    style = MaterialTheme.typography.bodySmall,
+                    color = colors.textSecondary
+                )
             }
+        }
 
-            slips.take(4).forEach { slip ->
-                Surface(
-                    shape = RoundedCornerShape(10.dp),
-                    color = MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.45f)
+        slips.take(4).forEach { slip ->
+            GlassSurface(
+                shape = RoundedCornerShape(radii.sm),
+                intensity = GlassIntensity.Subtle,
+                modifier = Modifier.fillMaxWidth()
+            ) {
+                Column(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .padding(spacing.sm),
+                    verticalArrangement = Arrangement.spacedBy(spacing.xs)
                 ) {
-                    Column(
-                        modifier = Modifier
-                            .fillMaxWidth()
-                            .padding(10.dp),
-                        verticalArrangement = Arrangement.spacedBy(8.dp)
+                    Column(modifier = Modifier.fillMaxWidth()) {
+                        Text(
+                            text = "${slip.yearMonth}  •  Net ₹${slip.netPayableRs}",
+                            style = MaterialTheme.typography.bodyMedium,
+                            fontWeight = FontWeight.Bold,
+                            color = colors.textPrimary,
+                            maxLines = 1,
+                            overflow = TextOverflow.Ellipsis
+                        )
+                        Text(
+                            text = "P:${slip.presentDays} A:${slip.absentDays} Lv:${slip.onLeaveDays} • ${slip.status.wireValue}",
+                            style = MaterialTheme.typography.bodySmall,
+                            color = colors.textSecondary,
+                            maxLines = 1,
+                            overflow = TextOverflow.Ellipsis
+                        )
+                    }
+                    Row(
+                        modifier = Modifier.fillMaxWidth(),
+                        horizontalArrangement = Arrangement.spacedBy(spacing.sm)
                     ) {
-                        Column(modifier = Modifier.fillMaxWidth()) {
-                            Text(
-                                text = "${slip.yearMonth}  •  Net ₹${slip.netPayableRs}",
-                                style = MaterialTheme.typography.bodyMedium,
-                                fontWeight = FontWeight.Bold,
-                                maxLines = 1,
-                                overflow = TextOverflow.Ellipsis
-                            )
-                            Text(
-                                text = "P:${slip.presentDays} A:${slip.absentDays} Lv:${slip.onLeaveDays} • ${slip.status.wireValue}",
-                                style = MaterialTheme.typography.bodySmall,
-                                color = MaterialTheme.colorScheme.onSurfaceVariant,
-                                maxLines = 1,
-                                overflow = TextOverflow.Ellipsis
-                            )
-                        }
-                        Row(
-                            modifier = Modifier.fillMaxWidth(),
-                            horizontalArrangement = Arrangement.spacedBy(8.dp)
-                        ) {
-                            OutlinedButton(
-                                onClick = { onPrintSlip(slip, SalarySlipPageSize.A4) },
-                                contentPadding = PaddingValues(horizontal = 10.dp, vertical = 8.dp),
-                                modifier = Modifier
-                                    .weight(1f)
-                                    .heightIn(min = 48.dp)
-                            ) {
-                                Text("A4 PDF", maxLines = 1, overflow = TextOverflow.Ellipsis)
-                            }
-                            OutlinedButton(
-                                onClick = { onPrintSlip(slip, SalarySlipPageSize.A5) },
-                                contentPadding = PaddingValues(horizontal = 10.dp, vertical = 8.dp),
-                                modifier = Modifier
-                                    .weight(1f)
-                                    .heightIn(min = 48.dp)
-                            ) {
-                                Text("A5 PDF", maxLines = 1, overflow = TextOverflow.Ellipsis)
-                            }
-                        }
+                        GlassButton(
+                            text = "A4 PDF",
+                            onClick = { onPrintSlip(slip, SalarySlipPageSize.A4) },
+                            leadingIcon = Icons.Filled.PictureAsPdf,
+                            variant = GlassButtonVariant.Secondary,
+                            modifier = Modifier.weight(1f)
+                        )
+                        GlassButton(
+                            text = "A5 PDF",
+                            onClick = { onPrintSlip(slip, SalarySlipPageSize.A5) },
+                            leadingIcon = Icons.Filled.PictureAsPdf,
+                            variant = GlassButtonVariant.Secondary,
+                            modifier = Modifier.weight(1f)
+                        )
                     }
                 }
             }
@@ -1583,6 +1806,9 @@ private fun StaffSalaryProfileEditorDialog(
     onDismiss: () -> Unit,
     onSave: (StaffSalaryProfileRecord) -> Unit
 ) {
+    val colors = AppTheme.colors
+    val spacing = AppTheme.spacing
+
     var name by remember { mutableStateOf(existing?.staffName.orEmpty()) }
     var designation by remember { mutableStateOf(existing?.designation ?: "Teacher") }
     var isTeaching by remember { mutableStateOf(existing?.isTeachingStaff ?: true) }
@@ -1605,177 +1831,198 @@ private fun StaffSalaryProfileEditorDialog(
 
     val roles = listOf("Teacher", "Clerk", "Accountant", "Driver", "Peon", "Guard")
 
-    AlertDialog(
+    GlassDialog(
         onDismissRequest = onDismiss,
-        title = {
-            Text(
-                if (existing == null) p10Label(isHindi, "नया स्टाफ वेतन सेटअप", "Add Staff Salary Setup")
-                else p10Label(isHindi, "वेतन सेटअप संपादित करें", "Edit Staff Salary Setup")
+        title = if (existing == null) p10Label(isHindi, "नया स्टाफ वेतन सेटअप", "Add Staff Salary Setup")
+        else p10Label(isHindi, "वेतन सेटअप संपादित करें", "Edit Staff Salary Setup"),
+        icon = AppIcons.Salary,
+        confirmLabel = p10Label(isHindi, "सेव करें", "Save"),
+        onConfirm = {
+            val base = existing ?: StaffSalaryProfileRecord(primarySchoolId = schoolDocId)
+            onSave(
+                base.copy(
+                    staffName = name.trim(),
+                    designation = designation.trim().ifBlank { "Staff" },
+                    isTeachingStaff = isTeaching,
+                    joiningDateIso = joiningDate.trim(),
+                    allSchools = allSchools,
+                    primarySchoolId = schoolDocId,
+                    basicMonthlySalaryRs = basicSalary.toIntOrNull() ?: 0,
+                    allowances = allowances.toList(),
+                    fixedDeductions = deductions.toList()
+                )
             )
         },
-        text = {
-            Column(
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .verticalScroll(rememberScrollState()),
-                verticalArrangement = Arrangement.spacedBy(8.dp)
+        dismissLabel = p10Label(isHindi, "रद्द करें", "Cancel")
+    ) {
+        Column(verticalArrangement = Arrangement.spacedBy(spacing.sm)) {
+            GlassTextField(
+                value = name,
+                onValueChange = { name = it },
+                label = p10Label(isHindi, "स्टाफ का नाम", "Staff Name"),
+                singleLine = true,
+                modifier = Modifier.fillMaxWidth()
+            )
+
+            FlowRow(
+                horizontalArrangement = Arrangement.spacedBy(spacing.xs),
+                verticalArrangement = Arrangement.spacedBy(spacing.xs)
             ) {
-                OutlinedTextField(
-                    value = name,
-                    onValueChange = { name = it },
-                    label = { Text(p10Label(isHindi, "स्टाफ का नाम", "Staff Name")) },
-                    singleLine = true,
-                    modifier = Modifier.fillMaxWidth()
-                )
-
-                FlowRow(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
-                    roles.forEach { role ->
-                        FilterChip(
-                            selected = designation.equals(role, ignoreCase = true),
-                            onClick = {
-                                designation = role
-                                isTeaching = role == "Teacher"
-                            },
-                            label = { Text(role) }
-                        )
-                    }
+                roles.forEach { role ->
+                    GlassChip(
+                        label = role,
+                        selected = designation.equals(role, ignoreCase = true),
+                        onClick = {
+                            designation = role
+                            isTeaching = role == "Teacher"
+                        }
+                    )
                 }
+            }
 
-                Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                    OutlinedTextField(
+            Row(
+                modifier = Modifier.fillMaxWidth(),
+                horizontalArrangement = Arrangement.spacedBy(spacing.sm)
+            ) {
+                Box(modifier = Modifier.weight(1f)) {
+                    GlassTextField(
                         value = basicSalary,
                         onValueChange = { basicSalary = it.filter { c -> c.isDigit() } },
-                        label = { Text(p10Label(isHindi, "बेसिक मासिक वेतन ₹", "Basic Salary ₹")) },
+                        label = p10Label(isHindi, "बेसिक मासिक वेतन ₹", "Basic Salary ₹"),
                         singleLine = true,
-                        keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number),
-                        modifier = Modifier.weight(1f)
+                        keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number)
                     )
-                    OutlinedTextField(
+                }
+                Box(modifier = Modifier.weight(1f)) {
+                    GlassTextField(
                         value = joiningDate,
                         onValueChange = { joiningDate = it },
-                        label = { Text(p10Label(isHindi, "नियुक्ति तिथि (YYYY-MM-DD)", "Joining Date")) },
-                        singleLine = true,
-                        modifier = Modifier.weight(1f)
+                        label = p10Label(isHindi, "नियुक्ति तिथि (YYYY-MM-DD)", "Joining Date"),
+                        singleLine = true
                     )
                 }
+            }
 
-                Row(verticalAlignment = Alignment.CenterVertically) {
-                    Checkbox(checked = allSchools, onCheckedChange = { allSchools = it })
-                    Text(p10Label(isHindi, "सभी स्कूलों में नियुक्त (All Schools)", "Assigned to All Schools"))
-                }
+            Row(verticalAlignment = Alignment.CenterVertically) {
+                Checkbox(checked = allSchools, onCheckedChange = { allSchools = it })
+                Text(
+                    text = p10Label(isHindi, "सभी स्कूलों में नियुक्त (All Schools)", "Assigned to All Schools"),
+                    color = colors.textPrimary
+                )
+            }
 
-                HorizontalDivider()
-                Text(p10Label(isHindi, "भत्ते (Allowances ₹)", "Allowances (₹)"), fontWeight = FontWeight.Bold)
+            CollapsibleGlassSection(
+                title = p10Label(isHindi, "भत्ते (Allowances ₹)", "Allowances (₹)"),
+                badgeText = "${allowances.size}",
+                initiallyExpanded = true
+            ) {
                 allowances.forEachIndexed { idx, item ->
                     Row(
                         verticalAlignment = Alignment.CenterVertically,
-                        horizontalArrangement = Arrangement.spacedBy(8.dp)
+                        horizontalArrangement = Arrangement.spacedBy(spacing.sm)
                     ) {
-                        Text(item.name, modifier = Modifier.weight(1f), style = MaterialTheme.typography.bodySmall)
-                        OutlinedTextField(
-                            value = item.amountRs.toString(),
-                            onValueChange = { v ->
-                                allowances[idx] = item.copy(amountRs = v.filter { it.isDigit() }.toIntOrNull() ?: 0)
-                            },
-                            singleLine = true,
-                            keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number),
-                            modifier = Modifier.width(110.dp)
+                        Text(
+                            text = item.name,
+                            modifier = Modifier.weight(1f),
+                            style = MaterialTheme.typography.bodySmall,
+                            color = colors.textPrimary
                         )
+                        Box(modifier = Modifier.width(110.dp)) {
+                            GlassTextField(
+                                value = item.amountRs.toString(),
+                                onValueChange = { v ->
+                                    allowances[idx] = item.copy(amountRs = v.filter { it.isDigit() }.toIntOrNull() ?: 0)
+                                },
+                                label = "₹",
+                                singleLine = true,
+                                keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number)
+                            )
+                        }
                     }
                 }
                 Row(
                     verticalAlignment = Alignment.CenterVertically,
-                    horizontalArrangement = Arrangement.spacedBy(6.dp)
+                    horizontalArrangement = Arrangement.spacedBy(spacing.xs)
                 ) {
-                    OutlinedTextField(
-                        value = newAllowanceName,
-                        onValueChange = { newAllowanceName = it },
-                        label = { Text(p10Label(isHindi, "नया भत्ता जोड़ें", "New Allowance")) },
-                        singleLine = true,
-                        modifier = Modifier.weight(1f)
-                    )
-                    TextButton(
+                    Box(modifier = Modifier.weight(1f)) {
+                        GlassTextField(
+                            value = newAllowanceName,
+                            onValueChange = { newAllowanceName = it },
+                            label = p10Label(isHindi, "नया भत्ता जोड़ें", "New Allowance"),
+                            singleLine = true
+                        )
+                    }
+                    GlassButton(
+                        text = "+ Add",
                         onClick = {
                             if (newAllowanceName.isNotBlank()) {
                                 allowances.add(SalaryComponentItem(name = newAllowanceName.trim(), amountRs = 0))
                                 newAllowanceName = ""
                             }
-                        }
-                    ) { Text("+ Add") }
+                        },
+                        variant = GlassButtonVariant.Text
+                    )
                 }
+            }
 
-                HorizontalDivider()
-                Text(p10Label(isHindi, "निश्चित कटौती (Fixed Deductions ₹)", "Fixed Deductions (₹)"), fontWeight = FontWeight.Bold)
+            CollapsibleGlassSection(
+                title = p10Label(isHindi, "निश्चित कटौती (Fixed Deductions ₹)", "Fixed Deductions (₹)"),
+                badgeText = "${deductions.size}",
+                initiallyExpanded = false
+            ) {
                 deductions.forEachIndexed { idx, item ->
                     Row(
                         verticalAlignment = Alignment.CenterVertically,
-                        horizontalArrangement = Arrangement.spacedBy(8.dp)
+                        horizontalArrangement = Arrangement.spacedBy(spacing.sm)
                     ) {
-                        Text(item.name, modifier = Modifier.weight(1f), style = MaterialTheme.typography.bodySmall)
-                        OutlinedTextField(
-                            value = item.amountRs.toString(),
-                            onValueChange = { v ->
-                                deductions[idx] = item.copy(amountRs = v.filter { it.isDigit() }.toIntOrNull() ?: 0)
-                            },
-                            singleLine = true,
-                            keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number),
-                            modifier = Modifier.width(110.dp)
+                        Text(
+                            text = item.name,
+                            modifier = Modifier.weight(1f),
+                            style = MaterialTheme.typography.bodySmall,
+                            color = colors.textPrimary
                         )
+                        Box(modifier = Modifier.width(110.dp)) {
+                            GlassTextField(
+                                value = item.amountRs.toString(),
+                                onValueChange = { v ->
+                                    deductions[idx] = item.copy(amountRs = v.filter { it.isDigit() }.toIntOrNull() ?: 0)
+                                },
+                                label = "₹",
+                                singleLine = true,
+                                keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number)
+                            )
+                        }
                     }
                 }
                 Row(
                     verticalAlignment = Alignment.CenterVertically,
-                    horizontalArrangement = Arrangement.spacedBy(6.dp)
+                    horizontalArrangement = Arrangement.spacedBy(spacing.xs)
                 ) {
-                    OutlinedTextField(
-                        value = newDeductionName,
-                        onValueChange = { newDeductionName = it },
-                        label = { Text(p10Label(isHindi, "नई कटौती जोड़ें", "New Deduction")) },
-                        singleLine = true,
-                        modifier = Modifier.weight(1f)
-                    )
-                    TextButton(
+                    Box(modifier = Modifier.weight(1f)) {
+                        GlassTextField(
+                            value = newDeductionName,
+                            onValueChange = { newDeductionName = it },
+                            label = p10Label(isHindi, "नई कटौती जोड़ें", "New Deduction"),
+                            singleLine = true
+                        )
+                    }
+                    GlassButton(
+                        text = "+ Add",
                         onClick = {
                             if (newDeductionName.isNotBlank()) {
                                 deductions.add(SalaryComponentItem(name = newDeductionName.trim(), amountRs = 0))
                                 newDeductionName = ""
                             }
-                        }
-                    ) { Text("+ Add") }
+                        },
+                        variant = GlassButtonVariant.Text
+                    )
                 }
             }
-        },
-        confirmButton = {
-            Button(
-                onClick = {
-                    val base = existing ?: StaffSalaryProfileRecord(primarySchoolId = schoolDocId)
-                    onSave(
-                        base.copy(
-                            staffName = name.trim(),
-                            designation = designation.trim().ifBlank { "Staff" },
-                            isTeachingStaff = isTeaching,
-                            joiningDateIso = joiningDate.trim(),
-                            allSchools = allSchools,
-                            primarySchoolId = schoolDocId,
-                            basicMonthlySalaryRs = basicSalary.toIntOrNull() ?: 0,
-                            allowances = allowances.toList(),
-                            fixedDeductions = deductions.toList()
-                        )
-                    )
-                },
-                modifier = Modifier.heightIn(min = 48.dp)
-            ) {
-                Text(p10Label(isHindi, "सेव करें", "Save"))
-            }
-        },
-        dismissButton = {
-            TextButton(onClick = onDismiss, modifier = Modifier.heightIn(min = 48.dp)) {
-                Text("Cancel")
-            }
         }
-    )
+    }
 }
 
+@OptIn(ExperimentalLayoutApi::class)
 @Composable
 private fun SalaryRecordAdjustDialog(
     record: SalaryMonthlyRecord,
@@ -1785,6 +2032,8 @@ private fun SalaryRecordAdjustDialog(
     onDismiss: () -> Unit,
     onSave: (Int, Int, Int, Int, Int, Int, Int, String, String, (String) -> Unit) -> Unit
 ) {
+    val colors = AppTheme.colors
+    val spacing = AppTheme.spacing
     val resolvedStaff = entityLookup.resolveStaff(
         staffId = record.staffId,
         staffUid = record.staffUid,
@@ -1802,136 +2051,145 @@ private fun SalaryRecordAdjustDialog(
     var lockReason by remember { mutableStateOf("") }
     var errorText by remember { mutableStateOf<String?>(null) }
 
-    AlertDialog(
+    GlassDialog(
         onDismissRequest = onDismiss,
-        title = { Text(p10Label(isHindi, "वेतन संशोधन: ${resolvedStaff.displayNameWithStatus}", "Adjust Salary: ${resolvedStaff.displayNameWithStatus}")) },
-        text = {
-            Column(
-                modifier = Modifier.verticalScroll(rememberScrollState()),
-                verticalArrangement = Arrangement.spacedBy(8.dp)
+        title = p10Label(isHindi, "वेतन संशोधन: ${resolvedStaff.displayNameWithStatus}", "Adjust Salary: ${resolvedStaff.displayNameWithStatus}"),
+        icon = Icons.Filled.Edit,
+        confirmLabel = p10Label(isHindi, "सेव करें", "Save"),
+        onConfirm = {
+            val adjAbs = manualAdjAbs.toIntOrNull() ?: 0
+            val signedAdj = if (isBonus) adjAbs else -adjAbs
+            onSave(
+                present.toIntOrNull() ?: 0,
+                absent.toIntOrNull() ?: 0,
+                leave.toIntOrNull() ?: 0,
+                halfDay.toIntOrNull() ?: 0,
+                late.toIntOrNull() ?: 0,
+                advanceDed.toIntOrNull() ?: 0,
+                signedAdj,
+                remark,
+                lockReason
+            ) { errorText = it }
+        },
+        dismissLabel = p10Label(isHindi, "रद्द करें", "Cancel")
+    ) {
+        Column(verticalArrangement = Arrangement.spacedBy(spacing.sm)) {
+            Row(
+                modifier = Modifier.fillMaxWidth(),
+                horizontalArrangement = Arrangement.spacedBy(spacing.xs)
             ) {
-                Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
-                    OutlinedTextField(
+                Box(modifier = Modifier.weight(1f)) {
+                    GlassTextField(
                         value = present,
                         onValueChange = { present = it.filter { c -> c.isDigit() } },
-                        label = { Text("Present") },
+                        label = "Present",
                         singleLine = true,
-                        keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number),
-                        modifier = Modifier.weight(1f)
+                        keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number)
                     )
-                    OutlinedTextField(
+                }
+                Box(modifier = Modifier.weight(1f)) {
+                    GlassTextField(
                         value = absent,
                         onValueChange = { absent = it.filter { c -> c.isDigit() } },
-                        label = { Text("Absent") },
+                        label = "Absent",
                         singleLine = true,
-                        keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number),
-                        modifier = Modifier.weight(1f)
+                        keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number)
                     )
-                    OutlinedTextField(
+                }
+                Box(modifier = Modifier.weight(1f)) {
+                    GlassTextField(
                         value = leave,
                         onValueChange = { leave = it.filter { c -> c.isDigit() } },
-                        label = { Text("Leave") },
+                        label = "Leave",
                         singleLine = true,
-                        keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number),
-                        modifier = Modifier.weight(1f)
+                        keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number)
                     )
                 }
-                Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
-                    OutlinedTextField(
+            }
+            Row(
+                modifier = Modifier.fillMaxWidth(),
+                horizontalArrangement = Arrangement.spacedBy(spacing.xs)
+            ) {
+                Box(modifier = Modifier.weight(1f)) {
+                    GlassTextField(
                         value = halfDay,
                         onValueChange = { halfDay = it.filter { c -> c.isDigit() } },
-                        label = { Text("Half-Day") },
+                        label = "Half-Day",
                         singleLine = true,
-                        keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number),
-                        modifier = Modifier.weight(1f)
+                        keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number)
                     )
-                    OutlinedTextField(
+                }
+                Box(modifier = Modifier.weight(1f)) {
+                    GlassTextField(
                         value = late,
                         onValueChange = { late = it.filter { c -> c.isDigit() } },
-                        label = { Text("Late") },
+                        label = "Late",
                         singleLine = true,
-                        keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number),
-                        modifier = Modifier.weight(1f)
+                        keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number)
                     )
-                    OutlinedTextField(
+                }
+                Box(modifier = Modifier.weight(1f)) {
+                    GlassTextField(
                         value = advanceDed,
                         onValueChange = { advanceDed = it.filter { c -> c.isDigit() } },
-                        label = { Text("Adv. Ded ₹") },
+                        label = "Adv. Ded ₹",
                         singleLine = true,
-                        keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number),
-                        modifier = Modifier.weight(1f)
+                        keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number)
                     )
-                }
-
-                HorizontalDivider()
-                Text(p10Label(isHindi, "हस्त समायोजन (Manual Adjustment)", "Hand Adjustment"), fontWeight = FontWeight.Bold)
-                Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                    FilterChip(
-                        selected = isBonus,
-                        onClick = { isBonus = true },
-                        label = { Text(p10Label(isHindi, "+ बोनस / जोड़ें", "+ Bonus / Add")) }
-                    )
-                    FilterChip(
-                        selected = !isBonus,
-                        onClick = { isBonus = false },
-                        label = { Text(p10Label(isHindi, "- अतिरिक्त कटौती", "- Extra Deduct")) }
-                    )
-                }
-                OutlinedTextField(
-                    value = manualAdjAbs,
-                    onValueChange = { manualAdjAbs = it.filter { c -> c.isDigit() }; errorText = null },
-                    label = { Text(p10Label(isHindi, "समायोजन राशि ₹", "Adjustment Amount ₹")) },
-                    singleLine = true,
-                    keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number),
-                    modifier = Modifier.fillMaxWidth()
-                )
-                OutlinedTextField(
-                    value = remark,
-                    onValueChange = { remark = it; errorText = null },
-                    label = { Text(p10Label(isHindi, "टिप्पणी / कारण (अनिवार्य यदि राशि > 0)", "Remark (Mandatory when adjusted)")) },
-                    modifier = Modifier.fillMaxWidth()
-                )
-
-                if (isMonthLocked) {
-                    OutlinedTextField(
-                        value = lockReason,
-                        onValueChange = { lockReason = it; errorText = null },
-                        label = { Text(p10Label(isHindi, "लॉक माह में बदलाव का कारण (अनिवार्य)", "Reason for changing locked month (Required)")) },
-                        modifier = Modifier.fillMaxWidth()
-                    )
-                }
-
-                if (errorText != null) {
-                    Text(errorText!!, color = FailRed, style = MaterialTheme.typography.bodySmall)
                 }
             }
-        },
-        confirmButton = {
-            Button(
-                onClick = {
-                    val adjAbs = manualAdjAbs.toIntOrNull() ?: 0
-                    val signedAdj = if (isBonus) adjAbs else -adjAbs
-                    onSave(
-                        present.toIntOrNull() ?: 0,
-                        absent.toIntOrNull() ?: 0,
-                        leave.toIntOrNull() ?: 0,
-                        halfDay.toIntOrNull() ?: 0,
-                        late.toIntOrNull() ?: 0,
-                        advanceDed.toIntOrNull() ?: 0,
-                        signedAdj,
-                        remark,
-                        lockReason
-                    ) { errorText = it }
-                },
-                modifier = Modifier.heightIn(min = 48.dp)
+
+            HorizontalDivider(color = colors.solidBorder.copy(alpha = 0.55f))
+            Text(
+                text = p10Label(isHindi, "हस्त समायोजन (Manual Adjustment)", "Hand Adjustment"),
+                fontWeight = FontWeight.Bold,
+                color = colors.textPrimary
+            )
+            FlowRow(
+                horizontalArrangement = Arrangement.spacedBy(spacing.sm),
+                verticalArrangement = Arrangement.spacedBy(spacing.xs)
             ) {
-                Text(p10Label(isHindi, "सेव करें", "Save"))
+                GlassChip(
+                    label = p10Label(isHindi, "+ बोनस / जोड़ें", "+ Bonus / Add"),
+                    selected = isBonus,
+                    onClick = { isBonus = true }
+                )
+                GlassChip(
+                    label = p10Label(isHindi, "- अतिरिक्त कटौती", "- Extra Deduct"),
+                    selected = !isBonus,
+                    isWarning = !isBonus,
+                    onClick = { isBonus = false }
+                )
             }
-        },
-        dismissButton = {
-            TextButton(onClick = onDismiss, modifier = Modifier.heightIn(min = 48.dp)) { Text("Cancel") }
+            GlassTextField(
+                value = manualAdjAbs,
+                onValueChange = { manualAdjAbs = it.filter { c -> c.isDigit() }; errorText = null },
+                label = p10Label(isHindi, "समायोजन राशि ₹", "Adjustment Amount ₹"),
+                singleLine = true,
+                keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number),
+                modifier = Modifier.fillMaxWidth()
+            )
+            GlassTextField(
+                value = remark,
+                onValueChange = { remark = it; errorText = null },
+                label = p10Label(isHindi, "टिप्पणी / कारण (अनिवार्य यदि राशि > 0)", "Remark (Mandatory when adjusted)"),
+                modifier = Modifier.fillMaxWidth()
+            )
+
+            if (isMonthLocked) {
+                GlassTextField(
+                    value = lockReason,
+                    onValueChange = { lockReason = it; errorText = null },
+                    label = p10Label(isHindi, "लॉक माह में बदलाव का कारण (अनिवार्य)", "Reason for changing locked month (Required)"),
+                    modifier = Modifier.fillMaxWidth()
+                )
+            }
+
+            if (errorText != null) {
+                Text(errorText!!, color = colors.negativeAmount, style = MaterialTheme.typography.bodySmall)
+            }
         }
-    )
+    }
 }
 
 @OptIn(ExperimentalLayoutApi::class)
@@ -1944,6 +2202,8 @@ private fun SalaryMarkPaidDialog(
     onDismiss: () -> Unit,
     onConfirmPay: (String, PaymentMode, String, String, (String) -> Unit) -> Unit
 ) {
+    val colors = AppTheme.colors
+    val spacing = AppTheme.spacing
     val resolvedStaff = entityLookup.resolveStaff(
         staffId = record.staffId,
         staffUid = record.staffUid,
@@ -1955,76 +2215,70 @@ private fun SalaryMarkPaidDialog(
     var lockReason by remember { mutableStateOf("") }
     var errorText by remember { mutableStateOf<String?>(null) }
 
-    AlertDialog(
+    GlassDialog(
         onDismissRequest = onDismiss,
-        title = { Text(p10Label(isHindi, "वेतन भुगतान करें: ₹${record.netPayableRs}", "Pay Salary: ₹${record.netPayableRs}")) },
-        text = {
-            Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                Text(
-                    text = "${resolvedStaff.displayNameWithStatus} (${record.yearMonth})" +
-                        if (record.advanceDeductionRs > 0) " • Advance Instalment ₹${record.advanceDeductionRs} will be deducted automatically" else "",
-                    style = MaterialTheme.typography.bodyMedium,
-                    fontWeight = FontWeight.SemiBold
-                )
-                OutlinedTextField(
-                    value = dateIso,
-                    onValueChange = { dateIso = it; errorText = null },
-                    label = { Text(p10Label(isHindi, "भुगतान तिथि (YYYY-MM-DD)", "Paid Date (YYYY-MM-DD)")) },
-                    singleLine = true,
-                    modifier = Modifier.fillMaxWidth()
-                )
-                FlowRow(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
-                    PaymentMode.entries.forEach { pm ->
-                        FilterChip(
-                            selected = mode == pm,
-                            onClick = { mode = pm },
-                            label = { Text(pm.label) }
-                        )
-                    }
-                }
-                OutlinedTextField(
-                    value = ref,
-                    onValueChange = { ref = it },
-                    label = { Text(p10Label(isHindi, "भुगतान संदर्भ / चेक / UPI नं.", "Reference / UTR / Cheque No.")) },
-                    singleLine = true,
-                    modifier = Modifier.fillMaxWidth()
-                )
-                if (isMonthLocked) {
-                    OutlinedTextField(
-                        value = lockReason,
-                        onValueChange = { lockReason = it; errorText = null },
-                        label = { Text(p10Label(isHindi, "लॉक माह में बदलाव का कारण (अनिवार्य)", "Reason for locked month change")) },
-                        modifier = Modifier.fillMaxWidth()
+        title = p10Label(isHindi, "वेतन भुगतान करें: ₹${record.netPayableRs}", "Pay Salary: ₹${record.netPayableRs}"),
+        icon = AppIcons.Salary,
+        confirmLabel = p10Label(isHindi, "भुगतान पूर्ण करें", "Confirm Paid"),
+        onConfirm = { onConfirmPay(dateIso, mode, ref, lockReason) { errorText = it } },
+        dismissLabel = p10Label(isHindi, "रद्द करें", "Cancel")
+    ) {
+        Column(verticalArrangement = Arrangement.spacedBy(spacing.sm)) {
+            Text(
+                text = "${resolvedStaff.displayNameWithStatus} (${record.yearMonth})" +
+                    if (record.advanceDeductionRs > 0) " • Advance Instalment ₹${record.advanceDeductionRs} will be deducted automatically" else "",
+                style = MaterialTheme.typography.bodyMedium,
+                fontWeight = FontWeight.SemiBold,
+                color = colors.textPrimary
+            )
+            GlassTextField(
+                value = dateIso,
+                onValueChange = { dateIso = it; errorText = null },
+                label = p10Label(isHindi, "भुगतान तिथि (YYYY-MM-DD)", "Paid Date (YYYY-MM-DD)"),
+                singleLine = true,
+                modifier = Modifier.fillMaxWidth()
+            )
+            FlowRow(
+                horizontalArrangement = Arrangement.spacedBy(spacing.xs),
+                verticalArrangement = Arrangement.spacedBy(spacing.xs)
+            ) {
+                PaymentMode.entries.forEach { pm ->
+                    GlassChip(
+                        label = pm.label,
+                        selected = mode == pm,
+                        onClick = { mode = pm }
                     )
                 }
-                Text(
-                    text = p10Label(
-                        isHindi,
-                        "नोट: यह भुगतान कैश बुक (Phase 10) में अपने-आप खर्च के रूप में दिखेगा (दोबारा दर्ज करने की आवश्यकता नहीं)।",
-                        "Note: This salary payment automatically appears in the Phase 10 Cash Book as an expense without double entry."
-                    ),
-                    style = MaterialTheme.typography.labelSmall,
-                    color = PassGreen
+            }
+            GlassTextField(
+                value = ref,
+                onValueChange = { ref = it },
+                label = p10Label(isHindi, "भुगतान संदर्भ / चेक / UPI नं.", "Reference / UTR / Cheque No."),
+                singleLine = true,
+                modifier = Modifier.fillMaxWidth()
+            )
+            if (isMonthLocked) {
+                GlassTextField(
+                    value = lockReason,
+                    onValueChange = { lockReason = it; errorText = null },
+                    label = p10Label(isHindi, "लॉक माह में बदलाव का कारण (अनिवार्य)", "Reason for locked month change"),
+                    modifier = Modifier.fillMaxWidth()
                 )
-                if (errorText != null) {
-                    Text(errorText!!, color = FailRed, style = MaterialTheme.typography.bodySmall)
-                }
             }
-        },
-        confirmButton = {
-            Button(
-                onClick = { onConfirmPay(dateIso, mode, ref, lockReason) { errorText = it } },
-                modifier = Modifier.heightIn(min = 48.dp)
-            ) {
-                Icon(Icons.Default.CheckCircle, contentDescription = null, modifier = Modifier.size(16.dp))
-                Spacer(Modifier.width(4.dp))
-                Text(p10Label(isHindi, "भुगतान पूर्ण करें", "Confirm Paid"))
+            Text(
+                text = p10Label(
+                    isHindi,
+                    "नोट: यह भुगतान कैश बुक (Phase 10) में अपने-आप खर्च के रूप में दिखेगा (दोबारा दर्ज करने की आवश्यकता नहीं)।",
+                    "Note: This salary payment automatically appears in the Phase 10 Cash Book as an expense without double entry."
+                ),
+                style = MaterialTheme.typography.labelSmall,
+                color = colors.positiveAmount
+            )
+            if (errorText != null) {
+                Text(errorText!!, color = colors.negativeAmount, style = MaterialTheme.typography.bodySmall)
             }
-        },
-        dismissButton = {
-            TextButton(onClick = onDismiss, modifier = Modifier.heightIn(min = 48.dp)) { Text("Cancel") }
         }
-    )
+    }
 }
 
 @OptIn(ExperimentalLayoutApi::class)
@@ -2036,6 +2290,8 @@ private fun IssueSalaryAdvanceDialog(
     onDismiss: () -> Unit,
     onSave: (StaffSalaryProfileRecord, String, Int, Int, PaymentMode, String, (String) -> Unit) -> Unit
 ) {
+    val colors = AppTheme.colors
+    val spacing = AppTheme.spacing
     var selectedStaff by remember { mutableStateOf(profiles.firstOrNull()) }
     var dateIso by remember { mutableStateOf(Phase6DateUtils.todayIso()) }
     var principal by remember { mutableStateOf("") }
@@ -2044,92 +2300,96 @@ private fun IssueSalaryAdvanceDialog(
     var note by remember { mutableStateOf("") }
     var errorText by remember { mutableStateOf<String?>(null) }
 
-    AlertDialog(
+    GlassDialog(
         onDismissRequest = onDismiss,
-        title = { Text(p10Label(isHindi, "स्टाफ अग्रिम / लोन दें", "Give Staff Advance / Loan")) },
-        text = {
-            Column(
-                modifier = Modifier.verticalScroll(rememberScrollState()),
-                verticalArrangement = Arrangement.spacedBy(8.dp)
+        title = p10Label(isHindi, "स्टाफ अग्रिम / लोन दें", "Give Staff Advance / Loan"),
+        icon = AppIcons.Salary,
+        confirmLabel = p10Label(isHindi, "सेव करें", "Save"),
+        onConfirm = {
+            val staff = selectedStaff
+            if (staff == null) {
+                errorText = "Select a staff member"
+                return@GlassDialog
+            }
+            onSave(
+                staff,
+                dateIso,
+                principal.toIntOrNull() ?: 0,
+                instalment.toIntOrNull() ?: 0,
+                mode,
+                note
+            ) { errorText = it }
+        },
+        dismissLabel = p10Label(isHindi, "रद्द करें", "Cancel")
+    ) {
+        Column(verticalArrangement = Arrangement.spacedBy(spacing.sm)) {
+            Text(
+                text = p10Label(isHindi, "स्टाफ चुनें:", "Select Staff:"),
+                style = MaterialTheme.typography.labelMedium,
+                color = colors.textSecondary
+            )
+            FlowRow(
+                horizontalArrangement = Arrangement.spacedBy(spacing.xs),
+                verticalArrangement = Arrangement.spacedBy(spacing.xs)
             ) {
-                Text(p10Label(isHindi, "स्टाफ चुनें:", "Select Staff:"), style = MaterialTheme.typography.labelMedium)
-                FlowRow(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
-                    profiles.forEach { prof ->
-                        val resolvedStaff = entityLookup.resolveStaff(prof.staffId, prof.linkedMemberUid, prof.staffName, prof.isTeachingStaff)
-                        FilterChip(
-                            selected = selectedStaff?.staffId == prof.staffId,
-                            onClick = { selectedStaff = prof },
-                            label = { Text(resolvedStaff.displayNameWithStatus) }
-                        )
-                    }
+                profiles.forEach { prof ->
+                    val resolvedStaff = entityLookup.resolveStaff(prof.staffId, prof.linkedMemberUid, prof.staffName, prof.isTeachingStaff)
+                    GlassChip(
+                        label = resolvedStaff.displayNameWithStatus,
+                        selected = selectedStaff?.staffId == prof.staffId,
+                        onClick = { selectedStaff = prof }
+                    )
                 }
-                Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                    OutlinedTextField(
+            }
+            Row(
+                modifier = Modifier.fillMaxWidth(),
+                horizontalArrangement = Arrangement.spacedBy(spacing.sm)
+            ) {
+                Box(modifier = Modifier.weight(1f)) {
+                    GlassTextField(
                         value = principal,
                         onValueChange = { principal = it.filter { c -> c.isDigit() }; errorText = null },
-                        label = { Text(p10Label(isHindi, "अग्रिम राशि ₹", "Advance Amount ₹")) },
+                        label = p10Label(isHindi, "अग्रिम राशि ₹", "Advance Amount ₹"),
                         singleLine = true,
-                        keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number),
-                        modifier = Modifier.weight(1f)
+                        keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number)
                     )
-                    OutlinedTextField(
+                }
+                Box(modifier = Modifier.weight(1f)) {
+                    GlassTextField(
                         value = instalment,
                         onValueChange = { instalment = it.filter { c -> c.isDigit() } },
-                        label = { Text(p10Label(isHindi, "मासिक किस्त ₹", "Monthly Ded. ₹")) },
+                        label = p10Label(isHindi, "मासिक किस्त ₹", "Monthly Ded. ₹"),
                         singleLine = true,
-                        keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number),
-                        modifier = Modifier.weight(1f)
+                        keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number)
                     )
                 }
-                OutlinedTextField(
-                    value = dateIso,
-                    onValueChange = { dateIso = it },
-                    label = { Text("Date (YYYY-MM-DD)") },
-                    singleLine = true,
-                    modifier = Modifier.fillMaxWidth()
-                )
-                FlowRow(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
-                    PaymentMode.entries.forEach { pm ->
-                        FilterChip(selected = mode == pm, onClick = { mode = pm }, label = { Text(pm.label) })
-                    }
-                }
-                OutlinedTextField(
-                    value = note,
-                    onValueChange = { note = it },
-                    label = { Text(p10Label(isHindi, "विवरण / कारण", "Note / Reason")) },
-                    modifier = Modifier.fillMaxWidth()
-                )
-                if (errorText != null) {
-                    Text(errorText!!, color = FailRed, style = MaterialTheme.typography.bodySmall)
-                }
             }
-        },
-        confirmButton = {
-            Button(
-                onClick = {
-                    val staff = selectedStaff
-                    if (staff == null) {
-                        errorText = "Select a staff member"
-                        return@Button
-                    }
-                    onSave(
-                        staff,
-                        dateIso,
-                        principal.toIntOrNull() ?: 0,
-                        instalment.toIntOrNull() ?: 0,
-                        mode,
-                        note
-                    ) { errorText = it }
-                },
-                modifier = Modifier.heightIn(min = 48.dp)
+            GlassTextField(
+                value = dateIso,
+                onValueChange = { dateIso = it },
+                label = "Date (YYYY-MM-DD)",
+                singleLine = true,
+                modifier = Modifier.fillMaxWidth()
+            )
+            FlowRow(
+                horizontalArrangement = Arrangement.spacedBy(spacing.xs),
+                verticalArrangement = Arrangement.spacedBy(spacing.xs)
             ) {
-                Text(p10Label(isHindi, "सेव करें", "Save"))
+                PaymentMode.entries.forEach { pm ->
+                    GlassChip(label = pm.label, selected = mode == pm, onClick = { mode = pm })
+                }
             }
-        },
-        dismissButton = {
-            TextButton(onClick = onDismiss, modifier = Modifier.heightIn(min = 48.dp)) { Text("Cancel") }
+            GlassTextField(
+                value = note,
+                onValueChange = { note = it },
+                label = p10Label(isHindi, "विवरण / कारण", "Note / Reason"),
+                modifier = Modifier.fillMaxWidth()
+            )
+            if (errorText != null) {
+                Text(errorText!!, color = colors.negativeAmount, style = MaterialTheme.typography.bodySmall)
+            }
         }
-    )
+    }
 }
 
 @OptIn(ExperimentalLayoutApi::class)
@@ -2141,6 +2401,8 @@ private fun ManualAdvanceRepaymentDialog(
     onDismiss: () -> Unit,
     onSave: (Int, String, PaymentMode, String, (String) -> Unit) -> Unit
 ) {
+    val colors = AppTheme.colors
+    val spacing = AppTheme.spacing
     val resolvedStaff = entityLookup.resolveStaff(advance.staffId, advance.staffUid, advance.staffName)
     var amount by remember { mutableStateOf(advance.suggestedCurrentMonthDeductionRs.toString()) }
     var dateIso by remember { mutableStateOf(Phase6DateUtils.todayIso()) }
@@ -2148,57 +2410,56 @@ private fun ManualAdvanceRepaymentDialog(
     var note by remember { mutableStateOf("") }
     var errorText by remember { mutableStateOf<String?>(null) }
 
-    AlertDialog(
+    GlassDialog(
         onDismissRequest = onDismiss,
-        title = { Text(p10Label(isHindi, "अग्रिम वापसी: ${resolvedStaff.displayNameWithStatus}", "Advance Repayment: ${resolvedStaff.displayNameWithStatus}")) },
-        text = {
-            Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                Text("Remaining Balance: ₹${advance.remainingBalanceRs}", fontWeight = FontWeight.Bold)
-                OutlinedTextField(
-                    value = amount,
-                    onValueChange = { amount = it.filter { c -> c.isDigit() }; errorText = null },
-                    label = { Text(p10Label(isHindi, "वापसी राशि ₹", "Repayment Amount ₹")) },
-                    singleLine = true,
-                    keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number),
-                    modifier = Modifier.fillMaxWidth()
-                )
-                OutlinedTextField(
-                    value = dateIso,
-                    onValueChange = { dateIso = it },
-                    label = { Text("Date (YYYY-MM-DD)") },
-                    singleLine = true,
-                    modifier = Modifier.fillMaxWidth()
-                )
-                FlowRow(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
-                    PaymentMode.entries.forEach { pm ->
-                        FilterChip(selected = mode == pm, onClick = { mode = pm }, label = { Text(pm.label) })
-                    }
-                }
-                OutlinedTextField(
-                    value = note,
-                    onValueChange = { note = it },
-                    label = { Text(p10Label(isHindi, "टिप्पणी", "Note")) },
-                    modifier = Modifier.fillMaxWidth()
-                )
-                if (errorText != null) {
-                    Text(errorText!!, color = FailRed, style = MaterialTheme.typography.bodySmall)
-                }
-            }
+        title = p10Label(isHindi, "अग्रिम वापसी: ${resolvedStaff.displayNameWithStatus}", "Advance Repayment: ${resolvedStaff.displayNameWithStatus}"),
+        icon = AppIcons.Salary,
+        confirmLabel = p10Label(isHindi, "सेव करें", "Save"),
+        onConfirm = {
+            onSave(amount.toIntOrNull() ?: 0, dateIso, mode, note) { errorText = it }
         },
-        confirmButton = {
-            Button(
-                onClick = {
-                    onSave(amount.toIntOrNull() ?: 0, dateIso, mode, note) { errorText = it }
-                },
-                modifier = Modifier.heightIn(min = 48.dp)
+        dismissLabel = p10Label(isHindi, "रद्द करें", "Cancel")
+    ) {
+        Column(verticalArrangement = Arrangement.spacedBy(spacing.sm)) {
+            Text(
+                text = "Remaining Balance: ₹${advance.remainingBalanceRs}",
+                fontWeight = FontWeight.Bold,
+                color = colors.primaryAccent
+            )
+            GlassTextField(
+                value = amount,
+                onValueChange = { amount = it.filter { c -> c.isDigit() }; errorText = null },
+                label = p10Label(isHindi, "वापसी राशि ₹", "Repayment Amount ₹"),
+                singleLine = true,
+                keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number),
+                modifier = Modifier.fillMaxWidth()
+            )
+            GlassTextField(
+                value = dateIso,
+                onValueChange = { dateIso = it },
+                label = "Date (YYYY-MM-DD)",
+                singleLine = true,
+                modifier = Modifier.fillMaxWidth()
+            )
+            FlowRow(
+                horizontalArrangement = Arrangement.spacedBy(spacing.xs),
+                verticalArrangement = Arrangement.spacedBy(spacing.xs)
             ) {
-                Text(p10Label(isHindi, "सेव करें", "Save"))
+                PaymentMode.entries.forEach { pm ->
+                    GlassChip(label = pm.label, selected = mode == pm, onClick = { mode = pm })
+                }
             }
-        },
-        dismissButton = {
-            TextButton(onClick = onDismiss, modifier = Modifier.heightIn(min = 48.dp)) { Text("Cancel") }
+            GlassTextField(
+                value = note,
+                onValueChange = { note = it },
+                label = p10Label(isHindi, "टिप्पणी", "Note"),
+                modifier = Modifier.fillMaxWidth()
+            )
+            if (errorText != null) {
+                Text(errorText!!, color = colors.negativeAmount, style = MaterialTheme.typography.bodySmall)
+            }
         }
-    )
+    }
 }
 
 @Composable
@@ -2209,63 +2470,51 @@ private fun SalaryMonthLockDialog(
     onDismiss: () -> Unit,
     onConfirm: (String, (String) -> Unit) -> Unit
 ) {
+    val colors = AppTheme.colors
+    val spacing = AppTheme.spacing
     var note by remember { mutableStateOf("") }
     var errorText by remember { mutableStateOf<String?>(null) }
 
-    AlertDialog(
+    GlassDialog(
         onDismissRequest = onDismiss,
-        title = {
+        title = if (currentlyLocked) p10Label(isHindi, "वेतन माह अनलॉक करें ($yearMonth)", "Unlock Salary Month ($yearMonth)")
+        else p10Label(isHindi, "वेतन माह लॉक करें ($yearMonth)", "Lock Finished Salary Month ($yearMonth)"),
+        icon = if (currentlyLocked) Icons.Filled.LockOpen else Icons.Filled.Lock,
+        confirmLabel = if (currentlyLocked) "Unlock" else "Lock Month",
+        onConfirm = { onConfirm(note) { errorText = it } },
+        dismissLabel = p10Label(isHindi, "रद्द करें", "Cancel"),
+        isDestructiveConfirm = !currentlyLocked
+    ) {
+        Column(verticalArrangement = Arrangement.spacedBy(spacing.sm)) {
             Text(
-                if (currentlyLocked) p10Label(isHindi, "वेतन माह अनलॉक करें ($yearMonth)", "Unlock Salary Month ($yearMonth)")
-                else p10Label(isHindi, "वेतन माह लॉक करें ($yearMonth)", "Lock Finished Salary Month ($yearMonth)")
+                text = if (currentlyLocked) {
+                    p10Label(
+                        isHindi,
+                        "लॉक किए गए माह को अनलॉक करने के लिए कारण दर्ज करना अनिवार्य है। यह ऑडिट लॉग में दर्ज होगा।",
+                        "Please enter a mandatory reason to unlock this finished month. This will be recorded in the salary audit log."
+                    )
+                } else {
+                    p10Label(
+                        isHindi,
+                        "माह लॉक करने के बाद किसी भी संशोधन के लिए कारण देना अनिवार्य होगा और हर बदलाव ऑडिट लॉग में दर्ज होगा।",
+                        "Once locked by the Owner, any future changes to $yearMonth will require a mandatory reason and will be logged."
+                    )
+                },
+                style = MaterialTheme.typography.bodySmall,
+                color = colors.textSecondary
             )
-        },
-        text = {
-            Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                Text(
-                    if (currentlyLocked) {
-                        p10Label(
-                            isHindi,
-                            "लॉक किए गए माह को अनलॉक करने के लिए कारण दर्ज करना अनिवार्य है। यह ऑडिट लॉग में दर्ज होगा।",
-                            "Please enter a mandatory reason to unlock this finished month. This will be recorded in the salary audit log."
-                        )
-                    } else {
-                        p10Label(
-                            isHindi,
-                            "माह लॉक करने के बाद किसी भी संशोधन के लिए कारण देना अनिवार्य होगा और हर बदलाव ऑडिट लॉग में दर्ज होगा।",
-                            "Once locked by the Owner, any future changes to $yearMonth will require a mandatory reason and will be logged."
-                        )
-                    },
-                    style = MaterialTheme.typography.bodySmall
-                )
-                OutlinedTextField(
-                    value = note,
-                    onValueChange = { note = it; errorText = null },
-                    label = {
-                        Text(
-                            if (currentlyLocked) p10Label(isHindi, "अनलॉक का कारण (अनिवार्य)", "Unlock Reason (Required)")
-                            else p10Label(isHindi, "टिप्पणी (वैकल्पिक)", "Note (Optional)")
-                        )
-                    },
-                    modifier = Modifier.fillMaxWidth()
-                )
-                if (errorText != null) {
-                    Text(errorText!!, color = FailRed, style = MaterialTheme.typography.bodySmall)
-                }
+            GlassTextField(
+                value = note,
+                onValueChange = { note = it; errorText = null },
+                label = if (currentlyLocked) p10Label(isHindi, "अनलॉक का कारण (अनिवार्य)", "Unlock Reason (Required)")
+                else p10Label(isHindi, "टिप्पणी (वैकल्पिक)", "Note (Optional)"),
+                modifier = Modifier.fillMaxWidth()
+            )
+            if (errorText != null) {
+                Text(errorText!!, color = colors.negativeAmount, style = MaterialTheme.typography.bodySmall)
             }
-        },
-        confirmButton = {
-            Button(
-                onClick = { onConfirm(note) { errorText = it } },
-                modifier = Modifier.heightIn(min = 48.dp)
-            ) {
-                Text(if (currentlyLocked) "Unlock" else "Lock Month")
-            }
-        },
-        dismissButton = {
-            TextButton(onClick = onDismiss, modifier = Modifier.heightIn(min = 48.dp)) { Text("Cancel") }
         }
-    )
+    }
 }
 
 @Composable
@@ -2275,51 +2524,46 @@ private fun PostLockReasonPromptDialog(
     onDismiss: () -> Unit,
     onConfirm: (String) -> Unit
 ) {
+    val colors = AppTheme.colors
+    val spacing = AppTheme.spacing
     var reason by remember { mutableStateOf("") }
     var errorText by remember { mutableStateOf<String?>(null) }
 
-    AlertDialog(
+    GlassDialog(
         onDismissRequest = onDismiss,
-        title = { Text(p10Label(isHindi, "लॉक माह ($yearMonth) में बदलाव का कारण", "Reason for Locked Month ($yearMonth) Change")) },
-        text = {
-            Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                Text(
-                    p10Label(
-                        isHindi,
-                        "यह माह लॉक है। पुनः गणना या बदलाव करने के लिए कारण लिखें (ऑडिट लॉग में दर्ज होगा)।",
-                        "This month is locked. Please enter a reason to recompute and log this change."
-                    ),
-                    style = MaterialTheme.typography.bodySmall
-                )
-                OutlinedTextField(
-                    value = reason,
-                    onValueChange = { reason = it; errorText = null },
-                    label = { Text(p10Label(isHindi, "कारण (अनिवार्य)", "Reason (Mandatory)")) },
-                    modifier = Modifier.fillMaxWidth()
-                )
-                if (errorText != null) {
-                    Text(errorText!!, color = FailRed, style = MaterialTheme.typography.bodySmall)
-                }
+        title = p10Label(isHindi, "लॉक माह ($yearMonth) में बदलाव का कारण", "Reason for Locked Month ($yearMonth) Change"),
+        icon = Icons.Filled.Lock,
+        confirmLabel = p10Label(isHindi, "पुष्टि करें", "Confirm & Log"),
+        onConfirm = {
+            if (reason.trim().isEmpty()) {
+                errorText = "Reason is required for locked month changes."
+            } else {
+                onConfirm(reason.trim())
             }
         },
-        confirmButton = {
-            Button(
-                onClick = {
-                    if (reason.trim().isEmpty()) {
-                        errorText = "Reason is required for locked month changes."
-                    } else {
-                        onConfirm(reason.trim())
-                    }
-                },
-                modifier = Modifier.heightIn(min = 48.dp)
-            ) {
-                Text(p10Label(isHindi, "पुष्टि करें", "Confirm & Log"))
+        dismissLabel = p10Label(isHindi, "रद्द करें", "Cancel")
+    ) {
+        Column(verticalArrangement = Arrangement.spacedBy(spacing.sm)) {
+            Text(
+                text = p10Label(
+                    isHindi,
+                    "यह माह लॉक है। पुनः गणना या बदलाव करने के लिए कारण लिखें (ऑडिट लॉग में दर्ज होगा)।",
+                    "This month is locked. Please enter a reason to recompute and log this change."
+                ),
+                style = MaterialTheme.typography.bodySmall,
+                color = colors.textSecondary
+            )
+            GlassTextField(
+                value = reason,
+                onValueChange = { reason = it; errorText = null },
+                label = p10Label(isHindi, "कारण (अनिवार्य)", "Reason (Mandatory)"),
+                modifier = Modifier.fillMaxWidth()
+            )
+            if (errorText != null) {
+                Text(errorText!!, color = colors.negativeAmount, style = MaterialTheme.typography.bodySmall)
             }
-        },
-        dismissButton = {
-            TextButton(onClick = onDismiss, modifier = Modifier.heightIn(min = 48.dp)) { Text("Cancel") }
         }
-    )
+    }
 }
 
 private fun stepYearMonth(yearMonth: String, deltaMonths: Int): String {

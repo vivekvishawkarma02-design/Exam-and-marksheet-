@@ -4,18 +4,18 @@ import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.ExperimentalLayoutApi
 import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
-import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
-import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
-import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.itemsIndexed
 import androidx.compose.foundation.rememberScrollState
@@ -32,20 +32,12 @@ import androidx.compose.material.icons.filled.ErrorOutline
 import androidx.compose.material.icons.filled.RestartAlt
 import androidx.compose.material.icons.filled.Save
 import androidx.compose.material.icons.filled.Schedule
-import androidx.compose.material3.AlertDialog
-import androidx.compose.material3.Button
-import androidx.compose.material3.Card
-import androidx.compose.material3.CardDefaults
 import androidx.compose.material3.Checkbox
-import androidx.compose.material3.FilterChip
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.OutlinedButton
-import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
-import androidx.compose.material3.TextButton
 import androidx.compose.material3.minimumInteractiveComponentSize
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
@@ -56,7 +48,7 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
@@ -64,14 +56,23 @@ import com.example.domain.DayOfWeekCode
 import com.example.domain.PeriodSlot
 import com.example.domain.PeriodValidationResult
 import com.example.domain.Phase4Validator
-import com.example.domain.SchoolPeriodStructure
 import com.example.domain.SlotType
-import com.example.ui.theme.AbsentAmber
-import com.example.ui.theme.AbsentAmberContainer
-import com.example.ui.theme.FailRed
-import com.example.ui.theme.FailRedContainer
-import com.example.ui.theme.PassGreen
-import com.example.ui.theme.PassGreenContainer
+import com.example.ui.designsystem.AdaptiveActionItem
+import com.example.ui.designsystem.AdaptiveActionRow
+import com.example.ui.designsystem.AdaptiveLayoutRules
+import com.example.ui.designsystem.AdaptiveTitleText
+import com.example.ui.designsystem.AppIcons
+import com.example.ui.designsystem.EmptyState
+import com.example.ui.designsystem.GlassButton
+import com.example.ui.designsystem.GlassButtonVariant
+import com.example.ui.designsystem.GlassCard
+import com.example.ui.designsystem.GlassChip
+import com.example.ui.designsystem.GlassDialog
+import com.example.ui.designsystem.GlassIntensity
+import com.example.ui.designsystem.GlassSurface
+import com.example.ui.designsystem.GlassTextField
+import com.example.ui.designsystem.StickyGlassActionBar
+import com.example.ui.theme.AppTheme
 import java.util.UUID
 
 @OptIn(ExperimentalLayoutApi::class)
@@ -82,15 +83,16 @@ fun PeriodStructureTab(
     canEdit: Boolean,
     modifier: Modifier = Modifier
 ) {
+    val colors = AppTheme.colors
+    val radii = AppTheme.radii
     val activeSchoolDocId = uiState.activeSchoolDocId
     if (activeSchoolDocId.isBlank()) {
-        Column(
-            modifier = modifier.fillMaxSize().padding(24.dp),
-            verticalArrangement = Arrangement.Center,
-            horizontalAlignment = Alignment.CenterHorizontally
-        ) {
-            Text("No active school selected.", style = MaterialTheme.typography.titleMedium)
-        }
+        EmptyState(
+            icon = AppIcons.Timetable,
+            title = "No active school selected",
+            message = "Select or add a school first to configure daily periods and timings.",
+            modifier = modifier
+        )
         return
     }
 
@@ -110,44 +112,39 @@ fun PeriodStructureTab(
         }
     }
 
-    var editingSlotPair by remember { mutableStateOf<Pair<Int?, PeriodSlot>?>(null) } // index (null if new) to slot
+    var editingSlotPair by remember { mutableStateOf<Pair<Int?, PeriodSlot>?>(null) }
     var showCopyDayDialog by remember { mutableStateOf(false) }
 
     val validation = remember(draft) { Phase4Validator.validatePeriodStructure(draft) }
     val daySlots = draft.slotsFor(selectedDay)
 
-    LazyColumn(
-        modifier = modifier.fillMaxSize(),
-        contentPadding = PaddingValues(16.dp),
-        verticalArrangement = Arrangement.spacedBy(12.dp)
-    ) {
-        // School header & summary
-        item {
-            Card(
-                shape = RoundedCornerShape(16.dp),
-                colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surface),
-                border = BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant)
-            ) {
-                Column(
-                    modifier = Modifier.padding(14.dp),
-                    verticalArrangement = Arrangement.spacedBy(10.dp)
-                ) {
+    Column(modifier = modifier.fillMaxSize()) {
+        LazyColumn(
+            modifier = Modifier
+                .weight(1f)
+                .fillMaxWidth(),
+            contentPadding = PaddingValues(start = 16.dp, end = 16.dp, top = 16.dp, bottom = 24.dp),
+            verticalArrangement = Arrangement.spacedBy(12.dp)
+        ) {
+            item {
+                GlassCard(intensity = GlassIntensity.Prominent) {
                     Row(
                         modifier = Modifier.fillMaxWidth(),
                         verticalAlignment = Alignment.CenterVertically,
                         horizontalArrangement = Arrangement.SpaceBetween
                     ) {
                         Column(modifier = Modifier.weight(1f)) {
-                            Text(
+                            AdaptiveTitleText(
                                 text = "${uiState.activeSchool.name} — Schedule",
                                 style = MaterialTheme.typography.titleMedium,
-                                color = MaterialTheme.colorScheme.primary
+                                color = colors.primaryAccent,
+                                maxLines = 2
                             )
                             Text(
                                 text = "${draft.workingDays.size} working day(s) • ${draft.totalTeachingPeriodsPerWeek()} teaching periods/week" +
                                     if (!savedStructure.isCustomized) " (Default template)" else "",
                                 style = MaterialTheme.typography.bodySmall,
-                                color = MaterialTheme.colorScheme.onSurfaceVariant
+                                color = colors.textSecondary
                             )
                         }
                         if (canEdit) {
@@ -162,29 +159,32 @@ fun PeriodStructureTab(
                             ) {
                                 Icon(
                                     imageVector = Icons.Default.RestartAlt,
-                                    contentDescription = "Load default template"
+                                    contentDescription = "Load default template",
+                                    tint = colors.primaryAccent
                                 )
                             }
                         }
                     }
 
                     Text(
-                        text = "Working Days (switch school at top to edit another school's timings)",
+                        text = "Working Days",
                         style = MaterialTheme.typography.labelMedium,
-                        color = MaterialTheme.colorScheme.onSurfaceVariant
+                        color = colors.textSecondary
                     )
                     FlowRow(
                         horizontalArrangement = Arrangement.spacedBy(6.dp),
-                        verticalArrangement = Arrangement.spacedBy(4.dp)
+                        verticalArrangement = Arrangement.spacedBy(6.dp)
                     ) {
                         DayOfWeekCode.entries.forEach { day ->
                             val isWorking = day in draft.workingDays
-                            FilterChip(
+                            GlassChip(
+                                label = day.shortLabel,
                                 selected = isWorking,
+                                leadingIcon = if (isWorking) Icons.Default.Check else null,
                                 onClick = {
-                                    if (!canEdit) return@FilterChip
+                                    if (!canEdit) return@GlassChip
                                     val newDays = if (isWorking) {
-                                        if (draft.workingDays.size <= 1) return@FilterChip
+                                        if (draft.workingDays.size <= 1) return@GlassChip
                                         draft.workingDays - day
                                     } else {
                                         (draft.workingDays + day).sortedBy { it.sortOrder }
@@ -200,209 +200,182 @@ fun PeriodStructureTab(
                                     draft = draft.copy(workingDays = newDays, slotsByDay = newSlotsMap)
                                     hasLocalEdits = true
                                 },
-                                label = { Text(day.shortLabel) },
-                                leadingIcon = if (isWorking) {
-                                    { Icon(Icons.Default.Check, contentDescription = null, modifier = Modifier.size(14.dp)) }
-                                } else null,
                                 modifier = Modifier.testTag("working_day_${day.wireValue}")
                             )
                         }
                     }
                 }
             }
-        }
 
-        // Validation error card (blocks saving overlapping or out-of-order slots)
-        if (validation is PeriodValidationResult.Invalid) {
-            item {
-                Surface(
-                    shape = RoundedCornerShape(14.dp),
-                    color = FailRedContainer,
-                    border = BorderStroke(1.dp, FailRed.copy(alpha = 0.5f)),
-                    modifier = Modifier
-                        .fillMaxWidth()
-                        .testTag("period_validation_error_card")
-                ) {
-                    Column(
-                        modifier = Modifier.padding(12.dp),
-                        verticalArrangement = Arrangement.spacedBy(4.dp)
+            if (validation is PeriodValidationResult.Invalid) {
+                item {
+                    GlassSurface(
+                        shape = RoundedCornerShape(radii.md),
+                        intensity = GlassIntensity.Regular,
+                        tintOverride = colors.negativeAmountContainer,
+                        borderOverride = BorderStroke(1.dp, colors.negativeAmount.copy(alpha = 0.55f)),
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .testTag("period_validation_error_card")
                     ) {
-                        Row(
-                            verticalAlignment = Alignment.CenterVertically,
-                            horizontalArrangement = Arrangement.spacedBy(6.dp)
+                        Column(
+                            modifier = Modifier.padding(12.dp),
+                            verticalArrangement = Arrangement.spacedBy(4.dp)
                         ) {
-                            Icon(Icons.Default.ErrorOutline, contentDescription = null, tint = FailRed, modifier = Modifier.size(18.dp))
-                            Text(
-                                text = "Fix Timing Errors Before Saving",
-                                style = MaterialTheme.typography.titleSmall,
-                                color = FailRed,
-                                fontWeight = FontWeight.Bold
-                            )
-                        }
-                        validation.errors.take(4).forEach { err ->
-                            Text(
-                                text = "• $err",
-                                style = MaterialTheme.typography.bodySmall,
-                                color = Color(0xFF5A1212)
-                            )
-                        }
-                    }
-                }
-            }
-        }
-
-        // Day picker + Copy / Add controls
-        item {
-            Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                Row(
-                    modifier = Modifier
-                        .fillMaxWidth()
-                        .horizontalScroll(rememberScrollState()),
-                    horizontalArrangement = Arrangement.spacedBy(6.dp)
-                ) {
-                    draft.workingDays.forEach { day ->
-                        val pCount = draft.teachingPeriodsPerDay(day)
-                        FilterChip(
-                            selected = selectedDay == day,
-                            onClick = { selectedDay = day },
-                            label = { Text("${day.shortLabel} ($pCount)") },
-                            modifier = Modifier.testTag("select_day_${day.wireValue}")
-                        )
-                    }
-                }
-
-                if (canEdit) {
-                    Row(
-                        modifier = Modifier.fillMaxWidth(),
-                        horizontalArrangement = Arrangement.spacedBy(8.dp)
-                    ) {
-                        Button(
-                            onClick = {
-                                val lastEnd = daySlots.lastOrNull()?.endMinutes ?: (8 * 60)
-                                val nextEnd = (lastEnd + 40).coerceAtMost(24 * 60)
-                                val nextPeriodNum = daySlots.count { it.type == SlotType.PERIOD } + 1
-                                editingSlotPair = null to PeriodSlot(
-                                    id = "${selectedDay.wireValue}_${UUID.randomUUID().toString().take(6)}",
-                                    type = SlotType.PERIOD,
-                                    label = "Period $nextPeriodNum",
-                                    startMinutes = lastEnd.coerceAtMost(23 * 60 + 55),
-                                    endMinutes = nextEnd.coerceAtLeast((lastEnd + 5).coerceAtMost(24 * 60))
+                            Row(
+                                verticalAlignment = Alignment.CenterVertically,
+                                horizontalArrangement = Arrangement.spacedBy(6.dp)
+                            ) {
+                                Icon(
+                                    Icons.Default.ErrorOutline,
+                                    contentDescription = null,
+                                    tint = colors.negativeAmount,
+                                    modifier = Modifier.size(18.dp)
                                 )
-                            },
-                            modifier = Modifier
-                                .weight(1f)
-                                .minimumInteractiveComponentSize()
-                                .testTag("period_add_slot_button")
-                        ) {
-                            Icon(Icons.Default.Add, contentDescription = null, modifier = Modifier.size(18.dp))
-                            Spacer(modifier = Modifier.width(6.dp))
-                            Text("Add Slot")
-                        }
-                        OutlinedButton(
-                            onClick = { showCopyDayDialog = true },
-                            enabled = draft.workingDays.size > 1,
-                            modifier = Modifier
-                                .weight(1f)
-                                .minimumInteractiveComponentSize()
-                                .testTag("period_copy_day_button")
-                        ) {
-                            Icon(Icons.Default.ContentCopy, contentDescription = null, modifier = Modifier.size(16.dp))
-                            Spacer(modifier = Modifier.width(6.dp))
-                            Text("Copy This Day")
+                                Text(
+                                    text = "Fix Timing Errors Before Saving",
+                                    style = MaterialTheme.typography.titleSmall,
+                                    color = colors.negativeAmount,
+                                    fontWeight = FontWeight.Bold
+                                )
+                            }
+                            validation.errors.take(4).forEach { err ->
+                                Text(
+                                    text = "• $err",
+                                    style = MaterialTheme.typography.bodySmall,
+                                    color = colors.negativeAmount
+                                )
+                            }
                         }
                     }
                 }
             }
-        }
 
-        // Ordered slots for selected day
-        if (daySlots.isEmpty()) {
             item {
-                Card(
-                    shape = RoundedCornerShape(14.dp),
-                    colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surface),
-                    border = BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant)
-                ) {
-                    Column(
-                        modifier = Modifier.fillMaxWidth().padding(20.dp),
-                        horizontalAlignment = Alignment.CenterHorizontally
+                Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
+                    Row(
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .horizontalScroll(rememberScrollState()),
+                        horizontalArrangement = Arrangement.spacedBy(6.dp)
                     ) {
-                        Text(
-                            text = "No slots on ${selectedDay.fullLabel}",
-                            style = MaterialTheme.typography.titleSmall
-                        )
-                        Text(
-                            text = "Tap 'Add Slot' or 'Copy This Day' from another day.",
-                            style = MaterialTheme.typography.bodySmall,
-                            color = MaterialTheme.colorScheme.onSurfaceVariant
+                        draft.workingDays.forEach { day ->
+                            val pCount = draft.teachingPeriodsPerDay(day)
+                            GlassChip(
+                                label = "${day.shortLabel} ($pCount)",
+                                selected = selectedDay == day,
+                                onClick = { selectedDay = day },
+                                modifier = Modifier.testTag("select_day_${day.wireValue}")
+                            )
+                        }
+                    }
+
+                    if (canEdit) {
+                        AdaptiveActionRow(
+                            actions = listOf(
+                                AdaptiveActionItem(
+                                    id = "add_slot",
+                                    label = "Add Slot",
+                                    icon = Icons.Default.Add,
+                                    variant = GlassButtonVariant.Primary,
+                                    testTag = "period_add_slot_button",
+                                    onClick = {
+                                        val lastEnd = daySlots.lastOrNull()?.endMinutes ?: (8 * 60)
+                                        val nextEnd = (lastEnd + 40).coerceAtMost(24 * 60)
+                                        val nextPeriodNum = daySlots.count { it.type == SlotType.PERIOD } + 1
+                                        editingSlotPair = null to PeriodSlot(
+                                            id = "${selectedDay.wireValue}_${UUID.randomUUID().toString().take(6)}",
+                                            type = SlotType.PERIOD,
+                                            label = "Period $nextPeriodNum",
+                                            startMinutes = lastEnd.coerceAtMost(23 * 60 + 55),
+                                            endMinutes = nextEnd.coerceAtLeast((lastEnd + 5).coerceAtMost(24 * 60))
+                                        )
+                                    }
+                                ),
+                                AdaptiveActionItem(
+                                    id = "copy_day",
+                                    label = "Copy Day",
+                                    icon = Icons.Default.ContentCopy,
+                                    variant = GlassButtonVariant.Secondary,
+                                    enabled = draft.workingDays.size > 1,
+                                    testTag = "period_copy_day_button",
+                                    onClick = { showCopyDayDialog = true }
+                                )
+                            )
                         )
                     }
                 }
             }
-        } else {
-            itemsIndexed(daySlots, key = { idx, s -> "${selectedDay.wireValue}_${s.id}_$idx" }) { index, slot ->
-                PeriodSlotCard(
-                    slot = slot,
-                    canEdit = canEdit,
-                    canMoveUp = index > 0,
-                    canMoveDown = index < daySlots.lastIndex,
-                    onMoveUp = {
-                        val updated = daySlots.toMutableList()
-                        val item = updated.removeAt(index)
-                        updated.add(index - 1, item)
-                        draft = draft.copy(slotsByDay = draft.slotsByDay + (selectedDay to updated))
-                        hasLocalEdits = true
-                    },
-                    onMoveDown = {
-                        val updated = daySlots.toMutableList()
-                        val item = updated.removeAt(index)
-                        updated.add(index + 1, item)
-                        draft = draft.copy(slotsByDay = draft.slotsByDay + (selectedDay to updated))
-                        hasLocalEdits = true
-                    },
-                    onEdit = { editingSlotPair = index to slot },
-                    onDelete = {
-                        val updated = daySlots.toMutableList().apply { removeAt(index) }
-                        draft = draft.copy(slotsByDay = draft.slotsByDay + (selectedDay to updated))
-                        hasLocalEdits = true
-                    }
-                )
+
+            if (daySlots.isEmpty()) {
+                item {
+                    EmptyState(
+                        icon = Icons.Default.Schedule,
+                        title = "No slots on ${selectedDay.fullLabel}",
+                        message = "Tap 'Add Slot' or 'Copy Day' from another day."
+                    )
+                }
+            } else {
+                itemsIndexed(daySlots, key = { idx, s -> "${selectedDay.wireValue}_${s.id}_$idx" }) { index, slot ->
+                    PeriodSlotCard(
+                        slot = slot,
+                        canEdit = canEdit,
+                        canMoveUp = index > 0,
+                        canMoveDown = index < daySlots.lastIndex,
+                        onMoveUp = {
+                            val updated = daySlots.toMutableList()
+                            val item = updated.removeAt(index)
+                            updated.add(index - 1, item)
+                            draft = draft.copy(slotsByDay = draft.slotsByDay + (selectedDay to updated))
+                            hasLocalEdits = true
+                        },
+                        onMoveDown = {
+                            val updated = daySlots.toMutableList()
+                            val item = updated.removeAt(index)
+                            updated.add(index + 1, item)
+                            draft = draft.copy(slotsByDay = draft.slotsByDay + (selectedDay to updated))
+                            hasLocalEdits = true
+                        },
+                        onEdit = { editingSlotPair = index to slot },
+                        onDelete = {
+                            val updated = daySlots.toMutableList().apply { removeAt(index) }
+                            draft = draft.copy(slotsByDay = draft.slotsByDay + (selectedDay to updated))
+                            hasLocalEdits = true
+                        }
+                    )
+                }
             }
         }
 
-        // Save button
         if (canEdit) {
-            item {
-                Spacer(modifier = Modifier.height(4.dp))
-                Button(
+            StickyGlassActionBar(
+                summaryText = uiState.activeSchool.name,
+                summaryValue = "${draft.totalTeachingPeriodsPerWeek()} pds/wk",
+                applyNavigationBarInsets = false
+            ) {
+                GlassButton(
+                    text = if (!savedStructure.isCustomized) {
+                        "Save Period Structure"
+                    } else if (hasLocalEdits) {
+                        "Save Changes (${draft.totalTeachingPeriodsPerWeek()}/wk)"
+                    } else {
+                        "Saved (${draft.totalTeachingPeriodsPerWeek()}/wk)"
+                    },
                     onClick = {
                         viewModel.savePeriodStructure(draft) { ok, _ ->
                             if (ok) hasLocalEdits = false
                         }
                     },
                     enabled = validation is PeriodValidationResult.Valid && (hasLocalEdits || !savedStructure.isCustomized),
+                    leadingIcon = Icons.Default.Save,
                     modifier = Modifier
                         .fillMaxWidth()
-                        .minimumInteractiveComponentSize()
                         .testTag("save_period_structure_button")
-                ) {
-                    Icon(Icons.Default.Save, contentDescription = null, modifier = Modifier.size(18.dp))
-                    Spacer(modifier = Modifier.width(8.dp))
-                    Text(
-                        text = if (!savedStructure.isCustomized) {
-                            "Save Period Structure for ${uiState.activeSchool.name}"
-                        } else if (hasLocalEdits) {
-                            "Save Changes (${draft.totalTeachingPeriodsPerWeek()} periods/wk)"
-                        } else {
-                            "Saved (${draft.totalTeachingPeriodsPerWeek()} periods/wk)"
-                        }
-                    )
-                }
+                )
             }
         }
     }
 
-    // Add / Edit Slot Dialog
     editingSlotPair?.let { (slotIndex, initialSlot) ->
         PeriodSlotEditDialog(
             day = selectedDay,
@@ -424,7 +397,6 @@ fun PeriodStructureTab(
         )
     }
 
-    // Copy Day Dialog
     if (showCopyDayDialog) {
         CopyDayDialog(
             sourceDay = selectedDay,
@@ -450,71 +422,80 @@ private fun PeriodSlotCard(
     onEdit: () -> Unit,
     onDelete: () -> Unit
 ) {
+    val colors = AppTheme.colors
+    val radii = AppTheme.radii
+    val fontScale = LocalDensity.current.fontScale
+
     val badgeBg = when (slot.type) {
         SlotType.PERIOD -> MaterialTheme.colorScheme.primaryContainer
-        SlotType.ASSEMBLY -> MaterialTheme.colorScheme.tertiaryContainer
-        SlotType.SHORT_BREAK -> AbsentAmberContainer
-        SlotType.LUNCH -> PassGreenContainer
+        SlotType.ASSEMBLY -> colors.secondaryContainer
+        SlotType.SHORT_BREAK -> colors.warningMoneyDueContainer
+        SlotType.LUNCH -> colors.positiveAmountContainer
     }
     val badgeFg = when (slot.type) {
-        SlotType.PERIOD -> MaterialTheme.colorScheme.primary
-        SlotType.ASSEMBLY -> MaterialTheme.colorScheme.onTertiaryContainer
-        SlotType.SHORT_BREAK -> AbsentAmber
-        SlotType.LUNCH -> PassGreen
+        SlotType.PERIOD -> colors.primaryAccent
+        SlotType.ASSEMBLY -> colors.onSecondaryContainer
+        SlotType.SHORT_BREAK -> colors.warningMoneyDue
+        SlotType.LUNCH -> colors.positiveAmount
     }
 
-    Card(
-        shape = RoundedCornerShape(14.dp),
-        colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surface),
-        border = BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant)
+    GlassCard(
+        intensity = GlassIntensity.Regular,
+        contentPadding = PaddingValues(horizontal = 12.dp, vertical = 10.dp)
     ) {
-        Row(
-            modifier = Modifier
-                .fillMaxWidth()
-                .padding(horizontal = 12.dp, vertical = 10.dp),
-            verticalAlignment = Alignment.CenterVertically,
-            horizontalArrangement = Arrangement.spacedBy(10.dp)
-        ) {
-            Column(modifier = Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(4.dp)) {
-                Row(
-                    verticalAlignment = Alignment.CenterVertically,
-                    horizontalArrangement = Arrangement.spacedBy(8.dp)
-                ) {
-                    Surface(shape = RoundedCornerShape(6.dp), color = badgeBg) {
-                        Text(
-                            text = slot.type.label,
-                            style = MaterialTheme.typography.labelSmall,
-                            color = badgeFg,
-                            fontWeight = FontWeight.Bold,
-                            modifier = Modifier.padding(horizontal = 6.dp, vertical = 2.dp)
+        BoxWithConstraints(modifier = Modifier.fillMaxWidth()) {
+            val stackActions = canEdit && AdaptiveLayoutRules.isTightLayout(maxWidth, fontScale)
+
+            @Composable
+            fun SlotInfo(infoModifier: Modifier) {
+                Column(modifier = infoModifier, verticalArrangement = Arrangement.spacedBy(4.dp)) {
+                    Row(
+                        verticalAlignment = Alignment.CenterVertically,
+                        horizontalArrangement = Arrangement.spacedBy(8.dp)
+                    ) {
+                        Surface(shape = RoundedCornerShape(radii.xs), color = badgeBg) {
+                            Text(
+                                text = slot.type.label,
+                                style = MaterialTheme.typography.labelSmall,
+                                color = badgeFg,
+                                fontWeight = FontWeight.Bold,
+                                modifier = Modifier.padding(horizontal = 6.dp, vertical = 2.dp)
+                            )
+                        }
+                        AdaptiveTitleText(
+                            text = slot.label,
+                            style = MaterialTheme.typography.titleSmall,
+                            color = colors.textPrimary,
+                            fontWeight = FontWeight.SemiBold,
+                            maxLines = 2,
+                            modifier = Modifier.weight(1f)
                         )
                     }
-                    Text(
-                        text = slot.label,
-                        style = MaterialTheme.typography.titleSmall,
-                        fontWeight = FontWeight.SemiBold
-                    )
-                }
-                Row(
-                    verticalAlignment = Alignment.CenterVertically,
-                    horizontalArrangement = Arrangement.spacedBy(6.dp)
-                ) {
-                    Icon(
-                        imageVector = Icons.Default.Schedule,
-                        contentDescription = null,
-                        tint = MaterialTheme.colorScheme.onSurfaceVariant,
-                        modifier = Modifier.size(14.dp)
-                    )
-                    Text(
-                        text = "${slot.startTimeFormatted} – ${slot.endTimeFormatted}  (${slot.durationMinutes} min)",
-                        style = MaterialTheme.typography.bodySmall,
-                        color = MaterialTheme.colorScheme.onSurfaceVariant
-                    )
+                    Row(
+                        verticalAlignment = Alignment.CenterVertically,
+                        horizontalArrangement = Arrangement.spacedBy(6.dp)
+                    ) {
+                        Icon(
+                            imageVector = Icons.Default.Schedule,
+                            contentDescription = null,
+                            tint = colors.textSecondary,
+                            modifier = Modifier.size(14.dp)
+                        )
+                        Text(
+                            text = "${slot.startTimeFormatted} – ${slot.endTimeFormatted}  (${slot.durationMinutes} min)",
+                            style = MaterialTheme.typography.bodySmall,
+                            color = colors.textSecondary
+                        )
+                    }
                 }
             }
 
-            if (canEdit) {
-                Row(verticalAlignment = Alignment.CenterVertically) {
+            @Composable
+            fun ActionIcons() {
+                Row(
+                    verticalAlignment = Alignment.CenterVertically,
+                    horizontalArrangement = Arrangement.End
+                ) {
                     IconButton(
                         onClick = onMoveUp,
                         enabled = canMoveUp,
@@ -539,7 +520,35 @@ private fun PeriodSlotCard(
                         onClick = onDelete,
                         modifier = Modifier.minimumInteractiveComponentSize()
                     ) {
-                        Icon(Icons.Default.DeleteOutline, contentDescription = "Delete slot", tint = FailRed, modifier = Modifier.size(18.dp))
+                        Icon(
+                            Icons.Default.DeleteOutline,
+                            contentDescription = "Delete slot",
+                            tint = colors.negativeAmount,
+                            modifier = Modifier.size(18.dp)
+                        )
+                    }
+                }
+            }
+
+            if (stackActions) {
+                Column(
+                    modifier = Modifier.fillMaxWidth(),
+                    verticalArrangement = Arrangement.spacedBy(4.dp)
+                ) {
+                    SlotInfo(Modifier.fillMaxWidth())
+                    Box(modifier = Modifier.fillMaxWidth(), contentAlignment = Alignment.CenterEnd) {
+                        ActionIcons()
+                    }
+                }
+            } else {
+                Row(
+                    modifier = Modifier.fillMaxWidth(),
+                    verticalAlignment = Alignment.CenterVertically,
+                    horizontalArrangement = Arrangement.spacedBy(8.dp)
+                ) {
+                    SlotInfo(Modifier.weight(1f))
+                    if (canEdit) {
+                        ActionIcons()
                     }
                 }
             }
@@ -556,6 +565,8 @@ private fun PeriodSlotEditDialog(
     onConfirm: (PeriodSlot) -> Unit,
     onDismiss: () -> Unit
 ) {
+    val colors = AppTheme.colors
+    val radii = AppTheme.radii
     var slotType by remember(initialSlot) { mutableStateOf(initialSlot.type) }
     var label by remember(initialSlot) { mutableStateOf(initialSlot.label) }
     var startText by remember(initialSlot) { mutableStateOf(initialSlot.startTimeFormatted) }
@@ -586,115 +597,115 @@ private fun PeriodSlotEditDialog(
         }
     }
 
-    AlertDialog(
+    GlassDialog(
         onDismissRequest = onDismiss,
-        title = { Text("${day.fullLabel} Slot", style = MaterialTheme.typography.titleLarge) },
-        text = {
-            Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
-                Text("Slot Type", style = MaterialTheme.typography.labelMedium)
-                FlowRow(
-                    horizontalArrangement = Arrangement.spacedBy(6.dp),
-                    verticalArrangement = Arrangement.spacedBy(4.dp)
-                ) {
-                    SlotType.entries.forEach { t ->
-                        FilterChip(
-                            selected = slotType == t,
-                            onClick = {
-                                slotType = t
-                                if (label.isBlank() || SlotType.entries.any { it.label == label } || label == "Morning Assembly") {
-                                    label = if (t == SlotType.ASSEMBLY) "Morning Assembly" else t.label
-                                }
-                            },
-                            label = { Text(t.label) }
-                        )
-                    }
-                }
-
-                OutlinedTextField(
-                    value = label,
-                    onValueChange = { label = it },
-                    label = { Text("Slot Label") },
-                    singleLine = true,
-                    modifier = Modifier.fillMaxWidth().testTag("slot_label_input")
+        title = "${day.fullLabel} Slot",
+        confirmLabel = "Save Slot",
+        onConfirm = {
+            onConfirm(
+                initialSlot.copy(
+                    type = slotType,
+                    label = label.trim().ifBlank { slotType.label },
+                    startMinutes = parsedStart!!,
+                    endMinutes = parsedEnd!!
                 )
-
-                Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                    OutlinedTextField(
-                        value = startText,
-                        onValueChange = { startText = it },
-                        label = { Text("Start (HH:mm)") },
-                        singleLine = true,
-                        modifier = Modifier.weight(1f).testTag("slot_start_input")
-                    )
-                    OutlinedTextField(
-                        value = endText,
-                        onValueChange = { endText = it },
-                        label = { Text("End (HH:mm)") },
-                        singleLine = true,
-                        modifier = Modifier.weight(1f).testTag("slot_end_input")
-                    )
-                }
-
-                // Quick duration buttons
-                if (parsedStart != null) {
-                    Text("Quick Duration", style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
-                    FlowRow(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
-                        listOf(15, 30, 35, 40, 45).forEach { mins ->
-                            OutlinedButton(
-                                onClick = {
-                                    val newEnd = (parsedStart + mins).coerceAtMost(1440)
-                                    endText = Phase4Validator.formatMinutes(newEnd)
-                                },
-                                contentPadding = PaddingValues(horizontal = 10.dp, vertical = 4.dp),
-                                modifier = Modifier.minimumInteractiveComponentSize()
-                            ) {
-                                Text("${mins}m")
-                            }
+            )
+        },
+        confirmEnabled = liveError == null && parsedStart != null && parsedEnd != null,
+        dismissLabel = "Cancel",
+        onDismiss = onDismiss,
+        confirmTestTag = "slot_dialog_save_button"
+    ) {
+        Text("Slot Type", style = MaterialTheme.typography.labelMedium, color = colors.textSecondary)
+        FlowRow(
+            horizontalArrangement = Arrangement.spacedBy(6.dp),
+            verticalArrangement = Arrangement.spacedBy(6.dp)
+        ) {
+            SlotType.entries.forEach { t ->
+                GlassChip(
+                    label = t.label,
+                    selected = slotType == t,
+                    onClick = {
+                        slotType = t
+                        if (label.isBlank() || SlotType.entries.any { it.label == label } || label == "Morning Assembly") {
+                            label = if (t == SlotType.ASSEMBLY) "Morning Assembly" else t.label
                         }
                     }
-                }
-
-                liveError?.let { err ->
-                    Surface(
-                        shape = RoundedCornerShape(10.dp),
-                        color = FailRedContainer,
-                        modifier = Modifier.fillMaxWidth().testTag("slot_overlap_error")
-                    ) {
-                        Text(
-                            text = err,
-                            style = MaterialTheme.typography.bodySmall,
-                            color = FailRed,
-                            fontWeight = FontWeight.SemiBold,
-                            modifier = Modifier.padding(10.dp)
-                        )
-                    }
-                }
+                )
             }
-        },
-        confirmButton = {
-            Button(
-                enabled = liveError == null && parsedStart != null && parsedEnd != null,
-                onClick = {
-                    onConfirm(
-                        initialSlot.copy(
-                            type = slotType,
-                            label = label.trim().ifBlank { slotType.label },
-                            startMinutes = parsedStart!!,
-                            endMinutes = parsedEnd!!
-                        )
-                    )
-                },
-                modifier = Modifier
-                    .minimumInteractiveComponentSize()
-                    .testTag("slot_dialog_save_button")
-            ) {
-                Text("Save Slot")
-            }
-        },
-        dismissButton = {
-            TextButton(onClick = onDismiss) { Text("Cancel") }
         }
-    )
+
+        GlassTextField(
+            value = label,
+            onValueChange = { label = it },
+            label = "Slot Label",
+            singleLine = true,
+            modifier = Modifier.testTag("slot_label_input")
+        )
+
+        Row(
+            modifier = Modifier.fillMaxWidth(),
+            horizontalArrangement = Arrangement.spacedBy(8.dp)
+        ) {
+            Box(modifier = Modifier.weight(1f)) {
+                GlassTextField(
+                    value = startText,
+                    onValueChange = { startText = it },
+                    label = "Start (HH:mm)",
+                    singleLine = true,
+                    modifier = Modifier.testTag("slot_start_input")
+                )
+            }
+            Box(modifier = Modifier.weight(1f)) {
+                GlassTextField(
+                    value = endText,
+                    onValueChange = { endText = it },
+                    label = "End (HH:mm)",
+                    singleLine = true,
+                    modifier = Modifier.testTag("slot_end_input")
+                )
+            }
+        }
+
+        if (parsedStart != null) {
+            Text("Quick Duration", style = MaterialTheme.typography.labelSmall, color = colors.textSecondary)
+            FlowRow(
+                horizontalArrangement = Arrangement.spacedBy(6.dp),
+                verticalArrangement = Arrangement.spacedBy(6.dp)
+            ) {
+                listOf(15, 30, 35, 40, 45).forEach { mins ->
+                    GlassChip(
+                        label = "${mins}m",
+                        selected = parsedEnd == (parsedStart + mins).coerceAtMost(1440),
+                        onClick = {
+                            val newEnd = (parsedStart + mins).coerceAtMost(1440)
+                            endText = Phase4Validator.formatMinutes(newEnd)
+                        }
+                    )
+                }
+            }
+        }
+
+        liveError?.let { err ->
+            GlassSurface(
+                shape = RoundedCornerShape(radii.sm),
+                intensity = GlassIntensity.Regular,
+                tintOverride = colors.negativeAmountContainer,
+                borderOverride = BorderStroke(1.dp, colors.negativeAmount.copy(alpha = 0.5f)),
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .testTag("slot_overlap_error")
+            ) {
+                Text(
+                    text = err,
+                    style = MaterialTheme.typography.bodySmall,
+                    color = colors.negativeAmount,
+                    fontWeight = FontWeight.SemiBold,
+                    modifier = Modifier.padding(10.dp)
+                )
+            }
+        }
+    }
 }
 
 @Composable
@@ -704,6 +715,7 @@ private fun CopyDayDialog(
     onConfirm: (List<DayOfWeekCode>) -> Unit,
     onDismiss: () -> Unit
 ) {
+    val colors = AppTheme.colors
     val candidates = remember(workingDays, sourceDay) {
         workingDays.filter { it != sourceDay }
     }
@@ -714,56 +726,41 @@ private fun CopyDayDialog(
         }
     }
 
-    AlertDialog(
+    GlassDialog(
         onDismissRequest = onDismiss,
-        title = { Text("Copy ${sourceDay.fullLabel} to Other Days") },
-        text = {
-            Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
-                Text(
-                    text = "Select the target days whose slots should be replaced with ${sourceDay.fullLabel}'s slots:",
-                    style = MaterialTheme.typography.bodySmall,
-                    color = MaterialTheme.colorScheme.onSurfaceVariant
-                )
-                Spacer(modifier = Modifier.height(6.dp))
-                candidates.forEach { day ->
-                    val checked = day in selected
-                    Row(
-                        modifier = Modifier
-                            .fillMaxWidth()
-                            .minimumInteractiveComponentSize()
-                            .clickable {
-                                if (checked) selected.remove(day) else selected.add(day)
-                            },
-                        verticalAlignment = Alignment.CenterVertically
-                    ) {
-                        Checkbox(
-                            checked = checked,
-                            onCheckedChange = { isChecked ->
-                                if (isChecked) {
-                                    if (day !in selected) selected.add(day)
-                                } else {
-                                    selected.remove(day)
-                                }
-                            }
-                        )
-                        Text(day.fullLabel, style = MaterialTheme.typography.bodyMedium)
-                    }
-                }
-            }
-        },
-        confirmButton = {
-            Button(
-                enabled = selected.isNotEmpty(),
-                onClick = { onConfirm(selected.toList()) },
+        title = "Copy ${sourceDay.fullLabel}",
+        subtitle = "Replace target day slots with ${sourceDay.fullLabel}'s slots",
+        icon = Icons.Default.ContentCopy,
+        confirmLabel = "Copy (${selected.size})",
+        onConfirm = { onConfirm(selected.toList()) },
+        confirmEnabled = selected.isNotEmpty(),
+        dismissLabel = "Cancel",
+        onDismiss = onDismiss,
+        confirmTestTag = "confirm_copy_day_button"
+    ) {
+        candidates.forEach { day ->
+            val checked = day in selected
+            Row(
                 modifier = Modifier
-                    .minimumInteractiveComponentSize()
-                    .testTag("confirm_copy_day_button")
+                    .fillMaxWidth()
+                    .heightIn(min = 48.dp)
+                    .clickable {
+                        if (checked) selected.remove(day) else selected.add(day)
+                    },
+                verticalAlignment = Alignment.CenterVertically
             ) {
-                Text("Copy to ${selected.size} Day(s)")
+                Checkbox(
+                    checked = checked,
+                    onCheckedChange = { isChecked ->
+                        if (isChecked) {
+                            if (day !in selected) selected.add(day)
+                        } else {
+                            selected.remove(day)
+                        }
+                    }
+                )
+                Text(day.fullLabel, style = MaterialTheme.typography.bodyMedium, color = colors.textPrimary)
             }
-        },
-        dismissButton = {
-            TextButton(onClick = onDismiss) { Text("Cancel") }
         }
-    )
+    }
 }

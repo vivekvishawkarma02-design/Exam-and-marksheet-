@@ -1,23 +1,10 @@
 package com.example.ui
 
 import androidx.activity.compose.BackHandler
-import androidx.compose.foundation.background
-import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
-import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
-import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.automirrored.filled.ArrowBack
-import androidx.compose.material3.ExperimentalMaterial3Api
-import androidx.compose.material3.Icon
-import androidx.compose.material3.IconButton
-import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.PrimaryScrollableTabRow
-import androidx.compose.material3.Surface
-import androidx.compose.material3.Tab
-import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
@@ -25,14 +12,14 @@ import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
-import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.platform.testTag
-import androidx.compose.ui.text.font.FontWeight
-import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.example.domain.Phase6DateUtils
+import com.example.ui.designsystem.GlassBackdropCanvas
+import com.example.ui.designsystem.GlassScrollableTabStrip
+import com.example.ui.designsystem.GlassTopBar
+import com.example.ui.theme.AppTheme
 
 private enum class StudentAttendanceTab(val label: String, val tag: String) {
     DAILY("Daily", "satt_tab_daily"),
@@ -41,7 +28,6 @@ private enum class StudentAttendanceTab(val label: String, val tag: String) {
     REPORTS("Reports & PDF", "satt_tab_reports")
 }
 
-@OptIn(ExperimentalMaterial3Api::class)
 @Composable
 fun Phase8StudentAttendanceScreen(
     uiState: SchoolUiState,
@@ -59,6 +45,7 @@ fun Phase8StudentAttendanceScreen(
     BackHandler(onBack = onBack)
 
     val pdfState by viewModel.timetablePdfState.collectAsStateWithLifecycle()
+    val spacing = AppTheme.spacing
 
     val defaultCtSection = remember(uiState.effectiveOwnTeacherScope) {
         uiState.effectiveOwnTeacherScope?.classTeacherSections?.firstOrNull()?.split("|")
@@ -122,100 +109,68 @@ fun Phase8StudentAttendanceScreen(
         }
     }
 
-    Column(
-        modifier = modifier
-            .fillMaxSize()
-            .background(MaterialTheme.colorScheme.background)
-    ) {
-        Surface(color = MaterialTheme.colorScheme.surface, shadowElevation = 2.dp) {
-            Column(modifier = Modifier.fillMaxWidth()) {
-                Row(
-                    modifier = Modifier
-                        .fillMaxWidth()
-                        .padding(horizontal = 8.dp, vertical = 6.dp),
-                    verticalAlignment = Alignment.CenterVertically,
-                    horizontalArrangement = Arrangement.spacedBy(4.dp)
-                ) {
-                    IconButton(
-                        onClick = onBack,
-                        modifier = Modifier.testTag("student_attendance_back_button")
-                    ) {
-                        Icon(Icons.AutoMirrored.Filled.ArrowBack, contentDescription = "Back")
-                    }
-                    Column(modifier = Modifier.weight(1f)) {
-                        Text(
-                            text = "Student Attendance",
-                            style = MaterialTheme.typography.titleLarge,
-                            fontWeight = FontWeight.Bold,
-                            color = MaterialTheme.colorScheme.primary,
-                            maxLines = 1,
-                            overflow = TextOverflow.Ellipsis
-                        )
-                        val schName = uiState.schoolRecordsByDocId[selectedSchoolDocId]?.name ?: uiState.activeSchool.name
-                        Text(
-                            text = "$schName • Session ${uiState.filter.session}",
-                            style = MaterialTheme.typography.bodySmall,
-                            color = MaterialTheme.colorScheme.onSurfaceVariant,
-                            maxLines = 1,
-                            overflow = TextOverflow.Ellipsis
-                        )
-                    }
-                }
+    val schName = uiState.schoolRecordsByDocId[selectedSchoolDocId]?.name ?: uiState.activeSchool.name
 
-                PrimaryScrollableTabRow(
-                    selectedTabIndex = selectedTabIndex,
-                    edgePadding = 12.dp
-                ) {
-                    StudentAttendanceTab.entries.forEachIndexed { idx, tab ->
-                        Tab(
-                            selected = selectedTabIndex == idx,
-                            onClick = { selectedTabIndex = idx },
-                            text = { Text(tab.label, maxLines = 1) },
-                            modifier = Modifier.testTag(tab.tag)
-                        )
-                    }
+    GlassBackdropCanvas(modifier = modifier.fillMaxSize()) {
+        Column(modifier = Modifier.fillMaxSize()) {
+            GlassTopBar(
+                title = "Student Attendance",
+                subtitle = "$schName • Session ${uiState.filter.session}",
+                onNavigationClick = onBack,
+                backTestTag = "student_attendance_back_button",
+                applyStatusBarInsets = false
+            )
+
+            GlassScrollableTabStrip(
+                selectedTabIndex = selectedTabIndex,
+                tabs = StudentAttendanceTab.entries.map { it.label to it.tag },
+                onSelectTab = { selectedTabIndex = it },
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .padding(horizontal = spacing.lg, vertical = spacing.xs)
+            )
+
+            Column(modifier = Modifier.weight(1f).fillMaxWidth()) {
+                when (StudentAttendanceTab.entries[selectedTabIndex]) {
+                    StudentAttendanceTab.DAILY -> Phase8DailyAttendanceTab(
+                        uiState = uiState,
+                        viewModel = viewModel,
+                        selectedSchoolDocId = selectedSchoolDocId,
+                        onSelectSchoolDocId = { selectedSchoolDocId = it },
+                        selectedClassName = selectedClassName,
+                        onSelectClassName = { selectedClassName = it },
+                        selectedSection = selectedSection,
+                        onSelectSection = { selectedSection = it },
+                        selectedDateIso = selectedDateIso,
+                        onSelectDateIso = { selectedDateIso = it },
+                        onOpenStudentProfile = onOpenStudentProfile
+                    )
+
+                    StudentAttendanceTab.CALENDAR -> Phase8SchoolCalendarTab(
+                        uiState = uiState,
+                        viewModel = viewModel,
+                        selectedSchoolDocId = selectedSchoolDocId,
+                        onSelectSchoolDocId = { selectedSchoolDocId = it }
+                    )
+
+                    StudentAttendanceTab.TERM_SUMMARY -> Phase8TermSummaryTab(
+                        uiState = uiState,
+                        viewModel = viewModel,
+                        selectedSchoolDocId = selectedSchoolDocId,
+                        selectedClassName = selectedClassName,
+                        selectedSection = selectedSection
+                    )
+
+                    StudentAttendanceTab.REPORTS -> Phase8AttendanceReportsTab(
+                        uiState = uiState,
+                        viewModel = viewModel,
+                        selectedSchoolDocId = selectedSchoolDocId,
+                        selectedClassName = selectedClassName,
+                        selectedSection = selectedSection,
+                        selectedDateIso = selectedDateIso
+                    )
                 }
             }
-        }
-
-        when (StudentAttendanceTab.entries[selectedTabIndex]) {
-            StudentAttendanceTab.DAILY -> Phase8DailyAttendanceTab(
-                uiState = uiState,
-                viewModel = viewModel,
-                selectedSchoolDocId = selectedSchoolDocId,
-                onSelectSchoolDocId = { selectedSchoolDocId = it },
-                selectedClassName = selectedClassName,
-                onSelectClassName = { selectedClassName = it },
-                selectedSection = selectedSection,
-                onSelectSection = { selectedSection = it },
-                selectedDateIso = selectedDateIso,
-                onSelectDateIso = { selectedDateIso = it },
-                onOpenStudentProfile = onOpenStudentProfile
-            )
-
-            StudentAttendanceTab.CALENDAR -> Phase8SchoolCalendarTab(
-                uiState = uiState,
-                viewModel = viewModel,
-                selectedSchoolDocId = selectedSchoolDocId,
-                onSelectSchoolDocId = { selectedSchoolDocId = it }
-            )
-
-            StudentAttendanceTab.TERM_SUMMARY -> Phase8TermSummaryTab(
-                uiState = uiState,
-                viewModel = viewModel,
-                selectedSchoolDocId = selectedSchoolDocId,
-                selectedClassName = selectedClassName,
-                selectedSection = selectedSection
-            )
-
-            StudentAttendanceTab.REPORTS -> Phase8AttendanceReportsTab(
-                uiState = uiState,
-                viewModel = viewModel,
-                selectedSchoolDocId = selectedSchoolDocId,
-                selectedClassName = selectedClassName,
-                selectedSection = selectedSection,
-                selectedDateIso = selectedDateIso
-            )
         }
     }
 

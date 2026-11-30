@@ -5,12 +5,13 @@ import androidx.activity.compose.BackHandler
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.PickVisualMediaRequest
 import androidx.activity.result.contract.ActivityResultContracts
+import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.Image
-import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.ExperimentalLayoutApi
 import androidx.compose.foundation.layout.FlowRow
@@ -31,7 +32,6 @@ import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.automirrored.filled.ArrowBack
 import androidx.compose.material.icons.automirrored.filled.KeyboardArrowLeft
 import androidx.compose.material.icons.automirrored.filled.KeyboardArrowRight
 import androidx.compose.material.icons.filled.Add
@@ -48,27 +48,19 @@ import androidx.compose.material.icons.filled.Save
 import androidx.compose.material.icons.filled.Share
 import androidx.compose.material.icons.filled.VerifiedUser
 import androidx.compose.material.icons.filled.WarningAmber
-import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.AssistChip
-import androidx.compose.material3.Button
-import androidx.compose.material3.ButtonDefaults
-import androidx.compose.material3.Card
-import androidx.compose.material3.CardDefaults
-import androidx.compose.material3.ElevatedCard
+import androidx.compose.material3.AssistChipDefaults
+import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.FilterChip
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.LinearProgressIndicator
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.OutlinedButton
-import androidx.compose.material3.OutlinedTextField
-import androidx.compose.material3.PrimaryScrollableTabRow
 import androidx.compose.material3.Surface
-import androidx.compose.material3.Tab
 import androidx.compose.material3.Text
-import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
@@ -82,6 +74,7 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.asImageBitmap
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.input.KeyboardType
@@ -90,19 +83,39 @@ import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.core.content.FileProvider
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
-import androidx.compose.material3.ExperimentalMaterial3Api
 import com.example.domain.CashBookAuditLogRecord
+import com.example.domain.CashBookDaySummary
 import com.example.domain.CashBookEngine
 import com.example.domain.CashBookEntryRecord
 import com.example.domain.CashBookEntryType
+import com.example.domain.CashBookMonthSummary
 import com.example.domain.CashBookSettingsConfig
 import com.example.domain.MemberStatus
 import com.example.domain.OrgRole
 import com.example.domain.PaymentMode
 import com.example.domain.Phase10AccessEvaluator
 import com.example.domain.Phase6DateUtils
+import com.example.ui.designsystem.AdaptiveLayoutRules
+import com.example.ui.designsystem.AdaptiveTitleText
+import com.example.ui.designsystem.AppIcons
+import com.example.ui.designsystem.CollapsibleGlassSection
+import com.example.ui.designsystem.EmptyState
+import com.example.ui.designsystem.GlassBackdropCanvas
+import com.example.ui.designsystem.GlassButton
+import com.example.ui.designsystem.GlassButtonVariant
+import com.example.ui.designsystem.GlassCard
+import com.example.ui.designsystem.GlassChip
+import com.example.ui.designsystem.GlassDialog
+import com.example.ui.designsystem.GlassIntensity
+import com.example.ui.designsystem.GlassScrollableTabStrip
+import com.example.ui.designsystem.GlassSurface
+import com.example.ui.designsystem.GlassTextField
+import com.example.ui.designsystem.GlassTopBar
+import com.example.ui.designsystem.KeyNumberSummaryCard
+import com.example.ui.designsystem.StickyGlassActionBar
+import com.example.ui.designsystem.SummaryDetailMetric
+import com.example.ui.theme.AppTheme
 import com.example.util.ImageUtils
-import androidx.compose.runtime.LaunchedEffect
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
@@ -123,6 +136,9 @@ fun Phase10CashBookScreen(
     val context = LocalContext.current
     val scope = rememberCoroutineScope()
     val pdfState by viewModel.timetablePdfState.collectAsStateWithLifecycle()
+    val colors = AppTheme.colors
+    val spacing = AppTheme.spacing
+    val radii = AppTheme.radii
 
     val isHindi = uiState.phase10HindiLabels
     val activeSchool = uiState.activeSchool
@@ -141,7 +157,7 @@ fun Phase10CashBookScreen(
         }
     }
 
-    var selectedTab by remember { mutableIntStateOf((initialTabIndex ?: 0).coerceIn(0, 3)) } // 0=Today, 1=Month, 2=Day Closing, 3=Reports & Setup
+    var selectedTab by remember { mutableIntStateOf((initialTabIndex ?: 0).coerceIn(0, 3)) }
     LaunchedEffect(initialTabIndex) {
         if (initialTabIndex != null) {
             selectedTab = initialTabIndex.coerceIn(0, 3)
@@ -151,7 +167,6 @@ fun Phase10CashBookScreen(
     var selectedDateIso by remember { mutableStateOf(Phase6DateUtils.todayIso()) }
     var selectedYearMonth by remember { mutableStateOf(Phase6DateUtils.todayIso().take(7)) }
 
-    // Dialog states
     var showEntryDialog by remember { mutableStateOf(false) }
     var entryDialogType by remember { mutableStateOf(CashBookEntryType.EXPENSE) }
     var editingEntry by remember { mutableStateOf<CashBookEntryRecord?>(null) }
@@ -225,543 +240,137 @@ fun Phase10CashBookScreen(
         )
     }
 
-    Column(
+    GlassBackdropCanvas(
         modifier = Modifier
             .fillMaxSize()
-            .padding(horizontal = 12.dp, vertical = 8.dp)
             .testTag("phase10_cashbook_screen")
     ) {
-        // Two-row responsive Header
-        Column(
-            modifier = Modifier.fillMaxWidth(),
-            verticalArrangement = Arrangement.spacedBy(6.dp)
-        ) {
-            Row(
-                modifier = Modifier.fillMaxWidth(),
-                verticalAlignment = Alignment.CenterVertically
+        Column(modifier = Modifier.fillMaxSize()) {
+            GlassTopBar(
+                title = p10Label(isHindi, "रोकड़ बही (Cash Book)", "Cash Book"),
+                subtitle = activeSchool.name,
+                onNavigationClick = onBack,
+                backTestTag = "cashbook_back_button",
+                titleTestTag = "cashbook_header_title",
+                applyStatusBarInsets = false
+            )
+
+            // Quick utility bar: Audit Log + Hindi/English switch (wraps safely at 320dp + 1.5x)
+            FlowRow(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .padding(horizontal = spacing.md, vertical = spacing.xs),
+                horizontalArrangement = Arrangement.spacedBy(spacing.sm),
+                verticalArrangement = Arrangement.spacedBy(spacing.xs)
             ) {
-                IconButton(
-                    onClick = onBack,
-                    modifier = Modifier.testTag("cashbook_back_button")
-                ) {
-                    Icon(Icons.AutoMirrored.Filled.ArrowBack, contentDescription = "Back")
-                }
-                Column(modifier = Modifier.weight(1f)) {
-                    Text(
-                        text = p10Label(isHindi, "रोकड़ बही (Cash Book)", "Cash Book"),
-                        style = MaterialTheme.typography.titleLarge,
-                        fontWeight = FontWeight.Bold,
-                        maxLines = 1,
-                        overflow = TextOverflow.Ellipsis,
-                        modifier = Modifier.testTag("cashbook_header_title")
-                    )
-                    Text(
-                        text = activeSchool.name,
-                        style = MaterialTheme.typography.bodySmall,
-                        color = MaterialTheme.colorScheme.onSurfaceVariant,
-                        maxLines = 1,
-                        overflow = TextOverflow.Ellipsis
-                    )
-                }
-            }
-            Row(
-                modifier = Modifier.fillMaxWidth(),
-                verticalAlignment = Alignment.CenterVertically,
-                horizontalArrangement = Arrangement.spacedBy(8.dp)
-            ) {
-                OutlinedButton(
+                GlassButton(
+                    text = p10Label(isHindi, "ऑडिट लॉग", "Audit Log"),
                     onClick = { showAuditLogDialog = true },
-                    contentPadding = PaddingValues(horizontal = 10.dp, vertical = 8.dp),
-                    modifier = Modifier
-                        .weight(1f)
-                        .heightIn(min = 48.dp)
-                        .testTag("cashbook_audit_log_button")
-                ) {
-                    Icon(Icons.Default.History, contentDescription = null, modifier = Modifier.size(18.dp))
-                    Spacer(modifier = Modifier.width(6.dp))
-                    Text(
-                        text = p10Label(isHindi, "ऑडिट लॉग", "Audit Log"),
-                        maxLines = 1,
-                        overflow = TextOverflow.Ellipsis
-                    )
-                }
+                    variant = GlassButtonVariant.Secondary,
+                    leadingIcon = Icons.Default.History,
+                    modifier = Modifier.testTag("cashbook_audit_log_button")
+                )
                 Phase10LanguageToggleChip(
                     isHindi = isHindi,
                     onToggle = viewModel::togglePhase10HindiLabels
                 )
             }
-        }
 
-        Spacer(modifier = Modifier.height(6.dp))
-
-        PrimaryScrollableTabRow(selectedTabIndex = selectedTab, edgePadding = 0.dp) {
-            Tab(
-                selected = selectedTab == 0,
-                onClick = { selectedTab = 0 },
-                text = { Text(p10Label(isHindi, "आज (Today)", "Today"), fontWeight = FontWeight.SemiBold) },
-                modifier = Modifier.testTag("cashbook_tab_today")
+            GlassScrollableTabStrip(
+                selectedTabIndex = selectedTab,
+                tabs = listOf(
+                    p10Label(isHindi, "आज (Today)", "Today") to "cashbook_tab_today",
+                    p10Label(isHindi, "महीना (Month)", "Month") to "cashbook_tab_month",
+                    p10Label(isHindi, "दिन बंद (Closing)", "Day Closing") to "cashbook_tab_closing",
+                    p10Label(isHindi, "रिपोर्ट व सेटिंग", "Reports & Setup") to "cashbook_tab_reports"
+                ),
+                onSelectTab = { selectedTab = it }
             )
-            Tab(
-                selected = selectedTab == 1,
-                onClick = { selectedTab = 1 },
-                text = { Text(p10Label(isHindi, "महीना (Month)", "Month"), fontWeight = FontWeight.SemiBold) },
-                modifier = Modifier.testTag("cashbook_tab_month")
-            )
-            Tab(
-                selected = selectedTab == 2,
-                onClick = { selectedTab = 2 },
-                text = { Text(p10Label(isHindi, "दिन बंद (Closing)", "Day Closing"), fontWeight = FontWeight.SemiBold) },
-                modifier = Modifier.testTag("cashbook_tab_closing")
-            )
-            Tab(
-                selected = selectedTab == 3,
-                onClick = { selectedTab = 3 },
-                text = { Text(p10Label(isHindi, "रिपोर्ट व सेटिंग", "Reports & Setup"), fontWeight = FontWeight.SemiBold) },
-                modifier = Modifier.testTag("cashbook_tab_reports")
-            )
-        }
 
-        Spacer(modifier = Modifier.height(8.dp))
+            Spacer(modifier = Modifier.height(spacing.xs))
 
-        when (selectedTab) {
-            0 -> {
-                // ======================== TAB 0: TODAY / DAY BOOK ========================
-                LazyColumn(
-                    verticalArrangement = Arrangement.spacedBy(10.dp),
-                    contentPadding = PaddingValues(bottom = 24.dp)
-                ) {
-                    // Date Switcher
-                    item {
-                        Card(
-                            colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surfaceVariant),
-                            modifier = Modifier.fillMaxWidth()
-                        ) {
-                            Row(
-                                modifier = Modifier
-                                    .fillMaxWidth()
-                                    .padding(horizontal = 6.dp, vertical = 4.dp),
-                                verticalAlignment = Alignment.CenterVertically,
-                                horizontalArrangement = Arrangement.SpaceBetween
-                            ) {
-                                IconButton(
-                                    onClick = { selectedDateIso = Phase6DateUtils.addDays(selectedDateIso, -1) },
-                                    modifier = Modifier.testTag("cashbook_prev_day_button")
-                                ) {
-                                    Icon(Icons.AutoMirrored.Filled.KeyboardArrowLeft, contentDescription = "Previous day")
-                                }
-                                Column(horizontalAlignment = Alignment.CenterHorizontally) {
-                                    Text(
-                                        text = Phase6DateUtils.formatDisplayDate(selectedDateIso),
-                                        style = MaterialTheme.typography.titleMedium,
-                                        fontWeight = FontWeight.Bold
-                                    )
-                                    if (selectedDateIso != Phase6DateUtils.todayIso()) {
-                                        Text(
-                                            text = p10Label(isHindi, "आज पर जाएँ", "Tap for Today"),
-                                            style = MaterialTheme.typography.labelSmall,
-                                            color = MaterialTheme.colorScheme.primary,
-                                            modifier = Modifier.clickable { selectedDateIso = Phase6DateUtils.todayIso() }
-                                        )
-                                    }
-                                }
-                                IconButton(
-                                    onClick = { selectedDateIso = Phase6DateUtils.addDays(selectedDateIso, 1) },
-                                    modifier = Modifier.testTag("cashbook_next_day_button")
-                                ) {
-                                    Icon(Icons.AutoMirrored.Filled.KeyboardArrowRight, contentDescription = "Next day")
-                                }
-                            }
-                        }
-                    }
+            Box(
+                modifier = Modifier
+                    .weight(1f)
+                    .fillMaxWidth()
+            ) {
+                when (selectedTab) {
+                    0 -> CashBookTodayTab(
+                        selectedDateIso = selectedDateIso,
+                        onShiftDate = { delta -> selectedDateIso = Phase6DateUtils.addDays(selectedDateIso, delta) },
+                        onResetToday = { selectedDateIso = Phase6DateUtils.todayIso() },
+                        daySummary = daySummary,
+                        deletedUserUids = uiState.deletedUserUids,
+                        isHindi = isHindi,
+                        canEdit = canEdit,
+                        onAddExpense = {
+                            editingEntry = null
+                            entryDialogType = CashBookEntryType.EXPENSE
+                            showEntryDialog = true
+                        },
+                        onAddOtherIncome = {
+                            editingEntry = null
+                            entryDialogType = CashBookEntryType.OTHER_INCOME
+                            showEntryDialog = true
+                        },
+                        onEditEntry = { entry ->
+                            editingEntry = entry
+                            entryDialogType = entry.entryType
+                            showEntryDialog = true
+                        },
+                        onCancelEntry = { entry ->
+                            cancelTargetEntry = entry
+                            cancelReasonInput = ""
+                            cancelError = null
+                        },
+                        onViewPhoto = { photo -> previewPhotoBase64 = photo }
+                    )
 
-                    // KPI Cards: Money In / Money Out / Closing Balance
-                    item {
-                        Row(
-                            modifier = Modifier.fillMaxWidth(),
-                            horizontalArrangement = Arrangement.spacedBy(8.dp)
-                        ) {
-                            CashBookKpiCard(
-                                label = p10Label(isHindi, "कुल आवक (In)", "Money In"),
-                                value = "₹${daySummary.totalMoneyIn}",
-                                sub = p10Label(
-                                    isHindi,
-                                    "फीस ₹${daySummary.feeIncomeTotal} + अन्य ₹${daySummary.otherIncomeTotal}",
-                                    "Fees ₹${daySummary.feeIncomeTotal} + Other ₹${daySummary.otherIncomeTotal}"
-                                ),
-                                containerColor = Color(0xFFE8F5E9),
-                                accentColor = Color(0xFF1B5E20),
-                                modifier = Modifier.weight(1f)
-                            )
-                            CashBookKpiCard(
-                                label = p10Label(isHindi, "कुल खर्च (Out)", "Money Out"),
-                                value = "₹${daySummary.totalMoneyOut}",
-                                sub = "${daySummary.activeExpenses.size} ${p10Label(isHindi, "एंट्री", "entries")}",
-                                containerColor = Color(0xFFFFEBEE),
-                                accentColor = Color(0xFFB71C1C),
-                                modifier = Modifier.weight(1f)
-                            )
-                        }
-                        Spacer(modifier = Modifier.height(8.dp))
-                        CashBookKpiCard(
-                            label = p10Label(isHindi, "दिन का बैलेंस (Closing Balance)", "Closing Balance (Opening + In - Out)"),
-                            value = "₹${daySummary.closingBalance}",
-                            sub = p10Label(
-                                isHindi,
-                                "शुरुआती: ₹${daySummary.openingBalance} • नकद शेष: ₹${daySummary.expectedClosingCash}",
-                                "Opening: ₹${daySummary.openingBalance} • Expected Cash: ₹${daySummary.expectedClosingCash}"
-                            ),
-                            containerColor = MaterialTheme.colorScheme.primaryContainer,
-                            accentColor = MaterialTheme.colorScheme.primary,
-                            modifier = Modifier.fillMaxWidth()
-                        )
-                    }
+                    1 -> CashBookMonthTab(
+                        selectedYearMonth = selectedYearMonth,
+                        onShiftMonth = { delta -> selectedYearMonth = shiftYearMonth(selectedYearMonth, delta) },
+                        monthSummary = monthSummary,
+                        isHindi = isHindi
+                    )
 
-                    // Primary Action Buttons
-                    if (canEdit) {
-                        item {
-                            Row(
-                                modifier = Modifier.fillMaxWidth(),
-                                horizontalArrangement = Arrangement.spacedBy(8.dp)
-                            ) {
-                                Button(
-                                    onClick = {
-                                        editingEntry = null
-                                        entryDialogType = CashBookEntryType.EXPENSE
-                                        showEntryDialog = true
-                                    },
-                                    modifier = Modifier
-                                        .weight(1f)
-                                        .heightIn(min = 52.dp)
-                                        .testTag("cashbook_add_expense_button")
-                                ) {
-                                    Icon(Icons.Default.Add, contentDescription = null)
-                                    Spacer(modifier = Modifier.width(6.dp))
-                                    Text(p10Label(isHindi, "खर्च जोड़ें", "Add Expense"), fontWeight = FontWeight.Bold)
-                                }
-                                OutlinedButton(
-                                    onClick = {
-                                        editingEntry = null
-                                        entryDialogType = CashBookEntryType.OTHER_INCOME
-                                        showEntryDialog = true
-                                    },
-                                    modifier = Modifier
-                                        .weight(1f)
-                                        .heightIn(min = 52.dp)
-                                        .testTag("cashbook_add_income_button")
-                                ) {
-                                    Icon(Icons.Default.AttachMoney, contentDescription = null)
-                                    Spacer(modifier = Modifier.width(4.dp))
-                                    Text(p10Label(isHindi, "अन्य आय", "Other Income"), fontWeight = FontWeight.Bold)
-                                }
-                            }
+                    2 -> DayClosingTabContent(
+                        selectedDateIso = selectedDateIso,
+                        onShiftDate = { delta -> selectedDateIso = Phase6DateUtils.addDays(selectedDateIso, delta) },
+                        daySummary = daySummary,
+                        isHindi = isHindi,
+                        canEdit = canEdit,
+                        onSaveClosing = { opening, counted, note, cb ->
+                            viewModel.saveCashBookDayClosing(selectedDateIso, opening, counted, note, cb)
                         }
-                    }
+                    )
 
-                    // Section 1: Auto Fee Receipts (from Phase 9)
-                    item {
-                        Text(
-                            text = p10Label(
-                                isHindi,
-                                "फीस रसीदों से आय (ऑटो) — ${daySummary.feeIncomeReceipts.size}",
-                                "Fee Receipts Income (Auto from Phase 9) — ${daySummary.feeIncomeReceipts.size}"
-                            ),
-                            style = MaterialTheme.typography.titleSmall,
-                            fontWeight = FontWeight.Bold,
-                            color = Color(0xFF1B5E20)
-                        )
-                    }
-
-                    if (daySummary.feeIncomeReceipts.isEmpty()) {
-                        item {
-                            Text(
-                                text = p10Label(isHindi, "इस तिथि को कोई फीस रसीद नहीं।", "No active fee receipts on this date."),
-                                style = MaterialTheme.typography.bodySmall,
-                                color = MaterialTheme.colorScheme.onSurfaceVariant
+                    3 -> CashBookReportsAndSettingsTab(
+                        isHindi = isHindi,
+                        canEdit = canEdit,
+                        isAdmin = isAdmin,
+                        settings = settings,
+                        daySummary = daySummary,
+                        monthSummary = monthSummary,
+                        onPrintDayBookPdf = { viewModel.generateCashBookDayBookPdf(daySummary) },
+                        onPrintMonthSummaryPdf = { viewModel.generateCashBookMonthSummaryPdf(monthSummary) },
+                        onPrintCategoryPdf = { viewModel.generateCashBookCategoryExpensePdf(monthSummary) },
+                        onExportDayCsv = {
+                            shareCsvText(
+                                "DayBook_${daySummary.dateIso}.csv",
+                                CashBookEngine.buildDayBookCsv(activeSchool.name, daySummary)
                             )
-                        }
-                    } else {
-                        items(daySummary.feeIncomeReceipts, key = { "fee_${it.id}" }) { rcp ->
-                            ElevatedCard(modifier = Modifier.fillMaxWidth()) {
-                                Row(
-                                    modifier = Modifier
-                                        .fillMaxWidth()
-                                        .padding(12.dp),
-                                    verticalAlignment = Alignment.CenterVertically,
-                                    horizontalArrangement = Arrangement.SpaceBetween
-                                ) {
-                                    Column(modifier = Modifier.weight(1f)) {
-                                        Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(6.dp)) {
-                                            Icon(Icons.Default.ReceiptLong, contentDescription = null, tint = Color(0xFF1B5E20), modifier = Modifier.size(16.dp))
-                                            Text(
-                                                text = "${rcp.studentName} (${rcp.className}-${rcp.section})",
-                                                style = MaterialTheme.typography.bodyMedium,
-                                                fontWeight = FontWeight.SemiBold
-                                            )
-                                        }
-                                        Text(
-                                            text = "${rcp.receiptNumber} • ${rcp.paymentMode.label} • ${p10Label(isHindi, "फीस से ऑटो", "Auto from Fees")}",
-                                            style = MaterialTheme.typography.labelSmall,
-                                            color = MaterialTheme.colorScheme.onSurfaceVariant
-                                        )
-                                    }
-                                    Text(
-                                        text = "+₹${rcp.amountPaid}",
-                                        style = MaterialTheme.typography.titleMedium,
-                                        fontWeight = FontWeight.Bold,
-                                        color = Color(0xFF1B5E20)
-                                    )
-                                }
-                            }
-                        }
-                    }
-
-                    // Section 2: Manual Other Income
-                    if (daySummary.activeOtherIncomes.isNotEmpty()) {
-                        item {
-                            Text(
-                                text = p10Label(isHindi, "अन्य आय (Manual) — ${daySummary.activeOtherIncomes.size}", "Other Income — ${daySummary.activeOtherIncomes.size}"),
-                                style = MaterialTheme.typography.titleSmall,
-                                fontWeight = FontWeight.Bold,
-                                color = Color(0xFF1B5E20)
+                        },
+                        onExportMonthCsv = {
+                            shareCsvText(
+                                "CategoryExpenses_${monthSummary.yearMonth}.csv",
+                                CashBookEngine.buildMonthCategoryCsv(activeSchool.name, monthSummary)
                             )
+                        },
+                        onSaveSettings = { expCats, incCats, limit, defOpening ->
+                            viewModel.saveCashBookSettings(expCats, incCats, limit, defOpening)
                         }
-                        items(daySummary.activeOtherIncomes, key = { it.id }) { entry ->
-                            CashBookEntryCard(
-                                entry = entry,
-                                deletedUserUids = uiState.deletedUserUids,
-                                isHindi = isHindi,
-                                canEdit = canEdit,
-                                onEdit = {
-                                    editingEntry = entry
-                                    entryDialogType = entry.entryType
-                                    showEntryDialog = true
-                                },
-                                onCancel = {
-                                    cancelTargetEntry = entry
-                                    cancelReasonInput = ""
-                                    cancelError = null
-                                },
-                                onViewPhoto = { previewPhotoBase64 = entry.billPhotoBase64 }
-                            )
-                        }
-                    }
-
-                    // Section 3: Daily Expenses
-                    item {
-                        Text(
-                            text = p10Label(isHindi, "दैनिक खर्च (Expenses) — ${daySummary.activeExpenses.size}", "Daily Expenses — ${daySummary.activeExpenses.size}"),
-                            style = MaterialTheme.typography.titleSmall,
-                            fontWeight = FontWeight.Bold,
-                            color = Color(0xFFB71C1C)
-                        )
-                    }
-                    if (daySummary.activeExpenses.isEmpty()) {
-                        item {
-                            Text(
-                                text = p10Label(isHindi, "इस तिथि को कोई खर्च दर्ज नहीं है।", "No expenses recorded on this date."),
-                                style = MaterialTheme.typography.bodySmall,
-                                color = MaterialTheme.colorScheme.onSurfaceVariant
-                            )
-                        }
-                    } else {
-                        items(daySummary.activeExpenses, key = { it.id }) { entry ->
-                            CashBookEntryCard(
-                                entry = entry,
-                                deletedUserUids = uiState.deletedUserUids,
-                                isHindi = isHindi,
-                                canEdit = canEdit,
-                                onEdit = {
-                                    editingEntry = entry
-                                    entryDialogType = entry.entryType
-                                    showEntryDialog = true
-                                },
-                                onCancel = {
-                                    cancelTargetEntry = entry
-                                    cancelReasonInput = ""
-                                    cancelError = null
-                                },
-                                onViewPhoto = { previewPhotoBase64 = entry.billPhotoBase64 }
-                            )
-                        }
-                    }
-
-                    // Section 4: Cancelled Entries (Audit transparency — never silently deleted)
-                    if (daySummary.cancelledEntries.isNotEmpty()) {
-                        item {
-                            Text(
-                                text = p10Label(isHindi, "रद्द की गई एंट्री (${daySummary.cancelledEntries.size})", "Cancelled Entries (${daySummary.cancelledEntries.size})"),
-                                style = MaterialTheme.typography.titleSmall,
-                                fontWeight = FontWeight.Bold,
-                                color = MaterialTheme.colorScheme.onSurfaceVariant
-                            )
-                        }
-                        items(daySummary.cancelledEntries, key = { it.id }) { entry ->
-                            CashBookEntryCard(
-                                entry = entry,
-                                deletedUserUids = uiState.deletedUserUids,
-                                isHindi = isHindi,
-                                canEdit = false,
-                                onEdit = {},
-                                onCancel = {},
-                                onViewPhoto = { previewPhotoBase64 = entry.billPhotoBase64 }
-                            )
-                        }
-                    }
+                    )
                 }
-            }
-
-            1 -> {
-                // ======================== TAB 1: MONTH VIEW ========================
-                LazyColumn(
-                    verticalArrangement = Arrangement.spacedBy(10.dp),
-                    contentPadding = PaddingValues(bottom = 24.dp)
-                ) {
-                    item {
-                        Card(
-                            colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surfaceVariant),
-                            modifier = Modifier.fillMaxWidth()
-                        ) {
-                            Row(
-                                modifier = Modifier
-                                    .fillMaxWidth()
-                                    .padding(horizontal = 6.dp, vertical = 4.dp),
-                                verticalAlignment = Alignment.CenterVertically,
-                                horizontalArrangement = Arrangement.SpaceBetween
-                            ) {
-                                IconButton(onClick = { selectedYearMonth = shiftYearMonth(selectedYearMonth, -1) }) {
-                                    Icon(Icons.AutoMirrored.Filled.KeyboardArrowLeft, contentDescription = "Previous month")
-                                }
-                                Text(
-                                    text = selectedYearMonth,
-                                    style = MaterialTheme.typography.titleMedium,
-                                    fontWeight = FontWeight.Bold
-                                )
-                                IconButton(onClick = { selectedYearMonth = shiftYearMonth(selectedYearMonth, 1) }) {
-                                    Icon(Icons.AutoMirrored.Filled.KeyboardArrowRight, contentDescription = "Next month")
-                                }
-                            }
-                        }
-                    }
-
-                    item {
-                        Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                            CashBookKpiCard(
-                                label = p10Label(isHindi, "मासिक आय", "Month In"),
-                                value = "₹${monthSummary.totalMoneyIn}",
-                                sub = "Fees ₹${monthSummary.totalFeeIncome} + Other ₹${monthSummary.totalOtherIncome}",
-                                containerColor = Color(0xFFE8F5E9),
-                                accentColor = Color(0xFF1B5E20),
-                                modifier = Modifier.weight(1f)
-                            )
-                            CashBookKpiCard(
-                                label = p10Label(isHindi, "मासिक खर्च", "Month Out"),
-                                value = "₹${monthSummary.totalMoneyOut}",
-                                sub = "${monthSummary.categoryTotals.sumOf { it.entryCount }} ${p10Label(isHindi, "खर्च", "expenses")}",
-                                containerColor = Color(0xFFFFEBEE),
-                                accentColor = Color(0xFFB71C1C),
-                                modifier = Modifier.weight(1f)
-                            )
-                        }
-                        Spacer(modifier = Modifier.height(8.dp))
-                        CashBookKpiCard(
-                            label = p10Label(isHindi, "शुद्ध मासिक शेष (Net)", "Net Month Balance"),
-                            value = "₹${monthSummary.netMonthBalance}",
-                            sub = "${monthSummary.activeReceiptsCount} ${p10Label(isHindi, "फीस रसीदें", "fee receipts")}",
-                            containerColor = MaterialTheme.colorScheme.primaryContainer,
-                            accentColor = MaterialTheme.colorScheme.primary,
-                            modifier = Modifier.fillMaxWidth()
-                        )
-                    }
-
-                    item {
-                        Text(
-                            text = p10Label(isHindi, "श्रेणी के अनुसार खर्च (Category Totals)", "Category-Wise Expenses"),
-                            style = MaterialTheme.typography.titleSmall,
-                            fontWeight = FontWeight.Bold
-                        )
-                    }
-
-                    if (monthSummary.categoryTotals.isEmpty()) {
-                        item {
-                            Text(
-                                text = p10Label(isHindi, "इस महीने कोई खर्च नहीं है।", "No expenses recorded in this month."),
-                                style = MaterialTheme.typography.bodySmall,
-                                color = MaterialTheme.colorScheme.onSurfaceVariant
-                            )
-                        }
-                    } else {
-                        items(monthSummary.categoryTotals, key = { it.category }) { cat ->
-                            ElevatedCard(modifier = Modifier.fillMaxWidth()) {
-                                Column(modifier = Modifier.padding(12.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {
-                                    Row(
-                                        modifier = Modifier.fillMaxWidth(),
-                                        horizontalArrangement = Arrangement.SpaceBetween
-                                    ) {
-                                        Text(cat.category, fontWeight = FontWeight.Bold)
-                                        Text("₹${cat.totalAmount} (${cat.sharePercent}%)", fontWeight = FontWeight.Bold, color = Color(0xFFB71C1C))
-                                    }
-                                    LinearProgressIndicator(
-                                        progress = { (cat.sharePercent / 100.0).toFloat().coerceIn(0f, 1f) },
-                                        modifier = Modifier
-                                            .fillMaxWidth()
-                                            .height(8.dp)
-                                            .clip(RoundedCornerShape(4.dp))
-                                    )
-                                    Text(
-                                        text = "${cat.entryCount} ${p10Label(isHindi, "एंट्री", "entries")}",
-                                        style = MaterialTheme.typography.labelSmall,
-                                        color = MaterialTheme.colorScheme.onSurfaceVariant
-                                    )
-                                }
-                            }
-                        }
-                    }
-                }
-            }
-
-            2 -> {
-                // ======================== TAB 2: DAY CLOSING ========================
-                DayClosingTabContent(
-                    selectedDateIso = selectedDateIso,
-                    onShiftDate = { delta -> selectedDateIso = Phase6DateUtils.addDays(selectedDateIso, delta) },
-                    daySummary = daySummary,
-                    isHindi = isHindi,
-                    canEdit = canEdit,
-                    onSaveClosing = { opening, counted, note, cb ->
-                        viewModel.saveCashBookDayClosing(selectedDateIso, opening, counted, note, cb)
-                    }
-                )
-            }
-
-            3 -> {
-                // ======================== TAB 3: REPORTS, CSV & SETTINGS ========================
-                CashBookReportsAndSettingsTab(
-                    isHindi = isHindi,
-                    canEdit = canEdit,
-                    isAdmin = isAdmin,
-                    settings = settings,
-                    daySummary = daySummary,
-                    monthSummary = monthSummary,
-                    schoolName = activeSchool.name,
-                    onPrintDayBookPdf = { viewModel.generateCashBookDayBookPdf(daySummary) },
-                    onPrintMonthSummaryPdf = { viewModel.generateCashBookMonthSummaryPdf(monthSummary) },
-                    onPrintCategoryPdf = { viewModel.generateCashBookCategoryExpensePdf(monthSummary) },
-                    onExportDayCsv = {
-                        shareCsvText(
-                            "DayBook_${daySummary.dateIso}.csv",
-                            CashBookEngine.buildDayBookCsv(activeSchool.name, daySummary)
-                        )
-                    },
-                    onExportMonthCsv = {
-                        shareCsvText(
-                            "CategoryExpenses_${monthSummary.yearMonth}.csv",
-                            CashBookEngine.buildMonthCategoryCsv(activeSchool.name, monthSummary)
-                        )
-                    },
-                    onSaveSettings = { expCats, incCats, limit, defOpening ->
-                        viewModel.saveCashBookSettings(expCats, incCats, limit, defOpening)
-                    }
-                )
             }
         }
     }
@@ -813,134 +422,607 @@ fun Phase10CashBookScreen(
     // Dialog: Cancel Entry with mandatory reason
     if (cancelTargetEntry != null) {
         val target = cancelTargetEntry!!
-        AlertDialog(
+        GlassDialog(
             onDismissRequest = { cancelTargetEntry = null },
-            icon = { Icon(Icons.Default.Cancel, contentDescription = null, tint = MaterialTheme.colorScheme.error) },
-            title = { Text(p10Label(isHindi, "एंट्री रद्द करें?", "Cancel Cash Book Entry?")) },
-            text = {
-                Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                    Text("${target.category} • ₹${target.amount} (${target.paymentMode.label})", fontWeight = FontWeight.Bold)
-                    Text(
-                        text = p10Label(
-                            isHindi,
-                            "एंट्री हटाई नहीं जाएगी — यह रद्द दिखेगी और ऑडिट लॉग में दर्ज होगी।",
-                            "Nothing is silently deleted — this entry will be marked Cancelled and recorded in the audit log."
-                        ),
-                        style = MaterialTheme.typography.bodySmall
-                    )
-                    OutlinedTextField(
-                        value = cancelReasonInput,
-                        onValueChange = {
-                            cancelReasonInput = it
-                            cancelError = null
-                        },
-                        label = { Text(p10Label(isHindi, "रद्द करने का कारण (अनिवार्य)", "Cancellation reason (required)")) },
-                        modifier = Modifier
-                            .fillMaxWidth()
-                            .testTag("cashbook_cancel_reason_input")
-                    )
-                    if (cancelError != null) {
-                        Text(cancelError!!, color = MaterialTheme.colorScheme.error, style = MaterialTheme.typography.bodySmall)
-                    }
+            title = p10Label(isHindi, "एंट्री रद्द करें?", "Cancel Cash Book Entry?"),
+            subtitle = "${target.category} • ₹${target.amount} (${target.paymentMode.label})",
+            icon = Icons.Default.Cancel,
+            confirmLabel = p10Label(isHindi, "रद्द करें", "Cancel Entry"),
+            onConfirm = {
+                viewModel.cancelCashBookEntry(target, cancelReasonInput) { ok, err ->
+                    if (ok) cancelTargetEntry = null else cancelError = err
                 }
             },
-            confirmButton = {
-                Button(
-                    onClick = {
-                        viewModel.cancelCashBookEntry(target, cancelReasonInput) { ok, err ->
-                            if (ok) cancelTargetEntry = null else cancelError = err
-                        }
-                    },
-                    colors = ButtonDefaults.buttonColors(containerColor = MaterialTheme.colorScheme.error),
-                    modifier = Modifier
-                        .heightIn(min = 48.dp)
-                        .testTag("cashbook_confirm_cancel_button")
-                ) {
-                    Text(p10Label(isHindi, "रद्द करें", "Cancel Entry"))
-                }
-            },
-            dismissButton = {
-                TextButton(onClick = { cancelTargetEntry = null }, modifier = Modifier.heightIn(min = 48.dp)) {
-                    Text(p10Label(isHindi, "वापस", "Close"))
-                }
+            dismissLabel = p10Label(isHindi, "वापस", "Close"),
+            isDestructiveConfirm = true,
+            confirmTestTag = "cashbook_confirm_cancel_button"
+        ) {
+            Text(
+                text = p10Label(
+                    isHindi,
+                    "एंट्री हटाई नहीं जाएगी — यह रद्द दिखेगी और ऑडिट लॉग में दर्ज होगी।",
+                    "Nothing is silently deleted — this entry will be marked Cancelled and recorded in the audit log."
+                ),
+                style = MaterialTheme.typography.bodySmall,
+                color = colors.textSecondary
+            )
+            GlassTextField(
+                value = cancelReasonInput,
+                onValueChange = {
+                    cancelReasonInput = it
+                    cancelError = null
+                },
+                label = p10Label(isHindi, "रद्द करने का कारण (अनिवार्य)", "Cancellation reason (required)"),
+                singleLine = false,
+                maxLines = 3,
+                modifier = Modifier.testTag("cashbook_cancel_reason_input")
+            )
+            if (cancelError != null) {
+                Text(
+                    text = cancelError!!,
+                    color = colors.negativeAmount,
+                    style = MaterialTheme.typography.bodySmall,
+                    fontWeight = FontWeight.SemiBold
+                )
             }
-        )
+        }
     }
 
     // Dialog: Bill Photo Preview
     if (!previewPhotoBase64.isNullOrBlank()) {
         val bmp = remember(previewPhotoBase64) { ImageUtils.decodeBase64ToBitmap(previewPhotoBase64) }
-        AlertDialog(
+        GlassDialog(
             onDismissRequest = { previewPhotoBase64 = null },
-            title = { Text(p10Label(isHindi, "बिल की फोटो", "Bill Photo")) },
-            text = {
-                if (bmp != null) {
-                    Image(
-                        bitmap = bmp.asImageBitmap(),
-                        contentDescription = "Bill photo",
-                        contentScale = ContentScale.Fit,
-                        modifier = Modifier
-                            .fillMaxWidth()
-                            .heightIn(max = 360.dp)
-                            .clip(RoundedCornerShape(10.dp))
-                    )
-                } else {
-                    Text("Unable to load photo.")
-                }
-            },
-            confirmButton = {
-                TextButton(onClick = { previewPhotoBase64 = null }, modifier = Modifier.heightIn(min = 48.dp)) {
-                    Text(p10Label(isHindi, "बंद करें", "Close"))
-                }
+            title = p10Label(isHindi, "बिल की फोटो", "Bill Photo"),
+            confirmLabel = p10Label(isHindi, "बंद करें", "Close"),
+            onConfirm = { previewPhotoBase64 = null },
+            dismissLabel = null
+        ) {
+            if (bmp != null) {
+                Image(
+                    bitmap = bmp.asImageBitmap(),
+                    contentDescription = "Bill photo",
+                    contentScale = ContentScale.Fit,
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .heightIn(max = 360.dp)
+                        .clip(RoundedCornerShape(radii.md))
+                )
+            } else {
+                Text(
+                    text = "Unable to load photo.",
+                    style = MaterialTheme.typography.bodyMedium,
+                    color = colors.textSecondary
+                )
             }
-        )
+        }
     }
 
     // Dialog: Audit Log
     if (showAuditLogDialog) {
-        AlertDialog(
+        GlassDialog(
             onDismissRequest = { showAuditLogDialog = false },
-            title = { Text(p10Label(isHindi, "रोकड़ बही ऑडिट लॉग", "Cash Book Audit Log")) },
-            text = {
-                if (schoolAuditLogs.isEmpty()) {
-                    Text(p10Label(isHindi, "अभी कोई ऑडिट लॉग नहीं।", "No audit events recorded yet."))
-                } else {
-                    LazyColumn(
-                        modifier = Modifier.heightIn(max = 380.dp),
-                        verticalArrangement = Arrangement.spacedBy(8.dp)
+            title = p10Label(isHindi, "रोकड़ बही ऑडिट लॉग", "Cash Book Audit Log"),
+            icon = Icons.Default.History,
+            confirmLabel = p10Label(isHindi, "बंद करें", "Close"),
+            onConfirm = { showAuditLogDialog = false },
+            dismissLabel = null
+        ) {
+            if (schoolAuditLogs.isEmpty()) {
+                EmptyState(
+                    title = p10Label(isHindi, "कोई ऑडिट लॉग नहीं", "No Audit Events"),
+                    message = p10Label(isHindi, "अभी कोई ऑडिट लॉग नहीं।", "No audit events recorded yet."),
+                    icon = Icons.Default.History
+                )
+            } else {
+                LazyColumn(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .heightIn(max = 380.dp),
+                    verticalArrangement = Arrangement.spacedBy(spacing.sm)
+                ) {
+                    items(schoolAuditLogs.take(60), key = { it.id }) { log ->
+                        CashBookAuditRow(log, uiState.deletedUserUids)
+                    }
+                }
+            }
+        }
+    }
+}
+
+@OptIn(ExperimentalLayoutApi::class)
+@Composable
+internal fun CashBookTodayTab(
+    selectedDateIso: String,
+    onShiftDate: (Int) -> Unit,
+    onResetToday: () -> Unit,
+    daySummary: CashBookDaySummary,
+    deletedUserUids: Set<String>,
+    isHindi: Boolean,
+    canEdit: Boolean,
+    onAddExpense: () -> Unit,
+    onAddOtherIncome: () -> Unit,
+    onEditEntry: (CashBookEntryRecord) -> Unit,
+    onCancelEntry: (CashBookEntryRecord) -> Unit,
+    onViewPhoto: (String) -> Unit
+) {
+    val spacing = AppTheme.spacing
+    val colors = AppTheme.colors
+
+    Column(modifier = Modifier.fillMaxSize()) {
+        LazyColumn(
+            modifier = Modifier
+                .weight(1f)
+                .fillMaxWidth(),
+            verticalArrangement = Arrangement.spacedBy(spacing.md),
+            contentPadding = PaddingValues(
+                start = spacing.md,
+                end = spacing.md,
+                top = spacing.sm,
+                bottom = spacing.xl
+            )
+        ) {
+            // Date Switcher
+            item {
+                GlassCard(intensity = GlassIntensity.Regular) {
+                    Row(
+                        modifier = Modifier.fillMaxWidth(),
+                        verticalAlignment = Alignment.CenterVertically,
+                        horizontalArrangement = Arrangement.SpaceBetween
                     ) {
-                        items(schoolAuditLogs.take(60), key = { it.id }) { log ->
-                            CashBookAuditRow(log, uiState.deletedUserUids)
+                        IconButton(
+                            onClick = { onShiftDate(-1) },
+                            modifier = Modifier
+                                .size(48.dp)
+                                .testTag("cashbook_prev_day_button")
+                        ) {
+                            Icon(
+                                Icons.AutoMirrored.Filled.KeyboardArrowLeft,
+                                contentDescription = "Previous day",
+                                tint = colors.primaryAccent
+                            )
+                        }
+                        Column(
+                            horizontalAlignment = Alignment.CenterHorizontally,
+                            modifier = Modifier.weight(1f)
+                        ) {
+                            Text(
+                                text = Phase6DateUtils.formatDisplayDate(selectedDateIso),
+                                style = MaterialTheme.typography.titleMedium,
+                                fontWeight = FontWeight.Bold,
+                                color = colors.textPrimary,
+                                maxLines = 1,
+                                overflow = TextOverflow.Ellipsis
+                            )
+                            if (selectedDateIso != Phase6DateUtils.todayIso()) {
+                                Text(
+                                    text = p10Label(isHindi, "आज पर जाएँ", "Tap for Today"),
+                                    style = MaterialTheme.typography.labelMedium,
+                                    color = colors.primaryAccent,
+                                    fontWeight = FontWeight.SemiBold,
+                                    modifier = Modifier
+                                        .clickable(onClick = onResetToday)
+                                        .padding(vertical = 4.dp)
+                                )
+                            }
+                        }
+                        IconButton(
+                            onClick = { onShiftDate(1) },
+                            modifier = Modifier
+                                .size(48.dp)
+                                .testTag("cashbook_next_day_button")
+                        ) {
+                            Icon(
+                                Icons.AutoMirrored.Filled.KeyboardArrowRight,
+                                contentDescription = "Next day",
+                                tint = colors.primaryAccent
+                            )
                         }
                     }
                 }
-            },
-            confirmButton = {
-                TextButton(onClick = { showAuditLogDialog = false }, modifier = Modifier.heightIn(min = 48.dp)) {
-                    Text(p10Label(isHindi, "बंद करें", "Close"))
+            }
+
+            // Key Number Summary Card (preserves exact CashBookEngine values)
+            item {
+                KeyNumberSummaryCard(
+                    title = p10Label(isHindi, "दिन का बैलेंस (Closing Balance)", "Closing Balance (Opening + In - Out)"),
+                    keyValue = "₹${daySummary.closingBalance}",
+                    keyLabel = p10Label(
+                        isHindi,
+                        "शुरुआती: ₹${daySummary.openingBalance} • नकद शेष: ₹${daySummary.expectedClosingCash}",
+                        "Opening: ₹${daySummary.openingBalance} • Expected Cash: ₹${daySummary.expectedClosingCash}"
+                    ),
+                    leadingIcon = AppIcons.CashBook,
+                    isWarning = daySummary.closingBalance < 0,
+                    keyValueTestTag = "cashbook_closing_balance_value",
+                    details = listOf(
+                        SummaryDetailMetric(
+                            label = p10Label(isHindi, "कुल आवक (In)", "Money In"),
+                            value = "₹${daySummary.totalMoneyIn}",
+                            accentColor = colors.positiveAmount,
+                            testTag = "cashbook_money_in_value"
+                        ),
+                        SummaryDetailMetric(
+                            label = p10Label(isHindi, "कुल खर्च (Out)", "Money Out"),
+                            value = "₹${daySummary.totalMoneyOut}",
+                            accentColor = colors.negativeAmount,
+                            testTag = "cashbook_money_out_value"
+                        ),
+                        SummaryDetailMetric(
+                            label = p10Label(isHindi, "फीस + अन्य", "Fees + Other"),
+                            value = p10Label(
+                                isHindi,
+                                "फीस ₹${daySummary.feeIncomeTotal} + अन्य ₹${daySummary.otherIncomeTotal}",
+                                "Fees ₹${daySummary.feeIncomeTotal} + Other ₹${daySummary.otherIncomeTotal}"
+                            )
+                        ),
+                        SummaryDetailMetric(
+                            label = p10Label(isHindi, "खर्च एंट्री", "Expenses"),
+                            value = "${daySummary.activeExpenses.size} ${p10Label(isHindi, "एंट्री", "entries")}"
+                        )
+                    )
+                )
+            }
+
+            // Section 1: Auto Fee Receipts (from Phase 9)
+            item {
+                AdaptiveTitleText(
+                    text = p10Label(
+                        isHindi,
+                        "फीस रसीदों से आय (ऑटो) — ${daySummary.feeIncomeReceipts.size}",
+                        "Fee Receipts Income (Auto from Phase 9) — ${daySummary.feeIncomeReceipts.size}"
+                    ),
+                    style = MaterialTheme.typography.titleSmall,
+                    fontWeight = FontWeight.Bold,
+                    color = colors.positiveAmount
+                )
+            }
+
+            if (daySummary.feeIncomeReceipts.isEmpty()) {
+                item {
+                    GlassCard(intensity = GlassIntensity.Subtle) {
+                        Text(
+                            text = p10Label(isHindi, "इस तिथि को कोई फीस रसीद नहीं।", "No active fee receipts on this date."),
+                            style = MaterialTheme.typography.bodySmall,
+                            color = colors.textSecondary
+                        )
+                    }
+                }
+            } else {
+                items(daySummary.feeIncomeReceipts, key = { "fee_${it.id}" }) { rcp ->
+                    GlassCard(intensity = GlassIntensity.Regular) {
+                        Row(
+                            modifier = Modifier.fillMaxWidth(),
+                            verticalAlignment = Alignment.CenterVertically,
+                            horizontalArrangement = Arrangement.SpaceBetween
+                        ) {
+                            Column(modifier = Modifier.weight(1f)) {
+                                Row(
+                                    verticalAlignment = Alignment.CenterVertically,
+                                    horizontalArrangement = Arrangement.spacedBy(spacing.xs)
+                                ) {
+                                    Icon(
+                                        Icons.Default.ReceiptLong,
+                                        contentDescription = null,
+                                        tint = colors.positiveAmount,
+                                        modifier = Modifier.size(16.dp)
+                                    )
+                                    Text(
+                                        text = "${rcp.studentName} (${rcp.className}-${rcp.section})",
+                                        style = MaterialTheme.typography.bodyMedium,
+                                        fontWeight = FontWeight.SemiBold,
+                                        color = colors.textPrimary,
+                                        maxLines = 2,
+                                        overflow = TextOverflow.Ellipsis
+                                    )
+                                }
+                                Spacer(modifier = Modifier.height(2.dp))
+                                Text(
+                                    text = "${rcp.receiptNumber} • ${rcp.paymentMode.label} • ${p10Label(isHindi, "फीस से ऑटो", "Auto from Fees")}",
+                                    style = MaterialTheme.typography.labelSmall,
+                                    color = colors.textSecondary,
+                                    maxLines = 2,
+                                    overflow = TextOverflow.Ellipsis
+                                )
+                            }
+                            Spacer(modifier = Modifier.width(spacing.sm))
+                            Text(
+                                text = "+₹${rcp.amountPaid}",
+                                style = MaterialTheme.typography.titleMedium,
+                                fontWeight = FontWeight.Bold,
+                                color = colors.positiveAmount,
+                                maxLines = 1,
+                                softWrap = false
+                            )
+                        }
+                    }
                 }
             }
-        )
+
+            // Section 2: Manual Other Income
+            if (daySummary.activeOtherIncomes.isNotEmpty()) {
+                item {
+                    AdaptiveTitleText(
+                        text = p10Label(isHindi, "अन्य आय (Manual) — ${daySummary.activeOtherIncomes.size}", "Other Income — ${daySummary.activeOtherIncomes.size}"),
+                        style = MaterialTheme.typography.titleSmall,
+                        fontWeight = FontWeight.Bold,
+                        color = colors.positiveAmount
+                    )
+                }
+                items(daySummary.activeOtherIncomes, key = { it.id }) { entry ->
+                    CashBookEntryCard(
+                        entry = entry,
+                        deletedUserUids = deletedUserUids,
+                        isHindi = isHindi,
+                        canEdit = canEdit,
+                        onEdit = { onEditEntry(entry) },
+                        onCancel = { onCancelEntry(entry) },
+                        onViewPhoto = { onViewPhoto(entry.billPhotoBase64) }
+                    )
+                }
+            }
+
+            // Section 3: Daily Expenses
+            item {
+                AdaptiveTitleText(
+                    text = p10Label(isHindi, "दैनिक खर्च (Expenses) — ${daySummary.activeExpenses.size}", "Daily Expenses — ${daySummary.activeExpenses.size}"),
+                    style = MaterialTheme.typography.titleSmall,
+                    fontWeight = FontWeight.Bold,
+                    color = colors.negativeAmount
+                )
+            }
+            if (daySummary.activeExpenses.isEmpty()) {
+                item {
+                    EmptyState(
+                        title = p10Label(isHindi, "कोई खर्च नहीं", "No Expenses"),
+                        message = p10Label(isHindi, "इस तिथि को कोई खर्च दर्ज नहीं है।", "No expenses recorded on this date."),
+                        icon = AppIcons.CashBook
+                    )
+                }
+            } else {
+                items(daySummary.activeExpenses, key = { it.id }) { entry ->
+                    CashBookEntryCard(
+                        entry = entry,
+                        deletedUserUids = deletedUserUids,
+                        isHindi = isHindi,
+                        canEdit = canEdit,
+                        onEdit = { onEditEntry(entry) },
+                        onCancel = { onCancelEntry(entry) },
+                        onViewPhoto = { onViewPhoto(entry.billPhotoBase64) }
+                    )
+                }
+            }
+
+            // Section 4: Cancelled Entries
+            if (daySummary.cancelledEntries.isNotEmpty()) {
+                item {
+                    AdaptiveTitleText(
+                        text = p10Label(isHindi, "रद्द की गई एंट्री (${daySummary.cancelledEntries.size})", "Cancelled Entries (${daySummary.cancelledEntries.size})"),
+                        style = MaterialTheme.typography.titleSmall,
+                        fontWeight = FontWeight.Bold,
+                        color = colors.textSecondary
+                    )
+                }
+                items(daySummary.cancelledEntries, key = { it.id }) { entry ->
+                    CashBookEntryCard(
+                        entry = entry,
+                        deletedUserUids = deletedUserUids,
+                        isHindi = isHindi,
+                        canEdit = false,
+                        onEdit = {},
+                        onCancel = {},
+                        onViewPhoto = { onViewPhoto(entry.billPhotoBase64) }
+                    )
+                }
+            }
+        }
+
+        if (canEdit) {
+            StickyGlassActionBar(
+                summaryText = p10Label(isHindi, "दिन का बैलेंस", "Closing Balance"),
+                summaryValue = "₹${daySummary.closingBalance}",
+                applyNavigationBarInsets = false
+            ) {
+                BoxWithConstraints(modifier = Modifier.fillMaxWidth()) {
+                    val isTight = AdaptiveLayoutRules.isTightLayout(maxWidth, LocalDensity.current.fontScale)
+                    if (isTight) {
+                        Column(
+                            modifier = Modifier.fillMaxWidth(),
+                            verticalArrangement = Arrangement.spacedBy(spacing.xs)
+                        ) {
+                            GlassButton(
+                                text = p10Label(isHindi, "खर्च जोड़ें", "Add Expense"),
+                                onClick = onAddExpense,
+                                variant = GlassButtonVariant.Primary,
+                                leadingIcon = Icons.Default.Add,
+                                modifier = Modifier
+                                    .fillMaxWidth()
+                                    .testTag("cashbook_add_expense_button")
+                            )
+                            GlassButton(
+                                text = p10Label(isHindi, "अन्य आय", "Other Income"),
+                                onClick = onAddOtherIncome,
+                                variant = GlassButtonVariant.Secondary,
+                                leadingIcon = Icons.Default.AttachMoney,
+                                modifier = Modifier
+                                    .fillMaxWidth()
+                                    .testTag("cashbook_add_income_button")
+                            )
+                        }
+                    } else {
+                        Row(
+                            modifier = Modifier.fillMaxWidth(),
+                            horizontalArrangement = Arrangement.spacedBy(spacing.sm)
+                        ) {
+                            GlassButton(
+                                text = p10Label(isHindi, "खर्च जोड़ें", "Add Expense"),
+                                onClick = onAddExpense,
+                                variant = GlassButtonVariant.Primary,
+                                leadingIcon = Icons.Default.Add,
+                                modifier = Modifier
+                                    .weight(1f)
+                                    .testTag("cashbook_add_expense_button")
+                            )
+                            GlassButton(
+                                text = p10Label(isHindi, "अन्य आय", "Other Income"),
+                                onClick = onAddOtherIncome,
+                                variant = GlassButtonVariant.Secondary,
+                                leadingIcon = Icons.Default.AttachMoney,
+                                modifier = Modifier
+                                    .weight(1f)
+                                    .testTag("cashbook_add_income_button")
+                            )
+                        }
+                    }
+                }
+            }
+        }
     }
 }
 
 @Composable
-private fun CashBookKpiCard(
-    label: String,
-    value: String,
-    sub: String,
-    containerColor: Color,
-    accentColor: Color,
-    modifier: Modifier = Modifier
+internal fun CashBookMonthTab(
+    selectedYearMonth: String,
+    onShiftMonth: (Int) -> Unit,
+    monthSummary: CashBookMonthSummary,
+    isHindi: Boolean
 ) {
-    Card(
-        colors = CardDefaults.cardColors(containerColor = containerColor),
-        modifier = modifier
+    val spacing = AppTheme.spacing
+    val colors = AppTheme.colors
+    val radii = AppTheme.radii
+
+    LazyColumn(
+        modifier = Modifier.fillMaxSize(),
+        verticalArrangement = Arrangement.spacedBy(spacing.md),
+        contentPadding = PaddingValues(start = spacing.md, end = spacing.md, top = spacing.sm, bottom = spacing.xl)
     ) {
-        Column(modifier = Modifier.padding(12.dp)) {
-            Text(label, style = MaterialTheme.typography.labelMedium, color = accentColor, fontWeight = FontWeight.SemiBold)
-            Text(value, style = MaterialTheme.typography.headlineSmall, color = accentColor, fontWeight = FontWeight.Bold)
-            Text(sub, style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.onSurfaceVariant, maxLines = 2)
+        item {
+            GlassCard(intensity = GlassIntensity.Regular) {
+                Row(
+                    modifier = Modifier.fillMaxWidth(),
+                    verticalAlignment = Alignment.CenterVertically,
+                    horizontalArrangement = Arrangement.SpaceBetween
+                ) {
+                    IconButton(
+                        onClick = { onShiftMonth(-1) },
+                        modifier = Modifier.size(48.dp)
+                    ) {
+                        Icon(
+                            Icons.AutoMirrored.Filled.KeyboardArrowLeft,
+                            contentDescription = "Previous month",
+                            tint = colors.primaryAccent
+                        )
+                    }
+                    Text(
+                        text = selectedYearMonth,
+                        style = MaterialTheme.typography.titleMedium,
+                        fontWeight = FontWeight.Bold,
+                        color = colors.textPrimary
+                    )
+                    IconButton(
+                        onClick = { onShiftMonth(1) },
+                        modifier = Modifier.size(48.dp)
+                    ) {
+                        Icon(
+                            Icons.AutoMirrored.Filled.KeyboardArrowRight,
+                            contentDescription = "Next month",
+                            tint = colors.primaryAccent
+                        )
+                    }
+                }
+            }
+        }
+
+        item {
+            KeyNumberSummaryCard(
+                title = p10Label(isHindi, "शुद्ध मासिक शेष (Net)", "Net Month Balance"),
+                keyValue = "₹${monthSummary.netMonthBalance}",
+                keyLabel = "${monthSummary.activeReceiptsCount} ${p10Label(isHindi, "फीस रसीदें", "fee receipts")}",
+                leadingIcon = AppIcons.CashBook,
+                isWarning = monthSummary.netMonthBalance < 0,
+                keyValueTestTag = "cashbook_month_net_balance_value",
+                details = listOf(
+                    SummaryDetailMetric(
+                        label = p10Label(isHindi, "मासिक आय", "Month In"),
+                        value = "₹${monthSummary.totalMoneyIn}",
+                        accentColor = colors.positiveAmount
+                    ),
+                    SummaryDetailMetric(
+                        label = p10Label(isHindi, "मासिक खर्च", "Month Out"),
+                        value = "₹${monthSummary.totalMoneyOut}",
+                        accentColor = colors.negativeAmount
+                    ),
+                    SummaryDetailMetric(
+                        label = p10Label(isHindi, "फीस + अन्य", "Fees + Other"),
+                        value = "Fees ₹${monthSummary.totalFeeIncome} + Other ₹${monthSummary.totalOtherIncome}"
+                    ),
+                    SummaryDetailMetric(
+                        label = p10Label(isHindi, "खर्च संख्या", "Expenses"),
+                        value = "${monthSummary.categoryTotals.sumOf { it.entryCount }} ${p10Label(isHindi, "खर्च", "expenses")}"
+                    )
+                )
+            )
+        }
+
+        item {
+            AdaptiveTitleText(
+                text = p10Label(isHindi, "श्रेणी के अनुसार खर्च (Category Totals)", "Category-Wise Expenses"),
+                style = MaterialTheme.typography.titleSmall,
+                fontWeight = FontWeight.Bold
+            )
+        }
+
+        if (monthSummary.categoryTotals.isEmpty()) {
+            item {
+                EmptyState(
+                    title = p10Label(isHindi, "कोई खर्च नहीं", "No Monthly Expenses"),
+                    message = p10Label(isHindi, "इस महीने कोई खर्च नहीं है।", "No expenses recorded in this month."),
+                    icon = AppIcons.CashBook
+                )
+            }
+        } else {
+            items(monthSummary.categoryTotals, key = { it.category }) { cat ->
+                GlassCard(intensity = GlassIntensity.Regular) {
+                    Row(
+                        modifier = Modifier.fillMaxWidth(),
+                        horizontalArrangement = Arrangement.SpaceBetween,
+                        verticalAlignment = Alignment.CenterVertically
+                    ) {
+                        Text(
+                            text = cat.category,
+                            style = MaterialTheme.typography.titleSmall,
+                            fontWeight = FontWeight.Bold,
+                            color = colors.textPrimary,
+                            maxLines = 1,
+                            overflow = TextOverflow.Ellipsis,
+                            modifier = Modifier.weight(1f)
+                        )
+                        Spacer(modifier = Modifier.width(spacing.sm))
+                        Text(
+                            text = "₹${cat.totalAmount} (${cat.sharePercent}%)",
+                            style = MaterialTheme.typography.titleSmall,
+                            fontWeight = FontWeight.Bold,
+                            color = colors.negativeAmount,
+                            maxLines = 1,
+                            softWrap = false
+                        )
+                    }
+                    LinearProgressIndicator(
+                        progress = { (cat.sharePercent / 100.0).toFloat().coerceIn(0f, 1f) },
+                        color = colors.negativeAmount,
+                        trackColor = colors.glassTintSubtle,
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .height(8.dp)
+                            .clip(RoundedCornerShape(radii.pill))
+                    )
+                    Text(
+                        text = "${cat.entryCount} ${p10Label(isHindi, "एंट्री", "entries")}",
+                        style = MaterialTheme.typography.labelSmall,
+                        color = colors.textSecondary
+                    )
+                }
+            }
         }
     }
 }
@@ -956,7 +1038,9 @@ private fun CashBookEntryCard(
     onCancel: () -> Unit,
     onViewPhoto: () -> Unit
 ) {
-    val accent = if (entry.isExpense) Color(0xFFB71C1C) else Color(0xFF1B5E20)
+    val colors = AppTheme.colors
+    val spacing = AppTheme.spacing
+    val accent = if (entry.isExpense) colors.negativeAmount else colors.positiveAmount
     val creatorLabel = com.example.domain.AuthorDisplayHelper.resolveAuthorName(
         authorUid = entry.createdByUid,
         storedName = entry.createdByName,
@@ -967,95 +1051,147 @@ private fun CashBookEntryCard(
         storedName = entry.updatedByName,
         deletedUserUids = deletedUserUids
     )
-    ElevatedCard(
-        modifier = Modifier
-            .fillMaxWidth()
-            .testTag("cashbook_entry_card_${entry.id}")
+    GlassCard(
+        intensity = GlassIntensity.Regular,
+        modifier = Modifier.testTag("cashbook_entry_card_${entry.id}")
     ) {
-        Column(modifier = Modifier.padding(12.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
-            Row(
-                modifier = Modifier.fillMaxWidth(),
-                horizontalArrangement = Arrangement.SpaceBetween,
-                verticalAlignment = Alignment.Top
-            ) {
-                Column(modifier = Modifier.weight(1f)) {
-                    Text(
-                        text = entry.category,
-                        style = MaterialTheme.typography.titleSmall,
-                        fontWeight = FontWeight.Bold,
-                        textDecoration = if (entry.isCancelled) TextDecoration.LineThrough else TextDecoration.None
-                    )
-                    Text(
-                        text = "${entry.paymentMode.label} • $creatorLabel",
-                        style = MaterialTheme.typography.labelSmall,
-                        color = MaterialTheme.colorScheme.onSurfaceVariant
-                    )
-                }
+        Row(
+            modifier = Modifier.fillMaxWidth(),
+            horizontalArrangement = Arrangement.SpaceBetween,
+            verticalAlignment = Alignment.Top
+        ) {
+            Column(modifier = Modifier.weight(1f)) {
                 Text(
-                    text = "${if (entry.isExpense) "-" else "+"}₹${entry.amount}",
-                    style = MaterialTheme.typography.titleMedium,
+                    text = entry.category,
+                    style = MaterialTheme.typography.titleSmall,
                     fontWeight = FontWeight.Bold,
-                    color = if (entry.isCancelled) MaterialTheme.colorScheme.onSurfaceVariant else accent,
-                    textDecoration = if (entry.isCancelled) TextDecoration.LineThrough else TextDecoration.None
+                    color = if (entry.isCancelled) colors.textSecondary else colors.textPrimary,
+                    textDecoration = if (entry.isCancelled) TextDecoration.LineThrough else TextDecoration.None,
+                    maxLines = 2,
+                    overflow = TextOverflow.Ellipsis
+                )
+                Text(
+                    text = "${entry.paymentMode.label} • $creatorLabel",
+                    style = MaterialTheme.typography.labelSmall,
+                    color = colors.textSecondary,
+                    maxLines = 2,
+                    overflow = TextOverflow.Ellipsis
                 )
             }
+            Spacer(modifier = Modifier.width(spacing.sm))
+            Text(
+                text = "${if (entry.isExpense) "-" else "+"}₹${entry.amount}",
+                style = MaterialTheme.typography.titleMedium,
+                fontWeight = FontWeight.Bold,
+                color = if (entry.isCancelled) colors.textSecondary else accent,
+                textDecoration = if (entry.isCancelled) TextDecoration.LineThrough else TextDecoration.None,
+                maxLines = 1,
+                softWrap = false
+            )
+        }
 
-            if (entry.note.isNotBlank()) {
-                Text(entry.note, style = MaterialTheme.typography.bodySmall)
+        if (entry.note.isNotBlank()) {
+            Text(
+                text = entry.note,
+                style = MaterialTheme.typography.bodySmall,
+                color = colors.textPrimary
+            )
+        }
+
+        if (entry.approvedByAdminName.isNotBlank()) {
+            Row(
+                verticalAlignment = Alignment.CenterVertically,
+                horizontalArrangement = Arrangement.spacedBy(spacing.xs)
+            ) {
+                Icon(
+                    Icons.Default.VerifiedUser,
+                    contentDescription = null,
+                    tint = colors.primaryAccent,
+                    modifier = Modifier.size(14.dp)
+                )
+                Text(
+                    text = "${p10Label(isHindi, "एडमिन स्वीकृति", "Approved by Admin")}: ${entry.approvedByAdminName}" +
+                        if (entry.approvalNote.isNotBlank()) " (${entry.approvalNote})" else "",
+                    style = MaterialTheme.typography.labelSmall,
+                    color = colors.primaryAccent
+                )
             }
+        }
 
-            if (entry.approvedByAdminName.isNotBlank()) {
-                Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(4.dp)) {
-                    Icon(Icons.Default.VerifiedUser, contentDescription = null, tint = MaterialTheme.colorScheme.primary, modifier = Modifier.size(14.dp))
-                    Text(
-                        text = "${p10Label(isHindi, "एडमिन स्वीकृति", "Approved by Admin")}: ${entry.approvedByAdminName}" +
-                            if (entry.approvalNote.isNotBlank()) " (${entry.approvalNote})" else "",
-                        style = MaterialTheme.typography.labelSmall,
-                        color = MaterialTheme.colorScheme.primary
+        if (entry.lastEditReason.isNotBlank() && !entry.isCancelled) {
+            Text(
+                text = "${p10Label(isHindi, "संपादन कारण", "Edited")}: ${entry.lastEditReason} ($editorLabel)",
+                style = MaterialTheme.typography.labelSmall,
+                color = MaterialTheme.colorScheme.tertiary
+            )
+        }
+
+        if (entry.isCancelled) {
+            Text(
+                text = "${p10Label(isHindi, "रद्द कारण", "Cancelled")}: ${entry.cancelReason} (${entry.cancelledByName})",
+                style = MaterialTheme.typography.labelSmall,
+                color = colors.negativeAmount
+            )
+        }
+
+        if (entry.billPhotoBase64.isNotBlank() || (canEdit && !entry.isCancelled)) {
+            FlowRow(
+                horizontalArrangement = Arrangement.spacedBy(spacing.sm),
+                verticalArrangement = Arrangement.spacedBy(spacing.xs)
+            ) {
+                if (entry.billPhotoBase64.isNotBlank()) {
+                    AssistChip(
+                        onClick = onViewPhoto,
+                        label = {
+                            Text(
+                                p10Label(isHindi, "बिल फोटो", "Bill Photo"),
+                                maxLines = 1,
+                                softWrap = false,
+                                overflow = TextOverflow.Ellipsis
+                            )
+                        },
+                        leadingIcon = { Icon(Icons.Default.Image, contentDescription = null, modifier = Modifier.size(16.dp)) },
+                        colors = AssistChipDefaults.assistChipColors(containerColor = colors.glassTintSubtle),
+                        modifier = Modifier.heightIn(min = 48.dp)
                     )
                 }
-            }
-
-            if (entry.lastEditReason.isNotBlank() && !entry.isCancelled) {
-                Text(
-                    text = "${p10Label(isHindi, "संपादन कारण", "Edited")}: ${entry.lastEditReason} ($editorLabel)",
-                    style = MaterialTheme.typography.labelSmall,
-                    color = MaterialTheme.colorScheme.tertiary
-                )
-            }
-
-            if (entry.isCancelled) {
-                Text(
-                    text = "${p10Label(isHindi, "रद्द कारण", "Cancelled")}: ${entry.cancelReason} (${entry.cancelledByName})",
-                    style = MaterialTheme.typography.labelSmall,
-                    color = Color(0xFFB71C1C)
-                )
-            }
-
-            if (entry.billPhotoBase64.isNotBlank() || (canEdit && !entry.isCancelled)) {
-                FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {
-                    if (entry.billPhotoBase64.isNotBlank()) {
-                        AssistChip(
-                            onClick = onViewPhoto,
-                            label = { Text(p10Label(isHindi, "बिल फोटो", "Bill Photo")) },
-                            leadingIcon = { Icon(Icons.Default.Image, contentDescription = null, modifier = Modifier.size(16.dp)) },
-                            modifier = Modifier.heightIn(min = 48.dp)
-                        )
-                    }
-                    if (canEdit && !entry.isCancelled) {
-                        AssistChip(
-                            onClick = onEdit,
-                            label = { Text(p10Label(isHindi, "बदलें", "Edit")) },
-                            leadingIcon = { Icon(Icons.Default.Edit, contentDescription = null, modifier = Modifier.size(16.dp)) },
-                            modifier = Modifier.heightIn(min = 48.dp)
-                        )
-                        AssistChip(
-                            onClick = onCancel,
-                            label = { Text(p10Label(isHindi, "रद्द करें", "Cancel")) },
-                            leadingIcon = { Icon(Icons.Default.Cancel, contentDescription = null, modifier = Modifier.size(16.dp)) },
-                            modifier = Modifier.heightIn(min = 48.dp)
-                        )
-                    }
+                if (canEdit && !entry.isCancelled) {
+                    AssistChip(
+                        onClick = onEdit,
+                        label = {
+                            Text(
+                                p10Label(isHindi, "बदलें", "Edit"),
+                                maxLines = 1,
+                                softWrap = false,
+                                overflow = TextOverflow.Ellipsis
+                            )
+                        },
+                        leadingIcon = { Icon(Icons.Default.Edit, contentDescription = null, modifier = Modifier.size(16.dp)) },
+                        colors = AssistChipDefaults.assistChipColors(containerColor = colors.glassTintSubtle),
+                        modifier = Modifier.heightIn(min = 48.dp)
+                    )
+                    AssistChip(
+                        onClick = onCancel,
+                        label = {
+                            Text(
+                                p10Label(isHindi, "रद्द करें", "Cancel"),
+                                color = colors.negativeAmount,
+                                maxLines = 1,
+                                softWrap = false,
+                                overflow = TextOverflow.Ellipsis
+                            )
+                        },
+                        leadingIcon = {
+                            Icon(
+                                Icons.Default.Cancel,
+                                contentDescription = null,
+                                tint = colors.negativeAmount,
+                                modifier = Modifier.size(16.dp)
+                            )
+                        },
+                        colors = AssistChipDefaults.assistChipColors(containerColor = colors.negativeAmountContainer.copy(alpha = 0.65f)),
+                        modifier = Modifier.heightIn(min = 48.dp)
+                    )
                 }
             }
         }
@@ -1063,14 +1199,18 @@ private fun CashBookEntryCard(
 }
 
 @Composable
-private fun DayClosingTabContent(
+internal fun DayClosingTabContent(
     selectedDateIso: String,
     onShiftDate: (Int) -> Unit,
-    daySummary: com.example.domain.CashBookDaySummary,
+    daySummary: CashBookDaySummary,
     isHindi: Boolean,
     canEdit: Boolean,
     onSaveClosing: (Int, Int, String, (Boolean, String?) -> Unit) -> Unit
 ) {
+    val colors = AppTheme.colors
+    val spacing = AppTheme.spacing
+    val radii = AppTheme.radii
+
     var openingText by remember(selectedDateIso, daySummary.openingBalance) {
         mutableStateOf(daySummary.openingBalance.toString())
     }
@@ -1087,60 +1227,98 @@ private fun DayClosingTabContent(
     val countedVal = countedText.toIntOrNull() ?: 0
     val difference = CashBookEngine.computeDayClosingDifference(expectedClosing, countedVal)
 
-    Column(
-        modifier = Modifier
-            .fillMaxSize()
-            .verticalScroll(rememberScrollState()),
-        verticalArrangement = Arrangement.spacedBy(12.dp)
-    ) {
-        Card(colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surfaceVariant)) {
-            Row(
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .padding(6.dp),
-                verticalAlignment = Alignment.CenterVertically,
-                horizontalArrangement = Arrangement.SpaceBetween
-            ) {
-                IconButton(onClick = { onShiftDate(-1) }) {
-                    Icon(Icons.AutoMirrored.Filled.KeyboardArrowLeft, contentDescription = "Previous day")
-                }
-                Text(
-                    text = "${p10Label(isHindi, "दिन बंद", "Day Closing")} • ${Phase6DateUtils.formatDisplayDate(selectedDateIso)}",
-                    style = MaterialTheme.typography.titleMedium,
-                    fontWeight = FontWeight.Bold
-                )
-                IconButton(onClick = { onShiftDate(1) }) {
-                    Icon(Icons.AutoMirrored.Filled.KeyboardArrowRight, contentDescription = "Next day")
+    Column(modifier = Modifier.fillMaxSize()) {
+        Column(
+            modifier = Modifier
+                .weight(1f)
+                .fillMaxWidth()
+                .verticalScroll(rememberScrollState())
+                .padding(horizontal = spacing.md, vertical = spacing.sm),
+            verticalArrangement = Arrangement.spacedBy(spacing.md)
+        ) {
+            GlassCard(intensity = GlassIntensity.Regular) {
+                Row(
+                    modifier = Modifier.fillMaxWidth(),
+                    verticalAlignment = Alignment.CenterVertically,
+                    horizontalArrangement = Arrangement.SpaceBetween
+                ) {
+                    IconButton(onClick = { onShiftDate(-1) }, modifier = Modifier.size(48.dp)) {
+                        Icon(
+                            Icons.AutoMirrored.Filled.KeyboardArrowLeft,
+                            contentDescription = "Previous day",
+                            tint = colors.primaryAccent
+                        )
+                    }
+                    Text(
+                        text = "${p10Label(isHindi, "दिन बंद", "Day Closing")} • ${Phase6DateUtils.formatDisplayDate(selectedDateIso)}",
+                        style = MaterialTheme.typography.titleMedium,
+                        fontWeight = FontWeight.Bold,
+                        color = colors.textPrimary,
+                        maxLines = 2,
+                        overflow = TextOverflow.Ellipsis,
+                        modifier = Modifier.weight(1f)
+                    )
+                    IconButton(onClick = { onShiftDate(1) }, modifier = Modifier.size(48.dp)) {
+                        Icon(
+                            Icons.AutoMirrored.Filled.KeyboardArrowRight,
+                            contentDescription = "Next day",
+                            tint = colors.primaryAccent
+                        )
+                    }
                 }
             }
-        }
 
-        ElevatedCard(modifier = Modifier.fillMaxWidth()) {
-            Column(modifier = Modifier.padding(14.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                Text(
+            KeyNumberSummaryCard(
+                title = p10Label(isHindi, "अनुमानित अंतिम नकद", "Expected Closing Cash"),
+                keyValue = "₹$expectedClosing",
+                leadingIcon = AppIcons.CashBook,
+                isWarning = expectedClosing < 0,
+                keyValueTestTag = "cashbook_expected_closing_value",
+                details = listOf(
+                    SummaryDetailMetric(
+                        label = p10Label(isHindi, "+ नकद आय", "+ Cash Money In"),
+                        value = "₹${daySummary.totalCashIn}",
+                        accentColor = colors.positiveAmount
+                    ),
+                    SummaryDetailMetric(
+                        label = p10Label(isHindi, "- नकद खर्च", "- Cash Money Out"),
+                        value = "₹${daySummary.totalCashOut}",
+                        accentColor = colors.negativeAmount
+                    )
+                )
+            )
+
+            GlassCard(intensity = GlassIntensity.Regular) {
+                AdaptiveTitleText(
                     text = p10Label(isHindi, "नकद हिसाब (Cash Drawer)", "Cash Drawer Calculation"),
                     style = MaterialTheme.typography.titleSmall,
                     fontWeight = FontWeight.Bold
                 )
-                OutlinedTextField(
+                GlassTextField(
                     value = openingText,
                     onValueChange = { openingText = it.filter { c -> c.isDigit() || c == '-' } },
-                    label = { Text(p10Label(isHindi, "शुरुआती नकद बैलेंस (Opening Cash ₹)", "Opening Cash Balance (₹)")) },
+                    label = p10Label(isHindi, "शुरुआती नकद बैलेंस (Opening Cash ₹)", "Opening Cash Balance (₹)"),
                     enabled = canEdit,
                     keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number),
                     singleLine = true,
-                    modifier = Modifier
-                        .fillMaxWidth()
-                        .testTag("cashbook_opening_balance_input")
+                    modifier = Modifier.testTag("cashbook_opening_balance_input")
                 )
 
-                ClosingLineRow(p10Label(isHindi, "+ आज नकद आय (फीस + अन्य)", "+ Cash Money In (Fees + Other)"), "₹${daySummary.totalCashIn}", Color(0xFF1B5E20))
-                ClosingLineRow(p10Label(isHindi, "- आज नकद खर्च", "- Cash Money Out (Expenses)"), "₹${daySummary.totalCashOut}", Color(0xFFB71C1C))
-                HorizontalDivider()
+                ClosingLineRow(
+                    p10Label(isHindi, "+ आज नकद आय (फीस + अन्य)", "+ Cash Money In (Fees + Other)"),
+                    "₹${daySummary.totalCashIn}",
+                    colors.positiveAmount
+                )
+                ClosingLineRow(
+                    p10Label(isHindi, "- आज नकद खर्च", "- Cash Money Out (Expenses)"),
+                    "₹${daySummary.totalCashOut}",
+                    colors.negativeAmount
+                )
+                HorizontalDivider(color = colors.solidBorder.copy(alpha = 0.55f))
                 ClosingLineRow(
                     p10Label(isHindi, "= अनुमानित अंतिम नकद (Expected Closing)", "= Expected Closing Cash"),
                     "₹$expectedClosing",
-                    MaterialTheme.colorScheme.primary,
+                    colors.primaryAccent,
                     bold = true
                 )
 
@@ -1152,51 +1330,50 @@ private fun DayClosingTabContent(
                             "Non-cash (UPI/Bank/Cheque): In ₹${daySummary.nonCashInTotal} • Out ₹${daySummary.nonCashOutTotal}"
                         ),
                         style = MaterialTheme.typography.labelSmall,
-                        color = MaterialTheme.colorScheme.onSurfaceVariant
+                        color = colors.textSecondary
                     )
                 }
 
-                Spacer(modifier = Modifier.height(4.dp))
-
-                OutlinedTextField(
+                GlassTextField(
                     value = countedText,
                     onValueChange = { countedText = it.filter { c -> c.isDigit() || c == '-' } },
-                    label = { Text(p10Label(isHindi, "गिने हुए नकद रुपये (Actual Cash Counted ₹)", "Actual Cash Counted (₹)")) },
+                    label = p10Label(isHindi, "गिने हुए नकद रुपये (Actual Cash Counted ₹)", "Actual Cash Counted (₹)"),
                     enabled = canEdit,
                     keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number),
                     singleLine = true,
-                    modifier = Modifier
-                        .fillMaxWidth()
-                        .testTag("cashbook_counted_cash_input")
+                    modifier = Modifier.testTag("cashbook_counted_cash_input")
                 )
 
                 val diffBg = when {
-                    difference == 0 -> Color(0xFFE8F5E9)
-                    difference > 0 -> Color(0xFFFFF8E1)
-                    else -> Color(0xFFFFEBEE)
+                    difference == 0 -> colors.positiveAmountContainer
+                    difference > 0 -> colors.warningMoneyDueContainer
+                    else -> colors.negativeAmountContainer
                 }
                 val diffFg = when {
-                    difference == 0 -> Color(0xFF1B5E20)
-                    difference > 0 -> Color(0xFFE65100)
-                    else -> Color(0xFFB71C1C)
+                    difference == 0 -> colors.positiveAmount
+                    difference > 0 -> colors.warningMoneyDue
+                    else -> colors.negativeAmount
                 }
                 Surface(
                     color = diffBg,
-                    shape = RoundedCornerShape(10.dp),
+                    shape = RoundedCornerShape(radii.md),
+                    border = BorderStroke(1.dp, diffFg.copy(alpha = 0.35f)),
                     modifier = Modifier.fillMaxWidth()
                 ) {
                     Row(
                         modifier = Modifier
                             .fillMaxWidth()
-                            .padding(12.dp),
+                            .padding(spacing.md),
                         horizontalArrangement = Arrangement.SpaceBetween,
                         verticalAlignment = Alignment.CenterVertically
                     ) {
                         Text(
                             text = p10Label(isHindi, "अंतर (Counted - Expected)", "Difference (Counted - Expected)"),
                             fontWeight = FontWeight.Bold,
-                            color = diffFg
+                            color = diffFg,
+                            modifier = Modifier.weight(1f)
                         )
+                        Spacer(modifier = Modifier.width(spacing.sm))
                         Text(
                             text = when {
                                 difference == 0 -> p10Label(isHindi, "₹0 (मिलान सही)", "₹0 (Matched)")
@@ -1210,46 +1387,57 @@ private fun DayClosingTabContent(
                     }
                 }
 
-                OutlinedTextField(
+                GlassTextField(
                     value = noteText,
                     onValueChange = { noteText = it },
-                    label = { Text(p10Label(isHindi, "टिप्पणी (यदि कोई अंतर है तो लिखें)", "Closing Note (explain any difference)")) },
+                    label = p10Label(isHindi, "टिप्पणी (यदि कोई अंतर है तो लिखें)", "Closing Note (explain any difference)"),
                     enabled = canEdit,
-                    modifier = Modifier.fillMaxWidth()
+                    singleLine = false,
+                    maxLines = 3
                 )
 
                 if (daySummary.savedClosing != null) {
                     Text(
                         text = "${p10Label(isHindi, "अंतिम सेव", "Last closed by")}: ${daySummary.savedClosing.closedByName}",
                         style = MaterialTheme.typography.labelSmall,
-                        color = MaterialTheme.colorScheme.onSurfaceVariant
+                        color = colors.textSecondary
                     )
                 }
 
                 if (saveErr != null) {
-                    Text(saveErr!!, color = MaterialTheme.colorScheme.error, style = MaterialTheme.typography.bodySmall)
-                }
-
-                if (canEdit) {
-                    Button(
-                        onClick = {
-                            onSaveClosing(openingVal, countedVal, noteText) { ok, err ->
-                                saveErr = if (ok) null else err
-                            }
-                        },
-                        modifier = Modifier
-                            .fillMaxWidth()
-                            .heightIn(min = 52.dp)
-                            .testTag("cashbook_save_day_closing_button")
-                    ) {
-                        Icon(Icons.Default.Save, contentDescription = null)
-                        Spacer(modifier = Modifier.width(8.dp))
-                        Text(p10Label(isHindi, "दिन बंद सेव करें", "Save Day Closing"), fontWeight = FontWeight.Bold)
-                    }
+                    Text(
+                        text = saveErr!!,
+                        color = colors.negativeAmount,
+                        style = MaterialTheme.typography.bodySmall,
+                        fontWeight = FontWeight.SemiBold
+                    )
                 }
             }
+
+            Spacer(modifier = Modifier.height(spacing.lg))
         }
-        Spacer(modifier = Modifier.height(24.dp))
+
+        if (canEdit) {
+            StickyGlassActionBar(
+                summaryText = p10Label(isHindi, "अनुमानित अंतिम नकद", "Expected Cash"),
+                summaryValue = "₹$expectedClosing",
+                applyNavigationBarInsets = false
+            ) {
+                GlassButton(
+                    text = p10Label(isHindi, "दिन बंद सेव करें", "Save Day Closing"),
+                    onClick = {
+                        onSaveClosing(openingVal, countedVal, noteText) { ok, err ->
+                            saveErr = if (ok) null else err
+                        }
+                    },
+                    variant = GlassButtonVariant.Primary,
+                    leadingIcon = Icons.Default.Save,
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .testTag("cashbook_save_day_closing_button")
+                )
+            }
+        }
     }
 }
 
@@ -1257,10 +1445,23 @@ private fun DayClosingTabContent(
 private fun ClosingLineRow(label: String, value: String, color: Color, bold: Boolean = false) {
     Row(
         modifier = Modifier.fillMaxWidth(),
-        horizontalArrangement = Arrangement.SpaceBetween
+        horizontalArrangement = Arrangement.SpaceBetween,
+        verticalAlignment = Alignment.CenterVertically
     ) {
-        Text(label, fontWeight = if (bold) FontWeight.Bold else FontWeight.Normal)
-        Text(value, fontWeight = FontWeight.Bold, color = color)
+        Text(
+            text = label,
+            fontWeight = if (bold) FontWeight.Bold else FontWeight.Normal,
+            color = AppTheme.colors.textPrimary,
+            modifier = Modifier.weight(1f)
+        )
+        Spacer(modifier = Modifier.width(AppTheme.spacing.sm))
+        Text(
+            text = value,
+            fontWeight = FontWeight.Bold,
+            color = color,
+            maxLines = 1,
+            softWrap = false
+        )
     }
 }
 
@@ -1271,9 +1472,8 @@ private fun CashBookReportsAndSettingsTab(
     canEdit: Boolean,
     isAdmin: Boolean,
     settings: CashBookSettingsConfig,
-    daySummary: com.example.domain.CashBookDaySummary,
-    monthSummary: com.example.domain.CashBookMonthSummary,
-    schoolName: String,
+    daySummary: CashBookDaySummary,
+    monthSummary: CashBookMonthSummary,
     onPrintDayBookPdf: () -> Unit,
     onPrintMonthSummaryPdf: () -> Unit,
     onPrintCategoryPdf: () -> Unit,
@@ -1281,6 +1481,9 @@ private fun CashBookReportsAndSettingsTab(
     onExportMonthCsv: () -> Unit,
     onSaveSettings: (List<String>, List<String>, Int, Int) -> Unit
 ) {
+    val spacing = AppTheme.spacing
+    val colors = AppTheme.colors
+
     var expenseCats by remember(settings.expenseCategories) { mutableStateOf(settings.expenseCategories) }
     var newCategoryText by remember { mutableStateOf("") }
     var limitText by remember(settings.expenseApprovalLimitRs) { mutableStateOf(settings.expenseApprovalLimitRs.toString()) }
@@ -1289,187 +1492,178 @@ private fun CashBookReportsAndSettingsTab(
     Column(
         modifier = Modifier
             .fillMaxSize()
-            .verticalScroll(rememberScrollState()),
-        verticalArrangement = Arrangement.spacedBy(12.dp)
+            .verticalScroll(rememberScrollState())
+            .padding(horizontal = spacing.md, vertical = spacing.sm),
+        verticalArrangement = Arrangement.spacedBy(spacing.md)
     ) {
-        ElevatedCard(modifier = Modifier.fillMaxWidth()) {
-            Column(modifier = Modifier.padding(14.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                Text(
-                    text = p10Label(isHindi, "A4 PDF रिपोर्ट (प्रिंट / सेव / शेयर)", "A4 PDF Reports (Print / Save / Share)"),
-                    style = MaterialTheme.typography.titleSmall,
-                    fontWeight = FontWeight.Bold
+        GlassCard(intensity = GlassIntensity.Regular) {
+            AdaptiveTitleText(
+                text = p10Label(isHindi, "A4 PDF रिपोर्ट (प्रिंट / सेव / शेयर)", "A4 PDF Reports (Print / Save / Share)"),
+                style = MaterialTheme.typography.titleSmall,
+                fontWeight = FontWeight.Bold
+            )
+            GlassButton(
+                text = p10Label(isHindi, "दैनिक रोकड़ बही PDF (${daySummary.dateIso})", "Day Book A4 PDF (${daySummary.dateIso})"),
+                onClick = onPrintDayBookPdf,
+                variant = GlassButtonVariant.Primary,
+                leadingIcon = Icons.Default.PictureAsPdf,
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .testTag("cashbook_pdf_daybook_button")
+            )
+            GlassButton(
+                text = p10Label(isHindi, "मासिक सारांश PDF (${monthSummary.yearMonth})", "Month Summary A4 PDF (${monthSummary.yearMonth})"),
+                onClick = onPrintMonthSummaryPdf,
+                variant = GlassButtonVariant.Primary,
+                leadingIcon = Icons.Default.PictureAsPdf,
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .testTag("cashbook_pdf_month_button")
+            )
+            GlassButton(
+                text = p10Label(isHindi, "श्रेणी-वार खर्च PDF (${monthSummary.yearMonth})", "Category-Wise Expense A4 PDF (${monthSummary.yearMonth})"),
+                onClick = onPrintCategoryPdf,
+                variant = GlassButtonVariant.Primary,
+                leadingIcon = Icons.Default.PictureAsPdf,
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .testTag("cashbook_pdf_category_button")
+            )
+            HorizontalDivider(color = colors.solidBorder.copy(alpha = 0.55f))
+            Row(
+                modifier = Modifier.fillMaxWidth(),
+                horizontalArrangement = Arrangement.spacedBy(spacing.sm)
+            ) {
+                GlassButton(
+                    text = p10Label(isHindi, "दिन CSV", "Day CSV"),
+                    onClick = onExportDayCsv,
+                    variant = GlassButtonVariant.Secondary,
+                    leadingIcon = Icons.Default.Share,
+                    modifier = Modifier
+                        .weight(1f)
+                        .testTag("cashbook_csv_day_button")
                 )
-                Button(
-                    onClick = onPrintDayBookPdf,
+                GlassButton(
+                    text = p10Label(isHindi, "माह CSV", "Month CSV"),
+                    onClick = onExportMonthCsv,
+                    variant = GlassButtonVariant.Secondary,
+                    leadingIcon = Icons.Default.Share,
                     modifier = Modifier
-                        .fillMaxWidth()
-                        .heightIn(min = 50.dp)
-                        .testTag("cashbook_pdf_daybook_button")
-                ) {
-                    Icon(Icons.Default.PictureAsPdf, contentDescription = null)
-                    Spacer(modifier = Modifier.width(8.dp))
-                    Text(p10Label(isHindi, "दैनिक रोकड़ बही PDF (${daySummary.dateIso})", "Day Book A4 PDF (${daySummary.dateIso})"))
-                }
-                Button(
-                    onClick = onPrintMonthSummaryPdf,
-                    modifier = Modifier
-                        .fillMaxWidth()
-                        .heightIn(min = 50.dp)
-                        .testTag("cashbook_pdf_month_button")
-                ) {
-                    Icon(Icons.Default.PictureAsPdf, contentDescription = null)
-                    Spacer(modifier = Modifier.width(8.dp))
-                    Text(p10Label(isHindi, "मासिक सारांश PDF (${monthSummary.yearMonth})", "Month Summary A4 PDF (${monthSummary.yearMonth})"))
-                }
-                Button(
-                    onClick = onPrintCategoryPdf,
-                    modifier = Modifier
-                        .fillMaxWidth()
-                        .heightIn(min = 50.dp)
-                        .testTag("cashbook_pdf_category_button")
-                ) {
-                    Icon(Icons.Default.PictureAsPdf, contentDescription = null)
-                    Spacer(modifier = Modifier.width(8.dp))
-                    Text(p10Label(isHindi, "श्रेणी-वार खर्च PDF (${monthSummary.yearMonth})", "Category-Wise Expense A4 PDF (${monthSummary.yearMonth})"))
-                }
-                HorizontalDivider()
-                Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                    OutlinedButton(
-                        onClick = onExportDayCsv,
-                        modifier = Modifier
-                            .weight(1f)
-                            .heightIn(min = 48.dp)
-                            .testTag("cashbook_csv_day_button")
-                    ) {
-                        Icon(Icons.Default.Share, contentDescription = null, modifier = Modifier.size(18.dp))
-                        Spacer(modifier = Modifier.width(6.dp))
-                        Text(p10Label(isHindi, "दिन CSV", "Day CSV"))
-                    }
-                    OutlinedButton(
-                        onClick = onExportMonthCsv,
-                        modifier = Modifier
-                            .weight(1f)
-                            .heightIn(min = 48.dp)
-                            .testTag("cashbook_csv_month_button")
-                    ) {
-                        Icon(Icons.Default.Share, contentDescription = null, modifier = Modifier.size(18.dp))
-                        Spacer(modifier = Modifier.width(6.dp))
-                        Text(p10Label(isHindi, "माह CSV", "Month CSV"))
-                    }
-                }
+                        .weight(1f)
+                        .testTag("cashbook_csv_month_button")
+                )
             }
         }
 
-        // Settings Card: Editable Categories + Large Expense Approval Limit
-        ElevatedCard(modifier = Modifier.fillMaxWidth()) {
-            Column(modifier = Modifier.padding(14.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
-                Text(
-                    text = p10Label(isHindi, "खर्च श्रेणियाँ व स्वीकृति सीमा", "Expense Categories & Approval Limit"),
-                    style = MaterialTheme.typography.titleSmall,
-                    fontWeight = FontWeight.Bold
-                )
+        CollapsibleGlassSection(
+            title = p10Label(isHindi, "खर्च श्रेणियाँ व स्वीकृति सीमा", "Expense Categories & Approval Limit"),
+            subtitle = p10Label(isHindi, "सीमा, शुरुआती बैलेंस व श्रेणियाँ", "Approval limit, default opening & categories"),
+            leadingIcon = AppIcons.Settings,
+            initiallyExpanded = true
+        ) {
+            GlassTextField(
+                value = limitText,
+                onValueChange = { limitText = it.filter(Char::isDigit) },
+                label = p10Label(
+                    isHindi,
+                    "बड़े खर्च की एडमिन स्वीकृति सीमा (₹) — केवल Admin बदल सकते हैं",
+                    "Large Expense Admin Approval Limit (₹) — Admin/Owner only"
+                ),
+                enabled = isAdmin,
+                keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number),
+                singleLine = true,
+                modifier = Modifier.testTag("cashbook_approval_limit_input")
+            )
 
-                OutlinedTextField(
-                    value = limitText,
-                    onValueChange = { limitText = it.filter(Char::isDigit) },
-                    label = {
-                        Text(
-                            p10Label(
-                                isHindi,
-                                "बड़े खर्च की एडमिन स्वीकृति सीमा (₹) — केवल Admin बदल सकते हैं",
-                                "Large Expense Admin Approval Limit (₹) — Admin/Owner only"
-                            )
-                        )
-                    },
-                    enabled = isAdmin,
-                    keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number),
-                    singleLine = true,
-                    modifier = Modifier
-                        .fillMaxWidth()
-                        .testTag("cashbook_approval_limit_input")
-                )
+            GlassTextField(
+                value = defaultOpeningText,
+                onValueChange = { defaultOpeningText = it.filter { c -> c.isDigit() || c == '-' } },
+                label = p10Label(isHindi, "डिफ़ॉल्ट शुरुआती बैलेंस (₹)", "Default Opening Balance (₹)"),
+                enabled = canEdit,
+                keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number),
+                singleLine = true
+            )
 
-                OutlinedTextField(
-                    value = defaultOpeningText,
-                    onValueChange = { defaultOpeningText = it.filter { c -> c.isDigit() || c == '-' } },
-                    label = { Text(p10Label(isHindi, "डिफ़ॉल्ट शुरुआती बैलेंस (₹)", "Default Opening Balance (₹)")) },
-                    enabled = canEdit,
-                    keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number),
-                    singleLine = true,
-                    modifier = Modifier.fillMaxWidth()
-                )
-
-                Text(
-                    text = p10Label(isHindi, "खर्च श्रेणियाँ (हटाने के लिए X दबाएँ)", "Expense Categories"),
-                    style = MaterialTheme.typography.labelLarge,
-                    fontWeight = FontWeight.SemiBold
-                )
-                FlowRow(horizontalArrangement = Arrangement.spacedBy(6.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
-                    expenseCats.forEach { cat ->
-                        AssistChip(
-                            onClick = {
-                                if (canEdit && expenseCats.size > 1) {
-                                    expenseCats = expenseCats.filterNot { it == cat }
-                                }
-                            },
-                            label = { Text(cat) },
-                            trailingIcon = if (canEdit && expenseCats.size > 1) {
-                                { Icon(Icons.Default.Close, contentDescription = "Remove $cat", modifier = Modifier.size(16.dp)) }
-                            } else null,
-                            modifier = Modifier.heightIn(min = 48.dp)
-                        )
-                    }
-                }
-
-                if (canEdit) {
-                    Row(
-                        modifier = Modifier.fillMaxWidth(),
-                        verticalAlignment = Alignment.CenterVertically,
-                        horizontalArrangement = Arrangement.spacedBy(8.dp)
-                    ) {
-                        OutlinedTextField(
-                            value = newCategoryText,
-                            onValueChange = { newCategoryText = it },
-                            label = { Text(p10Label(isHindi, "नई श्रेणी जोड़ें", "Add new category")) },
-                            singleLine = true,
-                            modifier = Modifier.weight(1f)
-                        )
-                        Button(
-                            onClick = {
-                                val clean = newCategoryText.trim()
-                                if (clean.isNotEmpty() && expenseCats.none { it.equals(clean, ignoreCase = true) }) {
-                                    expenseCats = expenseCats + clean
-                                    newCategoryText = ""
-                                }
-                            },
-                            modifier = Modifier.heightIn(min = 52.dp)
-                        ) {
-                            Text(p10Label(isHindi, "जोड़ें", "Add"))
-                        }
-                    }
-
-                    Button(
+            Text(
+                text = p10Label(isHindi, "खर्च श्रेणियाँ (हटाने के लिए X दबाएँ)", "Expense Categories"),
+                style = MaterialTheme.typography.labelLarge,
+                fontWeight = FontWeight.SemiBold,
+                color = colors.textPrimary
+            )
+            FlowRow(
+                horizontalArrangement = Arrangement.spacedBy(spacing.xs),
+                verticalArrangement = Arrangement.spacedBy(spacing.xs)
+            ) {
+                expenseCats.forEach { cat ->
+                    AssistChip(
                         onClick = {
-                            onSaveSettings(
-                                expenseCats,
-                                settings.otherIncomeCategories,
-                                limitText.toIntOrNull() ?: settings.expenseApprovalLimitRs,
-                                defaultOpeningText.toIntOrNull() ?: settings.defaultOpeningBalanceRs
+                            if (canEdit && expenseCats.size > 1) {
+                                expenseCats = expenseCats.filterNot { it == cat }
+                            }
+                        },
+                        label = {
+                            Text(
+                                cat,
+                                maxLines = 1,
+                                softWrap = false,
+                                overflow = TextOverflow.Ellipsis
                             )
                         },
-                        modifier = Modifier
-                            .fillMaxWidth()
-                            .heightIn(min = 52.dp)
-                            .testTag("cashbook_save_settings_button")
-                    ) {
-                        Icon(Icons.Default.Save, contentDescription = null)
-                        Spacer(modifier = Modifier.width(8.dp))
-                        Text(p10Label(isHindi, "सेटिंग सेव करें", "Save Cash Book Settings"), fontWeight = FontWeight.Bold)
-                    }
+                        trailingIcon = if (canEdit && expenseCats.size > 1) {
+                            { Icon(Icons.Default.Close, contentDescription = "Remove $cat", modifier = Modifier.size(16.dp)) }
+                        } else null,
+                        colors = AssistChipDefaults.assistChipColors(containerColor = colors.glassTintSubtle),
+                        modifier = Modifier.heightIn(min = 48.dp)
+                    )
                 }
             }
+
+            if (canEdit) {
+                Row(
+                    modifier = Modifier.fillMaxWidth(),
+                    verticalAlignment = Alignment.CenterVertically,
+                    horizontalArrangement = Arrangement.spacedBy(spacing.sm)
+                ) {
+                    Box(modifier = Modifier.weight(1f)) {
+                        GlassTextField(
+                            value = newCategoryText,
+                            onValueChange = { newCategoryText = it },
+                            label = p10Label(isHindi, "नई श्रेणी जोड़ें", "Add new category"),
+                            singleLine = true
+                        )
+                    }
+                    GlassButton(
+                        text = p10Label(isHindi, "जोड़ें", "Add"),
+                        onClick = {
+                            val clean = newCategoryText.trim()
+                            if (clean.isNotEmpty() && expenseCats.none { it.equals(clean, ignoreCase = true) }) {
+                                expenseCats = expenseCats + clean
+                                newCategoryText = ""
+                            }
+                        },
+                        variant = GlassButtonVariant.Secondary
+                    )
+                }
+
+                GlassButton(
+                    text = p10Label(isHindi, "सेटिंग सेव करें", "Save Cash Book Settings"),
+                    onClick = {
+                        onSaveSettings(
+                            expenseCats,
+                            settings.otherIncomeCategories,
+                            limitText.toIntOrNull() ?: settings.expenseApprovalLimitRs,
+                            defaultOpeningText.toIntOrNull() ?: settings.defaultOpeningBalanceRs
+                        )
+                    },
+                    variant = GlassButtonVariant.Primary,
+                    leadingIcon = Icons.Default.Save,
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .testTag("cashbook_save_settings_button")
+                )
+            }
         }
-        Spacer(modifier = Modifier.height(24.dp))
+        Spacer(modifier = Modifier.height(spacing.xl))
     }
 }
 
@@ -1489,6 +1683,9 @@ private fun CashBookAddEditEntryDialog(
 ) {
     val context = LocalContext.current
     val scope = rememberCoroutineScope()
+    val colors = AppTheme.colors
+    val spacing = AppTheme.spacing
+    val radii = AppTheme.radii
     val categories = if (entryType == CashBookEntryType.EXPENSE) settings.expenseCategories else settings.otherIncomeCategories
 
     var selectedCategory by remember { mutableStateOf(editingEntry?.category ?: categories.firstOrNull().orEmpty()) }
@@ -1508,7 +1705,6 @@ private fun CashBookAddEditEntryDialog(
         settings.expenseApprovalLimitRs > 0 &&
         amountInt > settings.expenseApprovalLimitRs
 
-    // Zero-permission Android Photo Picker for optional bill photo
     val photoPickerLauncher = rememberLauncherForActivityResult(
         contract = ActivityResultContracts.PickVisualMedia()
     ) { uri ->
@@ -1526,241 +1722,253 @@ private fun CashBookAddEditEntryDialog(
         }
     }
 
-    AlertDialog(
+    val dialogTitle = when {
+        editingEntry != null -> p10Label(isHindi, "एंट्री संपादित करें", "Edit Cash Book Entry")
+        entryType == CashBookEntryType.EXPENSE -> p10Label(isHindi, "नया खर्च जोड़ें ($dateIso)", "Add Expense ($dateIso)")
+        else -> p10Label(isHindi, "अन्य आय जोड़ें ($dateIso)", "Add Other Income ($dateIso)")
+    }
+
+    GlassDialog(
         onDismissRequest = onDismiss,
-        title = {
-            Text(
-                text = when {
-                    editingEntry != null -> p10Label(isHindi, "एंट्री संपादित करें", "Edit Cash Book Entry")
-                    entryType == CashBookEntryType.EXPENSE -> p10Label(isHindi, "नया खर्च जोड़ें ($dateIso)", "Add Expense ($dateIso)")
-                    else -> p10Label(isHindi, "अन्य आय जोड़ें ($dateIso)", "Add Other Income ($dateIso)")
-                },
-                fontWeight = FontWeight.Bold
-            )
-        },
-        text = {
-            Column(
-                modifier = Modifier.verticalScroll(rememberScrollState()),
-                verticalArrangement = Arrangement.spacedBy(10.dp)
-            ) {
-                Text(
-                    text = p10Label(isHindi, "श्रेणी चुनें (Category)", "Select Category"),
-                    style = MaterialTheme.typography.labelLarge,
-                    fontWeight = FontWeight.SemiBold
-                )
-                FlowRow(horizontalArrangement = Arrangement.spacedBy(6.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {
-                    categories.forEach { cat ->
-                        FilterChip(
-                            selected = selectedCategory == cat,
-                            onClick = {
-                                selectedCategory = cat
-                                errorMsg = null
-                            },
-                            label = { Text(cat) },
-                            modifier = Modifier.heightIn(min = 48.dp)
-                        )
-                    }
+        title = dialogTitle,
+        icon = AppIcons.CashBook,
+        confirmLabel = p10Label(isHindi, "सेव करें", "Save"),
+        onConfirm = {
+            val amt = amountText.toIntOrNull() ?: 0
+            if (editingEntry == null) {
+                onSaveNew(
+                    selectedCategory, amt, selectedMode, noteText, billPhotoBase64,
+                    selectedAdminUid, selectedAdminName, approvalNote
+                ) { ok, err ->
+                    if (ok) onDismiss() else errorMsg = err
                 }
-
-                OutlinedTextField(
-                    value = amountText,
-                    onValueChange = {
-                        amountText = it.filter(Char::isDigit)
+            } else {
+                onSaveEdit(
+                    editingEntry, selectedCategory, amt, selectedMode, noteText, billPhotoBase64,
+                    editReasonText, selectedAdminUid, selectedAdminName, approvalNote
+                ) { ok, err ->
+                    if (ok) onDismiss() else errorMsg = err
+                }
+            }
+        },
+        dismissLabel = p10Label(isHindi, "रद्द", "Cancel"),
+        confirmTestTag = "cashbook_entry_save_button"
+    ) {
+        Text(
+            text = p10Label(isHindi, "श्रेणी चुनें (Category)", "Select Category"),
+            style = MaterialTheme.typography.labelLarge,
+            fontWeight = FontWeight.SemiBold,
+            color = colors.textPrimary
+        )
+        FlowRow(
+            horizontalArrangement = Arrangement.spacedBy(spacing.xs),
+            verticalArrangement = Arrangement.spacedBy(spacing.xs)
+        ) {
+            categories.forEach { cat ->
+                GlassChip(
+                    label = cat,
+                    selected = selectedCategory == cat,
+                    onClick = {
+                        selectedCategory = cat
                         errorMsg = null
-                    },
-                    label = { Text(p10Label(isHindi, "राशि (₹)", "Amount (₹)")) },
-                    keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number),
-                    singleLine = true,
-                    modifier = Modifier
-                        .fillMaxWidth()
-                        .testTag("cashbook_entry_amount_input")
+                    }
                 )
-
-                Text(
-                    text = p10Label(isHindi, "भुगतान माध्यम (Mode)", "Payment Mode"),
-                    style = MaterialTheme.typography.labelLarge,
-                    fontWeight = FontWeight.SemiBold
-                )
-                FlowRow(horizontalArrangement = Arrangement.spacedBy(6.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {
-                    PaymentMode.entries.forEach { mode ->
-                        FilterChip(
-                            selected = selectedMode == mode,
-                            onClick = { selectedMode = mode },
-                            label = { Text(mode.label) },
-                            modifier = Modifier.heightIn(min = 48.dp)
-                        )
-                    }
-                }
-
-                OutlinedTextField(
-                    value = noteText,
-                    onValueChange = { noteText = it },
-                    label = { Text(p10Label(isHindi, "विवरण / नोट (वैकल्पिक)", "Note / Bill details (optional)")) },
-                    modifier = Modifier
-                        .fillMaxWidth()
-                        .testTag("cashbook_entry_note_input")
-                )
-
-                // Optional Bill Photo (Android Photo Picker - zero storage permissions)
-                Row(
-                    modifier = Modifier.fillMaxWidth(),
-                    verticalAlignment = Alignment.CenterVertically,
-                    horizontalArrangement = Arrangement.spacedBy(8.dp)
-                ) {
-                    OutlinedButton(
-                        onClick = {
-                            photoPickerLauncher.launch(
-                                PickVisualMediaRequest(ActivityResultContracts.PickVisualMedia.ImageOnly)
-                            )
-                        },
-                        modifier = Modifier
-                            .weight(1f)
-                            .heightIn(min = 48.dp)
-                            .testTag("cashbook_pick_bill_photo_button")
-                    ) {
-                        Icon(Icons.Default.CameraAlt, contentDescription = null, modifier = Modifier.size(18.dp))
-                        Spacer(modifier = Modifier.width(6.dp))
-                        Text(
-                            if (billPhotoBase64.isBlank()) {
-                                p10Label(isHindi, "बिल फोटो जोड़ें (वैकल्पिक)", "Attach Bill Photo (optional)")
-                            } else {
-                                p10Label(isHindi, "बिल फोटो बदलें ✓", "Bill Photo Attached ✓")
-                            }
-                        )
-                    }
-                    if (billPhotoBase64.isNotBlank()) {
-                        IconButton(onClick = { billPhotoBase64 = "" }) {
-                            Icon(Icons.Default.Close, contentDescription = "Remove bill photo")
-                        }
-                    }
-                }
-
-                // Large Expense Admin Approval section
-                if (needsApproval) {
-                    Surface(
-                        color = Color(0xFFFFF8E1),
-                        shape = RoundedCornerShape(10.dp),
-                        modifier = Modifier
-                            .fillMaxWidth()
-                            .border(1.dp, Color(0xFFFFB300), RoundedCornerShape(10.dp))
-                    ) {
-                        Column(modifier = Modifier.padding(10.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
-                            Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(6.dp)) {
-                                Icon(Icons.Default.WarningAmber, contentDescription = null, tint = Color(0xFFE65100))
-                                Text(
-                                    text = p10Label(
-                                        isHindi,
-                                        "₹${settings.expenseApprovalLimitRs} से अधिक खर्च के लिए एडमिन स्वीकृति आवश्यक है।",
-                                        "Expenses above ₹${settings.expenseApprovalLimitRs} require Admin approval."
-                                    ),
-                                    style = MaterialTheme.typography.bodySmall,
-                                    fontWeight = FontWeight.Bold,
-                                    color = Color(0xFFE65100)
-                                )
-                            }
-                            FlowRow(horizontalArrangement = Arrangement.spacedBy(6.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {
-                                activeAdmins.forEach { admin ->
-                                    val label = admin.name.ifBlank { admin.email }
-                                    FilterChip(
-                                        selected = selectedAdminUid == admin.uid,
-                                        onClick = {
-                                            selectedAdminUid = admin.uid
-                                            selectedAdminName = label
-                                            errorMsg = null
-                                        },
-                                        label = { Text(label) },
-                                        modifier = Modifier.heightIn(min = 48.dp)
-                                    )
-                                }
-                            }
-                            OutlinedTextField(
-                                value = approvalNote,
-                                onValueChange = { approvalNote = it },
-                                label = { Text(p10Label(isHindi, "स्वीकृति टिप्पणी", "Approval note (e.g. Approved on phone)")) },
-                                singleLine = true,
-                                modifier = Modifier.fillMaxWidth()
-                            )
-                        }
-                    }
-                }
-
-                // Mandatory Edit Reason when editing existing entry
-                if (editingEntry != null) {
-                    OutlinedTextField(
-                        value = editReasonText,
-                        onValueChange = {
-                            editReasonText = it
-                            errorMsg = null
-                        },
-                        label = { Text(p10Label(isHindi, "बदलाव का कारण (अनिवार्य)", "Reason for editing (required)")) },
-                        modifier = Modifier
-                            .fillMaxWidth()
-                            .testTag("cashbook_edit_reason_input")
-                    )
-                }
-
-                if (errorMsg != null) {
-                    Text(errorMsg!!, color = MaterialTheme.colorScheme.error, style = MaterialTheme.typography.bodySmall)
-                }
-            }
-        },
-        confirmButton = {
-            Button(
-                onClick = {
-                    val amt = amountText.toIntOrNull() ?: 0
-                    if (editingEntry == null) {
-                        onSaveNew(
-                            selectedCategory, amt, selectedMode, noteText, billPhotoBase64,
-                            selectedAdminUid, selectedAdminName, approvalNote
-                        ) { ok, err ->
-                            if (ok) onDismiss() else errorMsg = err
-                        }
-                    } else {
-                        onSaveEdit(
-                            editingEntry, selectedCategory, amt, selectedMode, noteText, billPhotoBase64,
-                            editReasonText, selectedAdminUid, selectedAdminName, approvalNote
-                        ) { ok, err ->
-                            if (ok) onDismiss() else errorMsg = err
-                        }
-                    }
-                },
-                modifier = Modifier
-                    .heightIn(min = 48.dp)
-                    .testTag("cashbook_entry_save_button")
-            ) {
-                Text(p10Label(isHindi, "सेव करें", "Save"), fontWeight = FontWeight.Bold)
-            }
-        },
-        dismissButton = {
-            TextButton(onClick = onDismiss, modifier = Modifier.heightIn(min = 48.dp)) {
-                Text(p10Label(isHindi, "रद्द", "Cancel"))
             }
         }
-    )
+
+        GlassTextField(
+            value = amountText,
+            onValueChange = {
+                amountText = it.filter(Char::isDigit)
+                errorMsg = null
+            },
+            label = p10Label(isHindi, "राशि (₹)", "Amount (₹)"),
+            keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number),
+            singleLine = true,
+            modifier = Modifier.testTag("cashbook_entry_amount_input")
+        )
+
+        Text(
+            text = p10Label(isHindi, "भुगतान माध्यम (Mode)", "Payment Mode"),
+            style = MaterialTheme.typography.labelLarge,
+            fontWeight = FontWeight.SemiBold,
+            color = colors.textPrimary
+        )
+        FlowRow(
+            horizontalArrangement = Arrangement.spacedBy(spacing.xs),
+            verticalArrangement = Arrangement.spacedBy(spacing.xs)
+        ) {
+            PaymentMode.entries.forEach { mode ->
+                GlassChip(
+                    label = mode.label,
+                    selected = selectedMode == mode,
+                    onClick = { selectedMode = mode }
+                )
+            }
+        }
+
+        GlassTextField(
+            value = noteText,
+            onValueChange = { noteText = it },
+            label = p10Label(isHindi, "विवरण / नोट (वैकल्पिक)", "Note / Bill details (optional)"),
+            singleLine = false,
+            maxLines = 3,
+            modifier = Modifier.testTag("cashbook_entry_note_input")
+        )
+
+        Row(
+            modifier = Modifier.fillMaxWidth(),
+            verticalAlignment = Alignment.CenterVertically,
+            horizontalArrangement = Arrangement.spacedBy(spacing.sm)
+        ) {
+            GlassButton(
+                text = if (billPhotoBase64.isBlank()) {
+                    p10Label(isHindi, "बिल फोटो जोड़ें (वैकल्पिक)", "Attach Bill Photo (optional)")
+                } else {
+                    p10Label(isHindi, "बिल फोटो बदलें ✓", "Bill Photo Attached ✓")
+                },
+                onClick = {
+                    photoPickerLauncher.launch(
+                        PickVisualMediaRequest(ActivityResultContracts.PickVisualMedia.ImageOnly)
+                    )
+                },
+                variant = GlassButtonVariant.Secondary,
+                leadingIcon = Icons.Default.CameraAlt,
+                modifier = Modifier
+                    .weight(1f)
+                    .testTag("cashbook_pick_bill_photo_button")
+            )
+            if (billPhotoBase64.isNotBlank()) {
+                IconButton(
+                    onClick = { billPhotoBase64 = "" },
+                    modifier = Modifier.size(48.dp)
+                ) {
+                    Icon(Icons.Default.Close, contentDescription = "Remove bill photo")
+                }
+            }
+        }
+
+        if (needsApproval) {
+            GlassSurface(
+                shape = RoundedCornerShape(radii.md),
+                intensity = GlassIntensity.Regular,
+                tintOverride = colors.warningMoneyDueContainer,
+                borderOverride = BorderStroke(1.dp, colors.warningMoneyDue.copy(alpha = 0.55f)),
+                modifier = Modifier.fillMaxWidth()
+            ) {
+                Column(
+                    modifier = Modifier.padding(spacing.sm),
+                    verticalArrangement = Arrangement.spacedBy(spacing.xs)
+                ) {
+                    Row(
+                        verticalAlignment = Alignment.CenterVertically,
+                        horizontalArrangement = Arrangement.spacedBy(spacing.xs)
+                    ) {
+                        Icon(Icons.Default.WarningAmber, contentDescription = null, tint = colors.warningMoneyDue)
+                        Text(
+                            text = p10Label(
+                                isHindi,
+                                "₹${settings.expenseApprovalLimitRs} से अधिक खर्च के लिए एडमिन स्वीकृति आवश्यक है।",
+                                "Expenses above ₹${settings.expenseApprovalLimitRs} require Admin approval."
+                            ),
+                            style = MaterialTheme.typography.bodySmall,
+                            fontWeight = FontWeight.Bold,
+                            color = colors.warningMoneyDue
+                        )
+                    }
+                    FlowRow(
+                        horizontalArrangement = Arrangement.spacedBy(spacing.xs),
+                        verticalArrangement = Arrangement.spacedBy(spacing.xs)
+                    ) {
+                        activeAdmins.forEach { admin ->
+                            val label = admin.name.ifBlank { admin.email }
+                            FilterChip(
+                                selected = selectedAdminUid == admin.uid,
+                                onClick = {
+                                    selectedAdminUid = admin.uid
+                                    selectedAdminName = label
+                                    errorMsg = null
+                                },
+                                label = { Text(label, maxLines = 1, overflow = TextOverflow.Ellipsis) },
+                                modifier = Modifier.heightIn(min = 48.dp)
+                            )
+                        }
+                    }
+                    GlassTextField(
+                        value = approvalNote,
+                        onValueChange = { approvalNote = it },
+                        label = p10Label(isHindi, "स्वीकृति टिप्पणी", "Approval note (e.g. Approved on phone)"),
+                        singleLine = true
+                    )
+                }
+            }
+        }
+
+        if (editingEntry != null) {
+            GlassTextField(
+                value = editReasonText,
+                onValueChange = {
+                    editReasonText = it
+                    errorMsg = null
+                },
+                label = p10Label(isHindi, "बदलाव का कारण (अनिवार्य)", "Reason for editing (required)"),
+                singleLine = false,
+                maxLines = 2,
+                modifier = Modifier.testTag("cashbook_edit_reason_input")
+            )
+        }
+
+        if (errorMsg != null) {
+            Text(
+                text = errorMsg!!,
+                color = colors.negativeAmount,
+                style = MaterialTheme.typography.bodySmall,
+                fontWeight = FontWeight.SemiBold
+            )
+        }
+    }
 }
 
 @Composable
 private fun CashBookAuditRow(log: CashBookAuditLogRecord, deletedUserUids: Set<String> = emptySet()) {
+    val colors = AppTheme.colors
+    val spacing = AppTheme.spacing
+    val radii = AppTheme.radii
     val actorLabel = com.example.domain.AuthorDisplayHelper.resolveAuthorName(
         authorUid = log.actorUid,
         storedName = log.actorName,
         deletedUserUids = deletedUserUids
     )
-    Surface(
-        color = MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.6f),
-        shape = RoundedCornerShape(8.dp),
+    GlassSurface(
+        shape = RoundedCornerShape(radii.sm),
+        intensity = GlassIntensity.Subtle,
         modifier = Modifier.fillMaxWidth()
     ) {
-        Column(modifier = Modifier.padding(10.dp), verticalArrangement = Arrangement.spacedBy(2.dp)) {
-            Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
-                Text(log.action, style = MaterialTheme.typography.labelSmall, fontWeight = FontWeight.Bold, color = MaterialTheme.colorScheme.primary)
-                Text(log.dateIso, style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+        Column(
+            modifier = Modifier.padding(spacing.sm),
+            verticalArrangement = Arrangement.spacedBy(2.dp)
+        ) {
+            Row(
+                modifier = Modifier.fillMaxWidth(),
+                horizontalArrangement = Arrangement.SpaceBetween
+            ) {
+                Text(
+                    text = log.action,
+                    style = MaterialTheme.typography.labelSmall,
+                    fontWeight = FontWeight.Bold,
+                    color = colors.primaryAccent
+                )
+                Text(
+                    text = log.dateIso,
+                    style = MaterialTheme.typography.labelSmall,
+                    color = colors.textSecondary
+                )
             }
-            Text(log.summary, style = MaterialTheme.typography.bodySmall)
+            Text(log.summary, style = MaterialTheme.typography.bodySmall, color = colors.textPrimary)
             if (log.reason.isNotBlank()) {
                 Text("Reason: ${log.reason}", style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.tertiary)
             }
-            Text("By: $actorLabel", style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+            Text("By: $actorLabel", style = MaterialTheme.typography.labelSmall, color = colors.textSecondary)
         }
     }
 }

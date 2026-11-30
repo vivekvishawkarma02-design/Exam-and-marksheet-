@@ -70,6 +70,8 @@ fun GlassTopBar(
     navigationContentDescription: String = "Back",
     onNavigationClick: (() -> Unit)? = null,
     applyStatusBarInsets: Boolean = true,
+    backTestTag: String = "glass_top_bar_nav_button",
+    titleTestTag: String = "glass_top_bar_title",
     adaptiveActions: List<AdaptiveActionItem> = emptyList(),
     collapseActionsToOverflowWhenTight: Boolean = false,
     actions: @Composable RowScope.() -> Unit = {}
@@ -108,7 +110,7 @@ fun GlassTopBar(
                             modifier = Modifier
                                 .minimumInteractiveComponentSize()
                                 .size(48.dp)
-                                .testTag("glass_top_bar_nav_button")
+                                .testTag(backTestTag)
                         ) {
                             Icon(
                                 imageVector = navigationIcon,
@@ -133,7 +135,7 @@ fun GlassTopBar(
                             maxLines = 2,
                             modifier = Modifier
                                 .fillMaxWidth()
-                                .testTag("glass_top_bar_title")
+                                .testTag(titleTestTag)
                         )
                         if (!subtitle.isNullOrBlank()) {
                             Text(

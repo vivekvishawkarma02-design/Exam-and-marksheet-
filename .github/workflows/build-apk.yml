@@ -89,18 +89,8 @@ jobs:
             echo "Decoding fixed debug keystore from ${BASE64_PATH} to ${KEYSTORE_PATH}; skipping generation."
             tr -d '\r\n' < "${BASE64_PATH}" | base64 -d > "${KEYSTORE_PATH}"
           else
-            KEYSTORE_SOURCE="fallback temporary debug keystore"
-            echo "::warning::Neither ${KEYSTORE_PATH} nor ${BASE64_PATH} found; generating fallback temporary debug keystore."
-            "${KEYTOOL_BIN}" -genkeypair -v \
-              -keystore "${KEYSTORE_PATH}" \
-              -storepass android \
-              -alias androiddebugkey \
-              -keypass android \
-              -dname "CN=Android Debug,O=Android,C=US" \
-              -keyalg RSA \
-              -keysize 2048 \
-              -validity 10950 \
-              >/dev/null 2>&1
+            echo "::error::Neither ${KEYSTORE_PATH} nor ${BASE64_PATH} was found (or both are empty). Refusing to generate a temporary debug keystore because that changes the APK signing certificate and breaks app updates and Firebase Google Sign-In. Commit ${BASE64_PATH} generated from the fixed debug.keystore and re-run."
+            exit 1
           fi
 
           if [[ ! -f "${KEYSTORE_PATH}" || ! -s "${KEYSTORE_PATH}" ]]; then

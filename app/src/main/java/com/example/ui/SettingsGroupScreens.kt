@@ -215,6 +215,7 @@ fun SettingsGroupDetailScreen(
                     )
                     SettingsGroupId.MEMBERS_PERMISSIONS -> SettingsMembersPermissionsGroupContent(
                         uiState = uiState,
+                        viewModel = viewModel,
                         onExecuteAction = onExecuteAction
                     )
                     SettingsGroupId.FEES_MONEY_TRANSPORT -> SettingsFeesMoneyTransportGroupContent(
@@ -1025,6 +1026,7 @@ private fun SettingsClassesSubjectsGroupContent(
 @Composable
 private fun SettingsMembersPermissionsGroupContent(
     uiState: SchoolUiState,
+    viewModel: SchoolViewModel? = null,
     onExecuteAction: (SettingsJumpAction) -> Unit
 ) {
     val hi = uiState.phase10HindiLabels
@@ -1035,9 +1037,9 @@ private fun SettingsMembersPermissionsGroupContent(
     SectionHeader(
         title = if (hi) "स्टाफ़ सदस्य, भूमिकाएँ व मॉड्यूल अनुमतियाँ" else "Staff Members, Roles & Module Permissions",
         subtitle = if (hi) {
-            "संगठन के सदस्यों, जॉइन अनुरोधों और प्रत्येक मॉड्यूल की View/Edit अनुमति प्रबंधित करें।"
+            "संगठन के सदस्यों, जॉइन अनुरोधों, सहेजी गई भूमिकाओं और प्रत्येक मॉड्यूल की View/Edit अनुमति प्रबंधित करें।"
         } else {
-            "Manage organisation members, pending join requests, and View/Edit permissions for every module."
+            "Manage organisation members, pending join requests, saved custom roles, and View/Edit permissions for every module."
         }
     )
 
@@ -1050,20 +1052,21 @@ private fun SettingsMembersPermissionsGroupContent(
         Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
             val activeCount = uiState.orgMembers.count { it.status == "active" }
             val pendingCount = uiState.pendingJoinRequestCount
+            val savedRolesCount = uiState.savedRoles.size
             Text(
                 text = if (hi) {
-                    "सक्रिय सदस्य: $activeCount • लंबित जॉइन अनुरोध: $pendingCount"
+                    "सक्रिय सदस्य: $activeCount • लंबित अनुरोध: $pendingCount • सहेजी भूमिकाएँ: $savedRolesCount"
                 } else {
-                    "Active members: $activeCount • Pending join requests: $pendingCount"
+                    "Active members: $activeCount • Pending requests: $pendingCount • Saved roles: $savedRolesCount"
                 },
                 style = MaterialTheme.typography.titleMedium,
                 fontWeight = FontWeight.Bold
             )
             Text(
                 text = if (hi) {
-                    "आपकी वर्तमान भूमिका: ${uiState.currentMember?.orgRole?.label ?: "Member"}"
+                    "आपकी वर्तमान भूमिका: ${uiState.currentMember?.displayRoleLabel ?: "Member"}"
                 } else {
-                    "Your current role: ${uiState.currentMember?.orgRole?.label ?: "Member"}"
+                    "Your current role: ${uiState.currentMember?.displayRoleLabel ?: "Member"}"
                 },
                 style = MaterialTheme.typography.bodySmall,
                 color = MaterialTheme.colorScheme.onSurfaceVariant
@@ -1076,6 +1079,37 @@ private fun SettingsMembersPermissionsGroupContent(
         uiState = uiState,
         onExecuteAction = onExecuteAction
     )
+
+    if (uiState.isAdmin || uiState.canView(AppModule.MEMBERS)) {
+        SectionHeader(
+            title = if (hi) "सहेजी गई कस्टम भूमिकाएँ (Saved Roles)" else "Saved Custom Roles",
+            subtitle = if (hi) {
+                "कस्टम भूमिकाएँ बनाएँ, नाम बदलें या संपादित करें। उपयोग में न होने पर ही हटाया जा सकता है।"
+            } else {
+                "Create, rename, or edit reusable custom roles. Roles can only be deleted when no active member uses them."
+            }
+        )
+        SavedRolesManagementSection(
+            savedRoles = uiState.savedRoles,
+            orgMembers = uiState.orgMembers,
+            actorIsOwner = uiState.isOwner,
+            actorIsAdmin = uiState.isAdmin,
+            onSaveRole = { roleId, name, perms, applyToMembers, onDone ->
+                val vm = viewModel
+                if (vm != null) {
+                    vm.saveSavedRole(
+                        roleId = roleId,
+                        name = name,
+                        permissions = perms,
+                        applyToExistingMembers = applyToMembers
+                    ) { ok, _ -> onDone(ok) }
+                } else {
+                    onDone(false)
+                }
+            },
+            onDeleteRole = { role -> viewModel?.deleteSavedRole(role) }
+        )
+    }
 }
 
 // =============================================================================

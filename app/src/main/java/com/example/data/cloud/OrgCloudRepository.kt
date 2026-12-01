@@ -338,10 +338,13 @@ class OrgCloudRepository(
         orgLookup: CloudOrgCodeLookup,
         displayName: String,
         message: String,
-        requestedRole: OrgRole
+        requestedRole: OrgRole = OrgRole.OTHER,
+        phone: String = ""
     ): Result<Unit> {
         val uid = auth.currentUser?.uid ?: return Result.failure(IllegalStateException("Not signed in"))
-        val safeRole = if (requestedRole in OrgRole.joinRequestRoles) requestedRole else OrgRole.TEACHER
+        val safeRole = if (requestedRole in OrgRole.joinRequestRoles) requestedRole else OrgRole.OTHER
+        val cleanPhone = phone.trim().take(40)
+        val cleanMessage = message.trim().take(400)
         val reqPath = "organisations/${orgLookup.orgId}/joinRequests/$uid"
         return try {
             requireOnline("send a join request")
@@ -355,7 +358,10 @@ class OrgCloudRepository(
                 orgName = orgLookup.name,
                 orgCode = orgLookup.code,
                 requestedRole = safeRole.name,
-                status = "pending"
+                status = "pending",
+                phone = cleanPhone,
+                message = cleanMessage,
+                rejectionReason = ""
             )
 
             val existingReq = reqRef.get().await()
@@ -365,9 +371,12 @@ class OrgCloudRepository(
                     reqRef,
                     mapOf(
                         "name" to displayName.trim().ifBlank { currentUserName() }.take(120),
-                        "message" to message.trim().take(400),
+                        "phone" to cleanPhone,
+                        "message" to cleanMessage,
                         "requestedRole" to safeRole.name,
                         "status" to "pending",
+                        "rejectionReason" to "",
+                        "reviewedByUid" to "",
                         "updatedAt" to FieldValue.serverTimestamp()
                     )
                 )
@@ -378,9 +387,11 @@ class OrgCloudRepository(
                         "uid" to uid,
                         "name" to displayName.trim().ifBlank { currentUserName() }.take(120),
                         "email" to currentUserEmail().take(160),
-                        "message" to message.trim().take(400),
+                        "phone" to cleanPhone,
+                        "message" to cleanMessage,
                         "requestedRole" to safeRole.name,
                         "status" to "pending",
+                        "rejectionReason" to "",
                         "createdAt" to FieldValue.serverTimestamp(),
                         "updatedAt" to FieldValue.serverTimestamp()
                     )
@@ -515,8 +526,20 @@ class OrgCloudRepository(
                     continue
                 }
                 val liveStatus = reqSnap.getString("status").orEmpty().ifBlank { "pending" }
-                if (liveStatus != req.status) changed = true
-                newPending.add(req.copy(status = liveStatus))
+                val liveReason = reqSnap.getString("rejectionReason").orEmpty()
+                val livePhone = reqSnap.getString("phone").orEmpty()
+                val liveMessage = reqSnap.getString("message").orEmpty()
+                if (liveStatus != req.status || liveReason != req.rejectionReason || livePhone != req.phone || liveMessage != req.message) {
+                    changed = true
+                }
+                newPending.add(
+                    req.copy(
+                        status = liveStatus,
+                        rejectionReason = liveReason,
+                        phone = livePhone,
+                        message = liveMessage
+                    )
+                )
             }
 
             if (changed) {
@@ -773,14 +796,34 @@ class OrgCloudRepository(
                         uid = doc.getString("uid").orEmpty().ifBlank { doc.id },
                         name = doc.getString("name").orEmpty(),
                         email = doc.getString("email").orEmpty(),
+                        phone = doc.getString("phone").orEmpty(),
                         message = doc.getString("message").orEmpty(),
-                        requestedRole = doc.getString("requestedRole").orEmpty().ifBlank { OrgRole.TEACHER.name },
+                        requestedRole = doc.getString("requestedRole").orEmpty().ifBlank { OrgRole.OTHER.name },
                         status = doc.getString("status").orEmpty().ifBlank { "pending" },
                         reviewedByUid = doc.getString("reviewedByUid"),
+                        rejectionReason = doc.getString("rejectionReason").orEmpty(),
                         createdAt = doc.getTimestamp("createdAt", DocumentSnapshot.ServerTimestampBehavior.ESTIMATE),
                         updatedAt = doc.getTimestamp("updatedAt", DocumentSnapshot.ServerTimestampBehavior.ESTIMATE)
                     )
                 }.sortedByDescending { it.createdAt?.toDate()?.time ?: 0L }
+            }
+
+    fun observeSavedRoles(orgId: String): Flow<List<CloudSavedRole>> =
+        db.collection("organisations").document(orgId)
+            .collection("savedRoles")
+            .snapshots()
+            .map { snap ->
+                snap.documents.map { doc ->
+                    CloudSavedRole(
+                        id = doc.id,
+                        name = doc.getString("name").orEmpty(),
+                        permissions = MemberPermissions.fromMap(doc.get("permissions") as? Map<*, *>).toFirestoreMap(),
+                        createdByUid = doc.getString("createdByUid").orEmpty(),
+                        updatedByUid = doc.getString("updatedByUid").orEmpty(),
+                        createdAt = doc.getTimestamp("createdAt", DocumentSnapshot.ServerTimestampBehavior.ESTIMATE),
+                        updatedAt = doc.getTimestamp("updatedAt", DocumentSnapshot.ServerTimestampBehavior.ESTIMATE)
+                    )
+                }.sortedBy { it.name.lowercase() }
             }
 
     fun observeInviteCodes(orgId: String): Flow<List<CloudInviteCode>> =
@@ -845,6 +888,8 @@ class OrgCloudRepository(
         requestedSubjects = (doc.get("requestedSubjects") as? List<*>)?.mapNotNull { it as? String } ?: emptyList(),
         requestedClasses = (doc.get("requestedClasses") as? List<*>)?.mapNotNull { it as? String } ?: emptyList(),
         assignedClassSubjects = (doc.get("assignedClassSubjects") as? List<*>)?.mapNotNull { it as? String } ?: emptyList(),
+        customRoleName = doc.getString("customRoleName").orEmpty(),
+        savedRoleId = doc.getString("savedRoleId").orEmpty(),
         inviteCodeUsed = doc.getString("inviteCodeUsed"),
         adFreeUntil = doc.getTimestamp("adFreeUntil", DocumentSnapshot.ServerTimestampBehavior.ESTIMATE),
         adsWatchedWindow = CloudAdsWatchedWindow.fromMap(doc.get("adsWatchedWindow") as? Map<*, *>),
@@ -1025,42 +1070,48 @@ class OrgCloudRepository(
         assignedRole: OrgRole,
         allSchools: Boolean,
         allowedSchoolIds: List<String>,
-        permissions: MemberPermissions
+        permissions: MemberPermissions,
+        customRoleName: String = "",
+        savedRoleId: String = ""
     ): Result<Unit> {
         val actorUid = auth.currentUser?.uid ?: return Result.failure(IllegalStateException("Not signed in"))
         val safeRole = if (assignedRole == OrgRole.OWNER) OrgRole.ADMIN else assignedRole
+        val cleanCustomRole = customRoleName.trim().take(60)
+        val cleanSavedRoleId = savedRoleId.trim().take(128)
+        val roleDisplay = com.example.domain.OrgMemberRoleDisplay.resolveBadgeLabel(safeRole, cleanCustomRole)
         val path = "organisations/$orgId/members/${request.uid}"
         return try {
             requireOnline("approve a join request")
             val orgRef = db.collection("organisations").document(orgId)
             val batch = db.batch()
-            batch.set(
-                orgRef.collection("members").document(request.uid),
-                mapOf(
-                    "uid" to request.uid,
-                    "name" to request.name.ifBlank { "Member" }.take(120),
-                    "email" to request.email.take(160),
-                    "mobile" to "",
-                    "role" to safeRole.name,
-                    "status" to MemberStatus.ACTIVE.wireValue,
-                    "allSchools" to (allSchools || safeRole == OrgRole.ADMIN),
-                    "schools" to if (allSchools || safeRole == OrgRole.ADMIN) emptyList() else allowedSchoolIds.take(50),
-                    "permissions" to permissions.toFirestoreMap(),
-                    "teacherProfileCompleted" to (safeRole != OrgRole.TEACHER),
-                    "teacherPhotoBase64" to "",
-                    "requestedSubjects" to emptyList<String>(),
-                    "requestedClasses" to emptyList<String>(),
-                    "assignedClassSubjects" to emptyList<String>(),
-                    "lastActiveAt" to FieldValue.serverTimestamp(),
-                    "createdAt" to FieldValue.serverTimestamp(),
-                    "updatedAt" to FieldValue.serverTimestamp()
-                )
+            val memberData = linkedMapOf<String, Any>(
+                "uid" to request.uid,
+                "name" to request.name.ifBlank { "Member" }.take(120),
+                "email" to request.email.take(160),
+                "mobile" to request.phone.trim().take(40),
+                "role" to safeRole.name,
+                "status" to MemberStatus.ACTIVE.wireValue,
+                "allSchools" to (allSchools || safeRole == OrgRole.ADMIN),
+                "schools" to if (allSchools || safeRole == OrgRole.ADMIN) emptyList<String>() else allowedSchoolIds.take(50),
+                "permissions" to permissions.toFirestoreMap(),
+                "teacherProfileCompleted" to (safeRole != OrgRole.TEACHER),
+                "teacherPhotoBase64" to "",
+                "requestedSubjects" to emptyList<String>(),
+                "requestedClasses" to emptyList<String>(),
+                "assignedClassSubjects" to emptyList<String>(),
+                "customRoleName" to cleanCustomRole,
+                "savedRoleId" to cleanSavedRoleId,
+                "lastActiveAt" to FieldValue.serverTimestamp(),
+                "createdAt" to FieldValue.serverTimestamp(),
+                "updatedAt" to FieldValue.serverTimestamp()
             )
+            batch.set(orgRef.collection("members").document(request.uid), memberData)
             batch.update(
                 orgRef.collection("joinRequests").document(request.uid),
                 mapOf(
                     "status" to "approved",
                     "reviewedByUid" to actorUid,
+                    "rejectionReason" to "",
                     "updatedAt" to FieldValue.serverTimestamp()
                 )
             )
@@ -1070,7 +1121,7 @@ class OrgCloudRepository(
                 action = "MEMBER_APPROVED",
                 targetType = "member",
                 targetId = request.uid,
-                summary = "Approved ${request.name} as ${safeRole.label}"
+                summary = "Approved ${request.name} as $roleDisplay".take(290)
             )
             Result.success(Unit)
         } catch (e: CancellationException) {
@@ -1081,8 +1132,13 @@ class OrgCloudRepository(
         }
     }
 
-    suspend fun rejectJoinRequest(orgId: String, request: CloudJoinRequest): Result<Unit> {
+    suspend fun rejectJoinRequest(
+        orgId: String,
+        request: CloudJoinRequest,
+        reason: String = ""
+    ): Result<Unit> {
         val actorUid = auth.currentUser?.uid ?: return Result.failure(IllegalStateException("Not signed in"))
+        val cleanReason = reason.trim().take(300)
         val path = "organisations/$orgId/joinRequests/${request.uid}"
         return try {
             requireOnline("reject a join request")
@@ -1092,15 +1148,21 @@ class OrgCloudRepository(
                     mapOf(
                         "status" to "rejected",
                         "reviewedByUid" to actorUid,
+                        "rejectionReason" to cleanReason,
                         "updatedAt" to FieldValue.serverTimestamp()
                     )
                 ).await()
+            val summary = if (cleanReason.isNotBlank()) {
+                "Rejected join request from ${request.name}: $cleanReason"
+            } else {
+                "Rejected join request from ${request.name}"
+            }
             logAudit(
                 orgId = orgId,
                 action = "REQUEST_REJECTED",
                 targetType = "member",
                 targetId = request.uid,
-                summary = "Rejected join request from ${request.name}"
+                summary = summary.take(290)
             )
             Result.success(Unit)
         } catch (e: CancellationException) {
@@ -1118,7 +1180,10 @@ class OrgCloudRepository(
         allSchools: Boolean,
         allowedSchoolIds: List<String>,
         permissions: MemberPermissions,
-        assignedClassSubjects: List<String> = targetMember.assignedClassSubjects
+        assignedClassSubjects: List<String> = targetMember.assignedClassSubjects,
+        customRoleName: String = targetMember.customRoleName,
+        savedRoleId: String = targetMember.savedRoleId,
+        auditSummaryOverride: String? = null
     ): Result<Unit> {
         val path = "organisations/$orgId/members/${targetMember.uid}"
         return try {
@@ -1126,30 +1191,170 @@ class OrgCloudRepository(
             requireOnline("update member access")
             val safeRole = if (newRole == OrgRole.OWNER) OrgRole.ADMIN else newRole
             val effectiveAllSchools = allSchools || safeRole == OrgRole.ADMIN
+            val cleanCustomRole = customRoleName.trim().take(60)
+            val cleanSavedRoleId = savedRoleId.trim().take(128)
+            val roleDisplay = com.example.domain.OrgMemberRoleDisplay.resolveBadgeLabel(safeRole, cleanCustomRole)
             db.collection("organisations").document(orgId)
                 .collection("members").document(targetMember.uid)
                 .update(
                     mapOf(
                         "role" to safeRole.name,
                         "allSchools" to effectiveAllSchools,
-                        "schools" to if (effectiveAllSchools) emptyList() else allowedSchoolIds.take(50),
+                        "schools" to if (effectiveAllSchools) emptyList<String>() else allowedSchoolIds.take(50),
                         "permissions" to permissions.toFirestoreMap(),
                         "assignedClassSubjects" to assignedClassSubjects.take(100),
+                        "customRoleName" to cleanCustomRole,
+                        "savedRoleId" to cleanSavedRoleId,
                         "updatedAt" to FieldValue.serverTimestamp()
                     )
                 ).await()
+            val summary = (auditSummaryOverride?.takeIf { it.isNotBlank() }
+                ?: "Updated ${targetMember.name} to $roleDisplay (schools: ${if (effectiveAllSchools) "All" else allowedSchoolIds.size})")
+                .take(290)
             logAudit(
                 orgId = orgId,
                 action = "ACCESS_UPDATED",
                 targetType = "access",
                 targetId = targetMember.uid,
-                summary = "Updated ${targetMember.name} to ${safeRole.label} (schools: ${if (effectiveAllSchools) "All" else allowedSchoolIds.size})"
+                summary = summary
             )
             Result.success(Unit)
         } catch (e: CancellationException) {
             throw e
         } catch (e: Exception) {
             handleFirestoreError(e, OperationType.UPDATE, path)
+            Result.failure(e)
+        }
+    }
+
+    suspend fun saveSavedRole(
+        orgId: String,
+        roleId: String?,
+        name: String,
+        permissions: MemberPermissions
+    ): Result<String> {
+        val actorUid = auth.currentUser?.uid ?: return Result.failure(IllegalStateException("Not signed in"))
+        val cleanName = name.trim().take(60)
+        val colRef = db.collection("organisations").document(orgId).collection("savedRoles")
+        val isCreate = roleId.isNullOrBlank()
+        val docRef = if (isCreate) colRef.document() else colRef.document(roleId!!)
+        val path = "organisations/$orgId/savedRoles/${docRef.id}"
+        return try {
+            requireOnline("save a custom role")
+            if (isCreate) {
+                docRef.set(
+                    mapOf(
+                        "name" to cleanName,
+                        "permissions" to permissions.toFirestoreMap(),
+                        "createdByUid" to actorUid,
+                        "updatedByUid" to actorUid,
+                        "createdAt" to FieldValue.serverTimestamp(),
+                        "updatedAt" to FieldValue.serverTimestamp()
+                    )
+                ).await()
+                logAudit(
+                    orgId = orgId,
+                    action = "SAVED_ROLE_CREATED",
+                    targetType = "savedRole",
+                    targetId = docRef.id,
+                    summary = "Created saved role '$cleanName'".take(290)
+                )
+            } else {
+                docRef.update(
+                    mapOf(
+                        "name" to cleanName,
+                        "permissions" to permissions.toFirestoreMap(),
+                        "updatedByUid" to actorUid,
+                        "updatedAt" to FieldValue.serverTimestamp()
+                    )
+                ).await()
+                logAudit(
+                    orgId = orgId,
+                    action = "SAVED_ROLE_UPDATED",
+                    targetType = "savedRole",
+                    targetId = docRef.id,
+                    summary = "Updated saved role '$cleanName'".take(290)
+                )
+            }
+            Result.success(docRef.id)
+        } catch (e: CancellationException) {
+            throw e
+        } catch (e: Exception) {
+            handleFirestoreError(e, if (isCreate) OperationType.WRITE else OperationType.UPDATE, path)
+            Result.failure(e)
+        }
+    }
+
+    suspend fun applySavedRoleToMembers(
+        orgId: String,
+        roleId: String,
+        newName: String,
+        permissions: MemberPermissions,
+        targetMembers: List<CloudMember>
+    ): Result<Int> {
+        val eligible = targetMembers.filter {
+            it.status == MemberStatus.ACTIVE.wireValue &&
+                it.orgRole != OrgRole.OWNER &&
+                it.savedRoleId == roleId
+        }
+        if (eligible.isEmpty()) return Result.success(0)
+        val cleanName = newName.trim().take(60)
+        val path = "organisations/$orgId/members"
+        return try {
+            requireUid()
+            requireOnline("apply saved role changes to members")
+            val membersCol = db.collection("organisations").document(orgId).collection("members")
+            val permMap = permissions.toFirestoreMap()
+            eligible.chunked(400).forEach { chunk ->
+                val batch = db.batch()
+                chunk.forEach { member ->
+                    batch.update(
+                        membersCol.document(member.uid),
+                        mapOf(
+                            "customRoleName" to cleanName,
+                            "permissions" to permMap,
+                            "updatedAt" to FieldValue.serverTimestamp()
+                        )
+                    )
+                }
+                batch.commit().await()
+            }
+            logAudit(
+                orgId = orgId,
+                action = "SAVED_ROLE_APPLIED",
+                targetType = "savedRole",
+                targetId = roleId,
+                summary = "Applied saved role '$cleanName' changes to ${eligible.size} member(s)".take(290)
+            )
+            Result.success(eligible.size)
+        } catch (e: CancellationException) {
+            throw e
+        } catch (e: Exception) {
+            handleFirestoreError(e, OperationType.UPDATE, path)
+            Result.failure(e)
+        }
+    }
+
+    suspend fun deleteSavedRole(orgId: String, role: CloudSavedRole): Result<Unit> {
+        val path = "organisations/$orgId/savedRoles/${role.id}"
+        return try {
+            requireUid()
+            requireOnline("delete a saved role")
+            db.collection("organisations").document(orgId)
+                .collection("savedRoles").document(role.id)
+                .delete().await()
+            logAudit(
+                orgId = orgId,
+                action = "SAVED_ROLE_DELETED",
+                targetType = "savedRole",
+                targetId = role.id,
+                summary = "Deleted saved role '${role.name}'".take(290)
+            )
+            Result.success(Unit)
+        } catch (e: CancellationException) {
+            throw e
+        } catch (e: Exception) {
+            handleFirestoreError(e, OperationType.DELETE, path)
             Result.failure(e)
         }
     }
@@ -1313,6 +1518,7 @@ class OrgCloudRepository(
             val orgSubcollections = listOf(
                 "joinRequests",
                 "inviteCodes",
+                "savedRoles",
                 "auditLog",
                 "deletedUsers",
                 "teachers",

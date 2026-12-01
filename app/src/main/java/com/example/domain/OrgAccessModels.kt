@@ -473,6 +473,15 @@ object OrgAccessEvaluator {
         return null
     }
 
+    fun canAssignRole(actor: MemberAccessProfile?, targetRole: OrgRole): String? {
+        if (!canManageMembers(actor)) return "You do not have permission to assign roles."
+        if (targetRole == OrgRole.OWNER) return "Use Transfer Ownership to assign a new Owner."
+        if (targetRole == OrgRole.ADMIN && !isOwner(actor)) {
+            return "Only the Owner can assign the Admin role."
+        }
+        return null
+    }
+
     fun canDemoteRole(
         actor: MemberAccessProfile?,
         target: MemberAccessProfile,
@@ -484,6 +493,9 @@ object OrgAccessEvaluator {
         if (newRole == OrgRole.OWNER) return "Use Transfer Ownership to assign a new Owner."
         val wasAdmin = target.role == OrgRole.ADMIN
         val willBeAdmin = newRole == OrgRole.ADMIN
+        if (!wasAdmin && willBeAdmin && !isOwner(actor)) {
+            return "Only the Owner can promote a member to Admin."
+        }
         if (wasAdmin && !willBeAdmin) {
             val activeAdmins = allActiveMembers.count {
                 it.status == MemberStatus.ACTIVE && (it.role == OrgRole.OWNER || it.role == OrgRole.ADMIN)

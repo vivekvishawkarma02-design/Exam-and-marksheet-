@@ -385,8 +385,14 @@ private fun AuthenticatedSessionHost(
                         defaultDisplayName = user.displayName.orEmpty(),
                         onLookupCode = sessionViewModel::lookupOrgCodeForJoin,
                         onResetLookup = sessionViewModel::resetJoinLookup,
-                        onSubmitJoinRequest = { lookup, name, msg, role ->
-                            sessionViewModel.submitJoinRequest(lookup, name, msg, role) {
+                        onSubmitJoinRequest = { lookup, name, phone, msg ->
+                            sessionViewModel.submitJoinRequest(
+                                orgLookup = lookup,
+                                displayName = name,
+                                message = msg,
+                                requestedRole = com.example.domain.OrgRole.OTHER,
+                                phone = phone
+                            ) {
                                 subScreen = OnboardingSubScreen.PICKER
                             }
                         },

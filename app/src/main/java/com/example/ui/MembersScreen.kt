@@ -113,10 +113,11 @@ fun MembersScreen(
     val isAdmin = uiState.isAdmin
     val isOwner = uiState.isOwner
 
-    val tabs = remember(isAdmin) {
+    val tabs = remember(isAdmin, uiState.orgMembers.size, uiState.pendingJoinRequestCount, uiState.savedRoles.size) {
         buildList {
             add("Members (${uiState.orgMembers.size})")
             add("Requests (${uiState.pendingJoinRequestCount})")
+            add("Roles (${uiState.savedRoles.size})")
             add("Invites")
             if (isAdmin) add("Audit Log")
         }
@@ -128,6 +129,7 @@ fun MembersScreen(
     var removingMember by remember { mutableStateOf<CloudMember?>(null) }
     var transferTarget by remember { mutableStateOf<CloudMember?>(null) }
     var approvingRequest by remember { mutableStateOf<CloudJoinRequest?>(null) }
+    var rejectingRequest by remember { mutableStateOf<CloudJoinRequest?>(null) }
     var showCreateInviteDialog by remember { mutableStateOf(false) }
 
     val schoolItems = remember(uiState.schools, uiState.schoolDocIdByLongId) {
@@ -308,7 +310,7 @@ fun MembersScreen(
                                     request = req,
                                     canApprove = canEditMembers,
                                     onApproveClick = { approvingRequest = req },
-                                    onRejectClick = { viewModel.rejectJoinRequest(req) },
+                                    onRejectClick = { rejectingRequest = req },
                                     modifier = Modifier.calmEnterOnce(index = idx)
                                 )
                             }
@@ -317,6 +319,33 @@ fun MembersScreen(
                 }
 
                 2 -> {
+                    // SAVED CUSTOM ROLES
+                    LazyColumn(
+                        modifier = Modifier.fillMaxSize(),
+                        contentPadding = PaddingValues(spacing.lg),
+                        verticalArrangement = Arrangement.spacedBy(spacing.md)
+                    ) {
+                        item {
+                            SavedRolesManagementSection(
+                                savedRoles = uiState.savedRoles,
+                                orgMembers = uiState.orgMembers,
+                                actorIsOwner = isOwner,
+                                actorIsAdmin = isAdmin,
+                                onSaveRole = { roleId, name, perms, applyToMembers, onDone ->
+                                    viewModel.saveSavedRole(
+                                        roleId = roleId,
+                                        name = name,
+                                        permissions = perms,
+                                        applyToExistingMembers = applyToMembers
+                                    ) { ok, _ -> onDone(ok) }
+                                },
+                                onDeleteRole = { role -> viewModel.deleteSavedRole(role) }
+                            )
+                        }
+                    }
+                }
+
+                3 -> {
                     // ONE-TIME INVITE CODES
                     LazyColumn(
                         modifier = Modifier.fillMaxSize(),
@@ -363,7 +392,7 @@ fun MembersScreen(
                     }
                 }
 
-                3 -> {
+                4 -> {
                     // AUDIT LOG (Admins ONLY)
                     if (uiState.auditLogs.isEmpty()) {
                         Box(modifier = Modifier.padding(spacing.lg)) {
@@ -395,23 +424,24 @@ fun MembersScreen(
 
     // Dialog: Edit Existing Member Access
     editingMember?.let { member ->
-        MemberAccessEditorDialog(
+        MemberAccessAndApprovalDialog(
             title = "Edit Access: ${member.name}",
             subtitle = member.email.ifBlank { member.uid },
-            initialRole = member.orgRole,
-            initialAllSchools = member.allSchools,
-            initialSelectedSchools = member.schools,
-            initialPermissions = member.parsedPermissions,
+            existingMember = member,
             availableSchools = schoolItems,
+            savedRoles = uiState.savedRoles,
             actorIsOwner = isOwner,
+            actorIsAdmin = isAdmin,
             confirmLabel = "Save Access",
-            onConfirm = { role, allSchools, schools, perms ->
+            onConfirm = { res ->
                 viewModel.updateMemberAccess(
                     targetMember = member,
-                    newRole = role,
-                    allSchools = allSchools,
-                    allowedSchoolIds = schools,
-                    permissions = perms
+                    newRole = res.role,
+                    allSchools = res.allSchools,
+                    allowedSchoolIds = res.schoolIds,
+                    permissions = res.permissions,
+                    customRoleName = res.customRoleName,
+                    savedRoleId = res.savedRoleId
                 ) { ok, _ ->
                     if (ok) editingMember = null
                 }
@@ -420,30 +450,51 @@ fun MembersScreen(
         )
     }
 
-    // Dialog: Approve Pending Join Request (choose role, schools, permissions)
+    // Dialog: Approve Pending Join Request (choose role, saved/custom role, schools, permissions, teacher link)
     approvingRequest?.let { req ->
-        val defaultRole = req.roleEnum
-        MemberAccessEditorDialog(
-            title = "Approve ${req.name}",
-            subtitle = if (req.message.isNotBlank()) "Message: \"${req.message}\"" else "Requested role: ${defaultRole.label}",
-            initialRole = defaultRole,
-            initialAllSchools = defaultRole == OrgRole.ADMIN,
-            initialSelectedSchools = schoolItems.firstOrNull()?.first?.let { listOf(it) } ?: emptyList(),
-            initialPermissions = MemberPermissions.presetFor(defaultRole),
+        val unlinkedTeachers = remember(uiState.teachers) {
+            uiState.teachers.filter { it.active && it.linkedMemberUid.isBlank() }
+        }
+        MemberAccessAndApprovalDialog(
+            title = "Approve ${req.name.ifBlank { "Applicant" }}",
+            subtitle = "Choose a role and adjust module permissions before granting access.",
+            joinRequest = req,
             availableSchools = schoolItems,
+            savedRoles = uiState.savedRoles,
+            unlinkedTeachers = unlinkedTeachers,
+            canEditTeachers = uiState.canEdit(AppModule.TEACHERS),
             actorIsOwner = isOwner,
+            actorIsAdmin = isAdmin,
             confirmLabel = "Approve & Grant Access",
-            onConfirm = { role, allSchools, schools, perms ->
+            onConfirm = { res ->
                 viewModel.approveJoinRequest(
                     request = req,
-                    assignedRole = role,
-                    allSchools = allSchools,
-                    allowedSchoolIds = schools,
-                    permissions = perms
-                )
-                approvingRequest = null
+                    assignedRole = res.role,
+                    allSchools = res.allSchools,
+                    allowedSchoolIds = res.schoolIds,
+                    permissions = res.permissions,
+                    customRoleName = res.customRoleName,
+                    savedRoleId = res.savedRoleId,
+                    saveAsReusableRoleName = res.saveAsReusableRoleName,
+                    linkTeacherProfileId = res.linkTeacherProfileId,
+                    createTeacherDirectoryEntry = res.createTeacherDirectoryEntry
+                ) { ok, _ ->
+                    if (ok) approvingRequest = null
+                }
             },
             onDismiss = { approvingRequest = null }
+        )
+    }
+
+    // Dialog: Reject Pending Join Request (optional short reason)
+    rejectingRequest?.let { req ->
+        RejectJoinRequestDialog(
+            request = req,
+            onConfirmReject = { reason ->
+                viewModel.rejectJoinRequest(req, reason)
+                rejectingRequest = null
+            },
+            onDismiss = { rejectingRequest = null }
         )
     }
 
@@ -451,6 +502,8 @@ fun MembersScreen(
     if (showCreateInviteDialog) {
         CreateInviteDialog(
             availableSchools = schoolItems,
+            actorIsOwner = isOwner,
+            savedRoles = uiState.savedRoles,
             onCreate = { role, allSchools, schools, perms, hours ->
                 viewModel.createInviteCode(role, allSchools, schools, perms, hours) {
                     showCreateInviteDialog = false
@@ -568,20 +621,20 @@ private fun MemberCard(
                     else MaterialTheme.colorScheme.secondaryContainer
                 ) {
                     Text(
-                        text = member.orgRole.label,
+                        text = member.displayRoleLabel,
                         style = MaterialTheme.typography.labelSmall,
                         fontWeight = FontWeight.Bold,
                         color = if (member.orgRole == OrgRole.OWNER) MaterialTheme.colorScheme.primary
                         else MaterialTheme.colorScheme.onSecondaryContainer,
                         maxLines = 1,
-                        softWrap = false,
+                        overflow = TextOverflow.Ellipsis,
                         modifier = Modifier.padding(horizontal = 8.dp, vertical = 4.dp)
                     )
                 }
             }
 
             Text(
-                text = "Schools: $schoolsLabel",
+                text = "Schools: $schoolsLabel • ${com.example.domain.OrgMemberRoleDisplay.summarizePermissions(member.parsedPermissions)}",
                 style = MaterialTheme.typography.bodySmall,
                 color = colors.textSecondary
             )
@@ -641,7 +694,7 @@ private fun MemberCard(
 
 @OptIn(ExperimentalLayoutApi::class)
 @Composable
-private fun JoinRequestAdminCard(
+internal fun JoinRequestAdminCard(
     request: CloudJoinRequest,
     canApprove: Boolean,
     onApproveClick: () -> Unit,
@@ -650,6 +703,9 @@ private fun JoinRequestAdminCard(
 ) {
     val colors = AppTheme.colors
     val spacing = AppTheme.spacing
+    val dateLabel = request.createdAt?.toDate()?.let {
+        SimpleDateFormat("dd MMM yyyy, hh:mm a", Locale.US).format(it)
+    } ?: "Just now"
     GlassCard(
         borderOverride = BorderStroke(1.dp, AbsentAmber.copy(alpha = 0.55f)),
         modifier = modifier
@@ -660,27 +716,43 @@ private fun JoinRequestAdminCard(
             Row(
                 modifier = Modifier.fillMaxWidth(),
                 horizontalArrangement = Arrangement.SpaceBetween,
-                verticalAlignment = Alignment.CenterVertically
+                verticalAlignment = Alignment.Top
             ) {
-                Column(modifier = Modifier.weight(1f)) {
+                Column(modifier = Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(2.dp)) {
                     AdaptiveTitleText(
                         text = request.name.ifBlank { "Applicant" },
                         style = MaterialTheme.typography.titleSmall,
                         fontWeight = FontWeight.Bold,
                         maxLines = 2
                     )
+                    if (request.email.isNotBlank()) {
+                        Text(
+                            text = request.email,
+                            style = MaterialTheme.typography.labelSmall,
+                            color = colors.textSecondary,
+                            maxLines = 1,
+                            overflow = TextOverflow.Ellipsis
+                        )
+                    }
+                    if (request.phone.isNotBlank()) {
+                        Text(
+                            text = "Phone: ${request.phone}",
+                            style = MaterialTheme.typography.labelSmall,
+                            color = colors.textPrimary,
+                            maxLines = 1,
+                            overflow = TextOverflow.Ellipsis
+                        )
+                    }
                     Text(
-                        text = request.email,
+                        text = "Requested on $dateLabel",
                         style = MaterialTheme.typography.labelSmall,
-                        color = colors.textSecondary,
-                        maxLines = 1,
-                        overflow = TextOverflow.Ellipsis
+                        color = colors.textSecondary
                     )
                 }
                 Spacer(modifier = Modifier.width(spacing.sm))
                 Surface(shape = RoundedCornerShape(8.dp), color = AbsentAmberContainer) {
                     Text(
-                        text = request.roleEnum.label,
+                        text = "Pending",
                         style = MaterialTheme.typography.labelSmall,
                         fontWeight = FontWeight.Bold,
                         color = AbsentAmber,
@@ -711,7 +783,7 @@ private fun JoinRequestAdminCard(
                     verticalArrangement = Arrangement.spacedBy(spacing.sm)
                 ) {
                     GlassButton(
-                        text = "Approve & Set Access",
+                        text = "Approve",
                         onClick = onApproveClick,
                         variant = GlassButtonVariant.Primary,
                         leadingIcon = Icons.Default.Check,
@@ -868,189 +940,19 @@ private fun AuditLogRowCard(
     }
 }
 
-// =============================================================================
-// ACCESS EDITOR DIALOG (Preset Roles + Per-School List + 8-Module None/View/Edit)
-// =============================================================================
-@OptIn(ExperimentalLayoutApi::class)
-@Composable
-private fun MemberAccessEditorDialog(
-    title: String,
-    subtitle: String,
-    initialRole: OrgRole,
-    initialAllSchools: Boolean,
-    initialSelectedSchools: List<String>,
-    initialPermissions: MemberPermissions,
-    availableSchools: List<Pair<String, String>>,
-    actorIsOwner: Boolean = false,
-    confirmLabel: String,
-    onConfirm: (OrgRole, Boolean, List<String>, MemberPermissions) -> Unit,
-    onDismiss: () -> Unit
-) {
-    val colors = AppTheme.colors
-    var role by remember { mutableStateOf(if (initialRole == OrgRole.OWNER) OrgRole.ADMIN else initialRole) }
-    var allSchools by remember { mutableStateOf(initialAllSchools || role == OrgRole.ADMIN) }
-    val selectedSchools = remember { mutableStateListOf<String>().apply { addAll(initialSelectedSchools) } }
-    var permissions by remember { mutableStateOf(initialPermissions) }
-
-    GlassDialog(
-        onDismissRequest = onDismiss,
-        title = title,
-        subtitle = subtitle.ifBlank { null },
-        confirmLabel = confirmLabel,
-        onConfirm = {
-            val basePerms = if (role == OrgRole.ADMIN) {
-                MemberPermissions.presetFor(OrgRole.ADMIN)
-                    .withModule(AppModule.SALARY, permissions.salary)
-            } else {
-                permissions
-            }
-            val effectivePerms = if (actorIsOwner) {
-                basePerms
-            } else {
-                basePerms.withModule(AppModule.SALARY, initialPermissions.salary)
-            }
-            onConfirm(role, allSchools || role == OrgRole.ADMIN, selectedSchools.toList(), effectivePerms)
-        },
-        dismissLabel = "Cancel",
-        onDismiss = onDismiss,
-        confirmTestTag = "confirm_member_access_button"
-    ) {
-        Text(
-            text = "Role Preset (fills defaults — customizable below)",
-            style = MaterialTheme.typography.labelLarge,
-            color = colors.primaryAccent
-        )
-        FlowRow(
-            horizontalArrangement = Arrangement.spacedBy(6.dp),
-            verticalArrangement = Arrangement.spacedBy(6.dp)
-        ) {
-            OrgRole.assignablePresets.forEach { preset ->
-                GlassChip(
-                    label = preset.label,
-                    selected = role == preset,
-                    onClick = {
-                        role = preset
-                        permissions = MemberPermissions.presetFor(preset)
-                        if (preset == OrgRole.ADMIN) allSchools = true
-                    }
-                )
-            }
-        }
-
-        HorizontalDivider(color = colors.solidBorder)
-
-        Row(
-            modifier = Modifier
-                .fillMaxWidth()
-                .heightIn(min = 48.dp),
-            verticalAlignment = Alignment.CenterVertically,
-            horizontalArrangement = Arrangement.SpaceBetween
-        ) {
-            Text(
-                text = "Access to All Schools",
-                style = MaterialTheme.typography.titleSmall,
-                color = colors.textPrimary,
-                modifier = Modifier.weight(1f)
-            )
-            Switch(
-                checked = allSchools || role == OrgRole.ADMIN,
-                enabled = role != OrgRole.ADMIN,
-                onCheckedChange = { allSchools = it }
-            )
-        }
-
-        if (!allSchools && role != OrgRole.ADMIN) {
-            Text("Allowed Schools:", style = MaterialTheme.typography.labelMedium, color = colors.textSecondary)
-            availableSchools.forEach { (docId, name) ->
-                val checked = docId in selectedSchools
-                Row(
-                    modifier = Modifier
-                        .fillMaxWidth()
-                        .heightIn(min = 48.dp)
-                        .clickable {
-                            if (checked) selectedSchools.remove(docId) else selectedSchools.add(docId)
-                        },
-                    verticalAlignment = Alignment.CenterVertically
-                ) {
-                    Checkbox(
-                        checked = checked,
-                        onCheckedChange = { isChecked ->
-                            if (isChecked) {
-                                if (docId !in selectedSchools) selectedSchools.add(docId)
-                            } else {
-                                selectedSchools.remove(docId)
-                            }
-                        }
-                    )
-                    Text(name, style = MaterialTheme.typography.bodyMedium, color = colors.textPrimary)
-                }
-            }
-        }
-
-        HorizontalDivider(color = colors.solidBorder)
-
-        Text("Module Permissions", style = MaterialTheme.typography.labelLarge, color = colors.primaryAccent)
-        AppModule.entries.forEach { module ->
-            val isSalaryModule = module == AppModule.SALARY
-            val isViewOnlyModule = module == AppModule.RESULT_ANALYSIS
-            val currentLvl = if (role == OrgRole.ADMIN && !isSalaryModule) {
-                if (isViewOnlyModule) AccessLevel.VIEW else AccessLevel.EDIT
-            } else {
-                permissions.levelFor(module)
-            }
-            val canChangeThisModule = if (isSalaryModule) {
-                actorIsOwner
-            } else {
-                role != OrgRole.ADMIN
-            }
-            val allowedLevels = if (isViewOnlyModule) {
-                listOf(AccessLevel.NONE, AccessLevel.VIEW)
-            } else {
-                AccessLevel.entries
-            }
-            Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
-                val headerText = when {
-                    isSalaryModule -> "${module.label} (Owner-Only Grant)"
-                    isViewOnlyModule -> "${module.label} (View-Only Module)"
-                    else -> module.label
-                }
-                Text(
-                    text = headerText,
-                    style = MaterialTheme.typography.labelMedium,
-                    fontWeight = FontWeight.SemiBold,
-                    color = colors.textPrimary
-                )
-                FlowRow(
-                    horizontalArrangement = Arrangement.spacedBy(6.dp),
-                    verticalArrangement = Arrangement.spacedBy(6.dp)
-                ) {
-                    allowedLevels.forEach { lvl ->
-                        GlassChip(
-                            label = when (lvl) {
-                                AccessLevel.NONE -> "None"
-                                AccessLevel.VIEW -> "View"
-                                AccessLevel.EDIT -> "Edit"
-                            },
-                            selected = currentLvl == lvl || (isViewOnlyModule && lvl == AccessLevel.VIEW && currentLvl == AccessLevel.EDIT),
-                            enabled = canChangeThisModule,
-                            onClick = { permissions = permissions.withModule(module, lvl) }
-                        )
-                    }
-                }
-            }
-        }
-    }
-}
-
 @OptIn(ExperimentalLayoutApi::class)
 @Composable
 private fun CreateInviteDialog(
     availableSchools: List<Pair<String, String>>,
+    actorIsOwner: Boolean,
+    savedRoles: List<com.example.data.cloud.CloudSavedRole>,
     onCreate: (OrgRole, Boolean, List<String>, MemberPermissions, Int) -> Unit,
     onDismiss: () -> Unit
 ) {
     val colors = AppTheme.colors
     var role by remember { mutableStateOf(OrgRole.TEACHER) }
+    var selectedSavedRoleId by remember { mutableStateOf("") }
+    var permissions by remember { mutableStateOf(MemberPermissions.presetFor(OrgRole.TEACHER)) }
     var allSchools by remember { mutableStateOf(true) }
     val selectedSchools = remember {
         mutableStateListOf<String>().apply {
@@ -1058,6 +960,9 @@ private fun CreateInviteDialog(
         }
     }
     var hours by remember { mutableIntStateOf(48) }
+    val assignableRoles = remember(actorIsOwner) {
+        if (actorIsOwner) OrgRole.assignablePresets else OrgRole.assignablePresets.filterNot { it == OrgRole.ADMIN }
+    }
 
     GlassDialog(
         onDismissRequest = onDismiss,
@@ -1068,7 +973,7 @@ private fun CreateInviteDialog(
                 role,
                 allSchools || role == OrgRole.ADMIN,
                 selectedSchools.toList(),
-                MemberPermissions.presetFor(role),
+                com.example.domain.SavedRoleValidator.sanitizePermissions(permissions, actorIsOwner),
                 hours
             )
         },
@@ -1081,15 +986,36 @@ private fun CreateInviteDialog(
             horizontalArrangement = Arrangement.spacedBy(6.dp),
             verticalArrangement = Arrangement.spacedBy(6.dp)
         ) {
-            OrgRole.assignablePresets.forEach { preset ->
+            assignableRoles.forEach { preset ->
                 GlassChip(
                     label = preset.shortLabel,
-                    selected = role == preset,
+                    selected = selectedSavedRoleId.isBlank() && role == preset,
                     onClick = {
+                        selectedSavedRoleId = ""
                         role = preset
+                        permissions = MemberPermissions.presetFor(preset)
                         if (preset == OrgRole.ADMIN) allSchools = true
                     }
                 )
+            }
+        }
+        if (savedRoles.isNotEmpty()) {
+            Text("Or Saved Custom Role", style = MaterialTheme.typography.labelMedium, color = colors.primaryAccent)
+            FlowRow(
+                horizontalArrangement = Arrangement.spacedBy(6.dp),
+                verticalArrangement = Arrangement.spacedBy(6.dp)
+            ) {
+                savedRoles.forEach { saved ->
+                    GlassChip(
+                        label = saved.name,
+                        selected = selectedSavedRoleId == saved.id,
+                        onClick = {
+                            selectedSavedRoleId = saved.id
+                            role = OrgRole.OTHER
+                            permissions = saved.parsedPermissions
+                        }
+                    )
+                }
             }
         }
 

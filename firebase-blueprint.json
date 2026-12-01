@@ -62,6 +62,8 @@
         "requestedSubjects": { "type": "array" },
         "requestedClasses": { "type": "array" },
         "assignedClassSubjects": { "type": "array" },
+        "customRoleName": { "type": "string", "description": "Optional display role name (e.g. Fee Clerk or saved custom role name)." },
+        "savedRoleId": { "type": "string", "description": "Optional ID of the organisation savedRole template applied to this member." },
         "inviteCodeUsed": { "type": "string" },
         "lastActiveAt": { "type": "string", "format": "date-time" },
         "createdAt": { "type": "string", "format": "date-time" },
@@ -77,14 +79,30 @@
         "uid": { "type": "string" },
         "name": { "type": "string" },
         "email": { "type": "string" },
+        "phone": { "type": "string" },
         "message": { "type": "string" },
         "requestedRole": { "type": "string", "enum": ["TEACHER", "OFFICE_OPERATOR", "OTHER"] },
         "status": { "type": "string", "enum": ["pending", "approved", "rejected"] },
         "reviewedByUid": { "type": "string" },
+        "rejectionReason": { "type": "string" },
         "createdAt": { "type": "string", "format": "date-time" },
         "updatedAt": { "type": "string", "format": "date-time" }
       },
       "required": ["uid", "name", "email", "message", "requestedRole", "status", "createdAt", "updatedAt"]
+    },
+    "SavedRole": {
+      "title": "SavedRole",
+      "description": "Reusable organisation-level custom role template (name + per-module permissions map) managed by Owners and Admins.",
+      "type": "object",
+      "properties": {
+        "name": { "type": "string" },
+        "permissions": { "type": "object" },
+        "createdByUid": { "type": "string" },
+        "updatedByUid": { "type": "string" },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["name", "permissions", "createdByUid", "updatedByUid", "createdAt", "updatedAt"]
     },
     "InviteCode": {
       "title": "InviteCode",
@@ -1000,6 +1018,10 @@
     },
     "/organisations/{orgId}/schoolSignaturePrintConfigs/{schoolId}": {
       "description": "Per-school signature & seal print rules table mapping each document type (Fee Receipt, Report Card, Certificates, TC with seal position/size presets, Admit Card, ID Card, Salary Slip, Admission Form) to its default slots and enabled state. Editable only by OWNER and ADMIN."
+    },
+    "/organisations/{orgId}/savedRoles/{roleId}": {
+      "schema": { "$ref": "#/entities/SavedRole" },
+      "description": "Reusable custom role templates (name + per-module permissions) created, edited, and deleted by Owners and Admins; readable by members with members:view."
     }
   }
 }

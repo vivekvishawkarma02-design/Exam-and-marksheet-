@@ -482,12 +482,24 @@ class OrgSessionViewModel(
         orgLookup: CloudOrgCodeLookup,
         displayName: String,
         message: String,
-        requestedRole: OrgRole,
+        requestedRole: OrgRole = OrgRole.OTHER,
+        phone: String = "",
         onSubmitted: () -> Unit
     ) {
+        val validationError = com.example.domain.JoinRequestFormValidator.validate(displayName, phone, message)
+        if (validationError != null) {
+            _state.update { it.copy(errorMessage = validationError) }
+            return
+        }
         viewModelScope.launch {
             _state.update { it.copy(isSubmitting = true, errorMessage = null) }
-            val result = orgRepo.submitJoinRequest(orgLookup, displayName, message, requestedRole)
+            val result = orgRepo.submitJoinRequest(
+                orgLookup = orgLookup,
+                displayName = displayName,
+                message = message,
+                requestedRole = requestedRole,
+                phone = phone
+            )
             result.onSuccess {
                 _state.update { it.copy(isSubmitting = false, joinLookupState = JoinOrgLookupState.Idle) }
                 _snackbar.tryEmit("Join request sent to ${orgLookup.name}")

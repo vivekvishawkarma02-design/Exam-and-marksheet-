@@ -27,15 +27,21 @@ data class CloudPendingRequestRef(
     val orgId: String = "",
     val orgName: String = "",
     val orgCode: String = "",
-    val requestedRole: String = OrgRole.TEACHER.name,
-    val status: String = "pending"
+    val requestedRole: String = OrgRole.OTHER.name,
+    val status: String = "pending",
+    val phone: String = "",
+    val message: String = "",
+    val rejectionReason: String = ""
 ) {
     fun toMap(): Map<String, Any> = mapOf(
         "orgId" to orgId,
         "orgName" to orgName,
         "orgCode" to orgCode,
         "requestedRole" to requestedRole,
-        "status" to status
+        "status" to status,
+        "phone" to phone,
+        "message" to message,
+        "rejectionReason" to rejectionReason
     )
 
     companion object {
@@ -47,8 +53,11 @@ data class CloudPendingRequestRef(
                 orgId = orgId,
                 orgName = (map["orgName"] as? String).orEmpty(),
                 orgCode = (map["orgCode"] as? String).orEmpty(),
-                requestedRole = (map["requestedRole"] as? String).orEmpty().ifBlank { OrgRole.TEACHER.name },
-                status = (map["status"] as? String).orEmpty().ifBlank { "pending" }
+                requestedRole = (map["requestedRole"] as? String).orEmpty().ifBlank { OrgRole.OTHER.name },
+                status = (map["status"] as? String).orEmpty().ifBlank { "pending" },
+                phone = (map["phone"] as? String).orEmpty(),
+                message = (map["message"] as? String).orEmpty(),
+                rejectionReason = (map["rejectionReason"] as? String).orEmpty()
             )
         }
     }
@@ -273,6 +282,8 @@ data class CloudMember(
     val requestedSubjects: List<String> = emptyList(),
     val requestedClasses: List<String> = emptyList(),
     val assignedClassSubjects: List<String> = emptyList(),
+    val customRoleName: String = "",
+    val savedRoleId: String = "",
     val inviteCodeUsed: String? = null,
     val adFreeUntil: Timestamp? = null,
     val adsWatchedWindow: CloudAdsWatchedWindow = CloudAdsWatchedWindow(),
@@ -283,6 +294,7 @@ data class CloudMember(
     val orgRole: OrgRole get() = OrgRole.fromRaw(role)
     val memberStatus: MemberStatus get() = MemberStatus.fromRaw(status)
     val parsedPermissions: MemberPermissions get() = MemberPermissions.fromMap(permissions)
+    val displayRoleLabel: String get() = com.example.domain.OrgMemberRoleDisplay.resolveBadgeLabel(orgRole, customRoleName)
 
     fun toRewardedAdFreeState(): com.example.domain.RewardedAdFreeState =
         com.example.domain.RewardedAdFreeState(
@@ -309,14 +321,30 @@ data class CloudJoinRequest(
     val uid: String = "",
     val name: String = "",
     val email: String = "",
+    val phone: String = "",
     val message: String = "",
-    val requestedRole: String = OrgRole.TEACHER.name,
+    val requestedRole: String = OrgRole.OTHER.name,
     val status: String = "pending",
     val reviewedByUid: String? = null,
+    val rejectionReason: String = "",
     @ServerTimestamp val createdAt: Timestamp? = null,
     @ServerTimestamp val updatedAt: Timestamp? = null
 ) {
     val roleEnum: OrgRole get() = OrgRole.fromRaw(requestedRole)
+}
+
+@Keep
+@IgnoreExtraProperties
+data class CloudSavedRole(
+    @DocumentId val id: String = "",
+    val name: String = "",
+    val permissions: Map<String, String> = MemberPermissions().toFirestoreMap(),
+    val createdByUid: String = "",
+    val updatedByUid: String = "",
+    @ServerTimestamp val createdAt: Timestamp? = null,
+    @ServerTimestamp val updatedAt: Timestamp? = null
+) {
+    val parsedPermissions: MemberPermissions get() = MemberPermissions.fromMap(permissions)
 }
 
 @Keep

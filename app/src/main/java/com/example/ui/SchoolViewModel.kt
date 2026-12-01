@@ -54,6 +54,7 @@ import com.example.data.cloud.CloudPhase12Snapshot
 import com.example.data.cloud.CloudPhase14Snapshot
 import com.example.data.cloud.CloudPhase18Snapshot
 import com.example.data.cloud.CloudPhase19Snapshot
+import com.example.data.cloud.CloudSavedRole
 import com.example.data.cloud.CloudSignaturesSnapshot
 import com.example.data.cloud.Phase4Repository
 import com.example.data.cloud.Phase6Repository
@@ -374,6 +375,7 @@ data class SchoolUiState(
     val orgMembers: List<CloudMember> = emptyList(),
     val joinRequests: List<CloudJoinRequest> = emptyList(),
     val inviteCodes: List<CloudInviteCode> = emptyList(),
+    val savedRoles: List<CloudSavedRole> = emptyList(),
     val auditLogs: List<CloudAuditLog> = emptyList(),
     val syncStatus: SyncStatus = SyncStatus.ONLINE,
     val syncUiState: SyncUiState = SyncUiState(),
@@ -2231,6 +2233,7 @@ class SchoolViewModel(
     private val _orgMembers = MutableStateFlow<List<CloudMember>>(emptyList())
     private val _joinRequests = MutableStateFlow<List<CloudJoinRequest>>(emptyList())
     private val _inviteCodes = MutableStateFlow<List<CloudInviteCode>>(emptyList())
+    private val _savedRoles = MutableStateFlow<List<CloudSavedRole>>(emptyList())
     private val _auditLogs = MutableStateFlow<List<CloudAuditLog>>(emptyList())
     private val _deletedUserUids = MutableStateFlow<Set<String>>(emptySet())
     private val _isOnline = MutableStateFlow(connectivityMonitor.isCurrentlyOnline())
@@ -2427,14 +2430,15 @@ class SchoolViewModel(
     private val adminCollectionsFlow = combine(
         _orgMembers,
         _joinRequests,
-        _inviteCodes,
+        combine(_inviteCodes, _savedRoles) { invites, roles -> invites to roles },
         _auditLogs,
         phase4To8Flow
-    ) { members, reqs, invites, logs, p78 ->
+    ) { members, reqs, invitesAndRoles, logs, p78 ->
         AdminAndPhase4Bundle(
             members = members,
             joinRequests = reqs,
-            inviteCodes = invites,
+            inviteCodes = invitesAndRoles.first,
+            savedRoles = invitesAndRoles.second,
             auditLogs = logs,
             phase4 = p78.p46.phase4,
             timetable = p78.p46.timetable,
@@ -2535,6 +2539,7 @@ class SchoolViewModel(
             orgMembers = admin.members,
             joinRequests = admin.joinRequests,
             inviteCodes = admin.inviteCodes,
+            savedRoles = admin.savedRoles,
             auditLogs = admin.auditLogs,
             syncStatus = syncUi.status,
             syncUiState = syncUi,
@@ -2869,7 +2874,7 @@ class SchoolViewModel(
                 }
         }
 
-        // 6. Members, Join Requests & Invite Codes (ONLY if allowed to view Members)
+        // 6. Members, Join Requests, Invite Codes & Saved Roles (ONLY if allowed to view Members)
         viewModelScope.launch {
             combine(_observerRestartTick, _ownMember) { tick, member ->
                 val p = member?.toAccessProfile()
@@ -2878,19 +2883,26 @@ class SchoolViewModel(
                 .distinctUntilChanged()
                 .flatMapLatest { (_, canViewMembers) ->
                     if (!canViewMembers) {
-                        flowOf(Triple(emptyList<CloudMember>(), emptyList<CloudJoinRequest>(), emptyList<CloudInviteCode>()))
+                        flowOf(
+                            Pair(
+                                Triple(emptyList<CloudMember>(), emptyList<CloudJoinRequest>(), emptyList<CloudInviteCode>()),
+                                emptyList<CloudSavedRole>()
+                            )
+                        )
                     } else {
                         combine(
                             orgRepo.observeOrgMembers(orgId).catch { handleListenerError(it, "members"); emit(emptyList()) },
                             orgRepo.observeJoinRequests(orgId).catch { handleListenerError(it, "joinRequests"); emit(emptyList()) },
-                            orgRepo.observeInviteCodes(orgId).catch { handleListenerError(it, "inviteCodes"); emit(emptyList()) }
-                        ) { m, r, i -> Triple(m, r, i) }
+                            orgRepo.observeInviteCodes(orgId).catch { handleListenerError(it, "inviteCodes"); emit(emptyList()) },
+                            orgRepo.observeSavedRoles(orgId).catch { handleListenerError(it, "savedRoles"); emit(emptyList()) }
+                        ) { m, r, i, sr -> Pair(Triple(m, r, i), sr) }
                     }
                 }
-                .collect { (members, reqs, invites) ->
-                    _orgMembers.value = members
-                    _joinRequests.value = reqs
-                    _inviteCodes.value = invites
+                .collect { (core, roles) ->
+                    _orgMembers.value = core.first
+                    _joinRequests.value = core.second
+                    _inviteCodes.value = core.third
+                    _savedRoles.value = roles
                 }
         }
 
@@ -4489,27 +4501,112 @@ class SchoolViewModel(
         assignedRole: OrgRole,
         allSchools: Boolean,
         allowedSchoolIds: List<String>,
-        permissions: MemberPermissions
+        permissions: MemberPermissions,
+        customRoleName: String = "",
+        savedRoleId: String = "",
+        saveAsReusableRoleName: String? = null,
+        linkTeacherProfileId: String? = null,
+        createTeacherDirectoryEntry: Boolean = false,
+        onResult: (Boolean, String?) -> Unit = { _, _ -> }
     ) {
+        val state = uiState.value
+        val roleGuard = OrgAccessEvaluator.canAssignRole(state.accessProfile, assignedRole)
+        if (roleGuard != null) {
+            emitMessage(roleGuard)
+            onResult(false, roleGuard)
+            return
+        }
+        val safePerms = com.example.domain.SavedRoleValidator.sanitizePermissions(permissions, state.isOwner)
         viewModelScope.launch {
+            var effectiveSavedRoleId = savedRoleId.trim()
+            var effectiveCustomName = customRoleName.trim()
+            if (!saveAsReusableRoleName.isNullOrBlank() && state.isAdmin) {
+                val nameErr = com.example.domain.SavedRoleValidator.validateName(
+                    rawName = saveAsReusableRoleName,
+                    existingNames = state.savedRoles.map { it.name }
+                )
+                if (nameErr != null) {
+                    emitMessage(nameErr)
+                    onResult(false, nameErr)
+                    return@launch
+                }
+                val savedRes = orgRepo.saveSavedRole(
+                    orgId = orgId,
+                    roleId = null,
+                    name = saveAsReusableRoleName.trim(),
+                    permissions = safePerms
+                )
+                savedRes.onSuccess { newId ->
+                    effectiveSavedRoleId = newId
+                    effectiveCustomName = saveAsReusableRoleName.trim()
+                }.onFailure { err ->
+                    val msg = friendlyFirestoreErrorMessage(err, "Could not save custom role.")
+                    emitMessage(msg)
+                    onResult(false, msg)
+                    return@launch
+                }
+            }
             orgRepo.approveJoinRequest(
                 orgId = orgId,
                 request = request,
                 assignedRole = assignedRole,
                 allSchools = allSchools,
                 allowedSchoolIds = allowedSchoolIds,
-                permissions = permissions
+                permissions = safePerms,
+                customRoleName = effectiveCustomName,
+                savedRoleId = effectiveSavedRoleId
             ).onSuccess {
-                emitMessage("Approved ${request.name} as ${assignedRole.label}")
+                val roleLabel = com.example.domain.OrgMemberRoleDisplay.resolveBadgeLabel(assignedRole, effectiveCustomName)
+                if (assignedRole == OrgRole.TEACHER && state.canEdit(AppModule.TEACHERS)) {
+                    val schoolIds = if (allSchools) {
+                        state.schoolDocIdByLongId.values.toList()
+                    } else {
+                        allowedSchoolIds
+                    }
+                    val existingToLink = linkTeacherProfileId?.let { tid ->
+                        state.teachers.firstOrNull { it.id == tid }
+                    }
+                    if (existingToLink != null) {
+                        val updated = existingToLink.copy(
+                            linkedMemberUid = request.uid,
+                            email = existingToLink.email.ifBlank { request.email },
+                            mobile = existingToLink.mobile.ifBlank { request.phone },
+                            schoolIds = (existingToLink.schoolIds + schoolIds).distinct()
+                        )
+                        saveTeacher(updated, isUpdate = true)
+                    } else if (createTeacherDirectoryEntry) {
+                        val docId = Phase4Repository.makeMemberTeacherDocId(request.uid)
+                        val exists = state.teachers.any { it.id == docId }
+                        val profile = TeacherProfile(
+                            id = docId,
+                            name = request.name.ifBlank { request.email.substringBefore("@") },
+                            mobile = request.phone,
+                            email = request.email,
+                            photoBase64 = "",
+                            subjects = emptyList(),
+                            schoolIds = schoolIds,
+                            maxPeriodsPerDay = Phase4Validator.DEFAULT_MAX_PERIODS_PER_DAY,
+                            maxConsecutivePeriods = Phase4Validator.DEFAULT_MAX_CONSECUTIVE_PERIODS,
+                            weeklyOffDays = emptyList(),
+                            active = true,
+                            linkedMemberUid = request.uid
+                        )
+                        saveTeacher(profile, isUpdate = exists)
+                    }
+                }
+                emitMessage("Approved ${request.name} as $roleLabel")
+                onResult(true, null)
             }.onFailure { err ->
-                emitMessage(friendlyFirestoreErrorMessage(err, "Could not approve join request."))
+                val msg = friendlyFirestoreErrorMessage(err, "Could not approve join request.")
+                emitMessage(msg)
+                onResult(false, msg)
             }
         }
     }
 
-    fun rejectJoinRequest(request: CloudJoinRequest) {
+    fun rejectJoinRequest(request: CloudJoinRequest, reason: String = "") {
         viewModelScope.launch {
-            orgRepo.rejectJoinRequest(orgId, request)
+            orgRepo.rejectJoinRequest(orgId, request, reason)
                 .onSuccess { emitMessage("Rejected join request from ${request.name}") }
                 .onFailure { emitMessage(friendlyFirestoreErrorMessage(it, "Could not reject request.")) }
         }
@@ -4522,6 +4619,8 @@ class SchoolViewModel(
         allowedSchoolIds: List<String>,
         permissions: MemberPermissions,
         assignedClassSubjects: List<String> = targetMember.assignedClassSubjects,
+        customRoleName: String = targetMember.customRoleName,
+        savedRoleId: String = targetMember.savedRoleId,
         onResult: (Boolean, String?) -> Unit = { _, _ -> }
     ) {
         val state = uiState.value
@@ -4536,6 +4635,24 @@ class SchoolViewModel(
             emitMessage(guardError)
             return
         }
+        val safePerms = com.example.domain.SavedRoleValidator.sanitizePermissions(
+            permissions = permissions,
+            actorIsOwner = state.isOwner
+        ).let { sanitized ->
+            if (state.isOwner) sanitized else sanitized.copy(salary = targetMember.parsedPermissions.salary)
+        }
+        val diff = com.example.domain.MemberAccessChangeDiff.compute(
+            oldRole = targetMember.orgRole,
+            newRole = newRole,
+            oldCustomRoleName = targetMember.customRoleName,
+            newCustomRoleName = customRoleName,
+            oldAllSchools = targetMember.allSchools,
+            newAllSchools = allSchools || newRole == OrgRole.ADMIN,
+            oldSchoolIds = targetMember.schools,
+            newSchoolIds = if (allSchools || newRole == OrgRole.ADMIN) emptyList() else allowedSchoolIds,
+            oldPermissions = targetMember.parsedPermissions,
+            newPermissions = safePerms
+        )
         viewModelScope.launch {
             orgRepo.updateMemberAccess(
                 orgId = orgId,
@@ -4543,8 +4660,11 @@ class SchoolViewModel(
                 newRole = newRole,
                 allSchools = allSchools,
                 allowedSchoolIds = allowedSchoolIds,
-                permissions = permissions,
-                assignedClassSubjects = assignedClassSubjects
+                permissions = safePerms,
+                assignedClassSubjects = assignedClassSubjects,
+                customRoleName = customRoleName,
+                savedRoleId = savedRoleId,
+                auditSummaryOverride = diff.auditSummary(targetMember.name, customRoleName)
             ).onSuccess {
                 emitMessage("Updated access for ${targetMember.name}")
                 onResult(true, null)
@@ -4553,6 +4673,103 @@ class SchoolViewModel(
                 emitMessage(msg)
                 onResult(false, msg)
             }
+        }
+    }
+
+    fun saveSavedRole(
+        roleId: String?,
+        name: String,
+        permissions: MemberPermissions,
+        applyToExistingMembers: Boolean = false,
+        onResult: (Boolean, String?) -> Unit = { _, _ -> }
+    ) {
+        val state = uiState.value
+        if (!state.isAdmin) {
+            val msg = "Only Owners and Admins can manage saved roles."
+            emitMessage(msg)
+            onResult(false, msg)
+            return
+        }
+        val existingRole = roleId?.let { id -> state.savedRoles.firstOrNull { it.id == id } }
+        val nameErr = com.example.domain.SavedRoleValidator.validateName(
+            rawName = name,
+            existingNames = state.savedRoles.map { it.name },
+            ignoreCurrentName = existingRole?.name
+        )
+        if (nameErr != null) {
+            emitMessage(nameErr)
+            onResult(false, nameErr)
+            return
+        }
+        val safePerms = com.example.domain.SavedRoleValidator.sanitizePermissions(permissions, state.isOwner)
+        viewModelScope.launch {
+            orgRepo.saveSavedRole(
+                orgId = orgId,
+                roleId = roleId,
+                name = name.trim(),
+                permissions = safePerms
+            ).onSuccess { savedId ->
+                if (!roleId.isNullOrBlank() && applyToExistingMembers) {
+                    val assigned = state.orgMembers.filter {
+                        it.status == MemberStatus.ACTIVE.wireValue && it.savedRoleId == savedId
+                    }
+                    orgRepo.applySavedRoleToMembers(
+                        orgId = orgId,
+                        roleId = savedId,
+                        newName = name.trim(),
+                        permissions = safePerms,
+                        targetMembers = assigned
+                    ).onSuccess { updatedCount ->
+                        emitMessage("Saved role '${name.trim()}' updated and applied to $updatedCount member(s)")
+                    }.onFailure { err ->
+                        emitMessage(friendlyFirestoreErrorMessage(err, "Saved role updated, but applying to some members failed."))
+                    }
+                } else {
+                    emitMessage(
+                        if (roleId.isNullOrBlank()) "Created saved role '${name.trim()}'"
+                        else "Updated saved role '${name.trim()}'"
+                    )
+                }
+                onResult(true, null)
+            }.onFailure { err ->
+                val msg = friendlyFirestoreErrorMessage(err, "Could not save custom role.")
+                emitMessage(msg)
+                onResult(false, msg)
+            }
+        }
+    }
+
+    fun deleteSavedRole(
+        role: CloudSavedRole,
+        onResult: (Boolean, String?) -> Unit = { _, _ -> }
+    ) {
+        val state = uiState.value
+        if (!state.isAdmin) {
+            val msg = "Only Owners and Admins can delete saved roles."
+            emitMessage(msg)
+            onResult(false, msg)
+            return
+        }
+        val activeUsers = state.orgMembers.count {
+            it.status == MemberStatus.ACTIVE.wireValue && it.savedRoleId == role.id
+        }
+        val guardError = com.example.domain.SavedRoleValidator.canDeleteSavedRole(activeUsers)
+        if (guardError != null) {
+            emitMessage(guardError)
+            onResult(false, guardError)
+            return
+        }
+        viewModelScope.launch {
+            orgRepo.deleteSavedRole(orgId, role)
+                .onSuccess {
+                    emitMessage("Deleted saved role '${role.name}'")
+                    onResult(true, null)
+                }
+                .onFailure { err ->
+                    val msg = friendlyFirestoreErrorMessage(err, "Could not delete saved role.")
+                    emitMessage(msg)
+                    onResult(false, msg)
+                }
         }
     }
 
@@ -4582,7 +4799,14 @@ class SchoolViewModel(
         expiresInHours: Int,
         onCreated: (CloudInviteCode) -> Unit = {}
     ) {
-        val orgName = uiState.value.activeOrg?.name ?: return
+        val state = uiState.value
+        val orgName = state.activeOrg?.name ?: return
+        val roleGuard = OrgAccessEvaluator.canAssignRole(state.accessProfile, presetRole)
+        if (roleGuard != null) {
+            emitMessage(roleGuard)
+            return
+        }
+        val safePerms = com.example.domain.SavedRoleValidator.sanitizePermissions(permissions, state.isOwner)
         viewModelScope.launch {
             orgRepo.createInviteCode(
                 orgId = orgId,
@@ -4590,7 +4814,7 @@ class SchoolViewModel(
                 presetRole = presetRole,
                 allSchools = allSchools,
                 schoolIds = schoolIds,
-                permissions = permissions,
+                permissions = safePerms,
                 expiresInHours = expiresInHours
             ).onSuccess { created ->
                 emitMessage("Created one-time invite code: ${created.code}")
@@ -7676,6 +7900,7 @@ private data class AdminAndPhase4Bundle(
     val members: List<CloudMember>,
     val joinRequests: List<CloudJoinRequest>,
     val inviteCodes: List<CloudInviteCode>,
+    val savedRoles: List<CloudSavedRole>,
     val auditLogs: List<CloudAuditLog>,
     val phase4: CloudPhase4Snapshot,
     val timetable: CloudTimetableSnapshot,

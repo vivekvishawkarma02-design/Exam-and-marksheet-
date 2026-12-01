@@ -1110,6 +1110,8 @@ fun OrgPickerAndOnboardingScreen(
                             req = req,
                             onRefresh = onRefresh,
                             onCancel = { onCancelPendingRequest(req.orgId) },
+                            onReapply = onJoinOrgClick,
+                            onOpenApproved = { onSelectOrg(req.orgId) },
                             modifier = Modifier.calmEnterOnce(index = memberships.size + idx)
                         )
                     }
@@ -1296,21 +1298,36 @@ private fun OrganisationPickerCard(
 
 @OptIn(ExperimentalLayoutApi::class)
 @Composable
-private fun PendingJoinRequestCard(
+internal fun PendingJoinRequestCard(
     req: CloudPendingRequestRef,
     onRefresh: () -> Unit,
     onCancel: () -> Unit,
+    onReapply: (() -> Unit)? = null,
+    onOpenApproved: (() -> Unit)? = null,
     modifier: Modifier = Modifier
 ) {
     val isRejected = req.status.equals("rejected", ignoreCase = true)
+    val isApproved = req.status.equals("approved", ignoreCase = true)
     val colors = AppTheme.colors
+    val containerColor = when {
+        isApproved -> PassGreenContainer
+        isRejected -> FailRedContainer
+        else -> AbsentAmberContainer
+    }
+    val borderColor = when {
+        isApproved -> PassGreen.copy(alpha = 0.45f)
+        isRejected -> FailRed.copy(alpha = 0.45f)
+        else -> AbsentAmber.copy(alpha = 0.45f)
+    }
+    val statusAccent = when {
+        isApproved -> PassGreen
+        isRejected -> FailRed
+        else -> AbsentAmber
+    }
     Surface(
         shape = RoundedCornerShape(AppTheme.radii.lg),
-        color = if (isRejected) FailRedContainer else AbsentAmberContainer,
-        border = BorderStroke(
-            1.dp,
-            if (isRejected) FailRed.copy(alpha = 0.4f) else AbsentAmber.copy(alpha = 0.4f)
-        ),
+        color = containerColor,
+        border = BorderStroke(1.dp, borderColor),
         modifier = modifier
             .fillMaxWidth()
             .testTag("pending_request_card_${req.orgCode}")
@@ -1324,28 +1341,69 @@ private fun PendingJoinRequestCard(
                 horizontalArrangement = Arrangement.spacedBy(8.dp)
             ) {
                 Icon(
-                    imageVector = if (isRejected) Icons.Default.Cancel else Icons.Default.HourglassTop,
+                    imageVector = when {
+                        isApproved -> Icons.Default.CheckCircle
+                        isRejected -> Icons.Default.Cancel
+                        else -> Icons.Default.HourglassTop
+                    },
                     contentDescription = null,
-                    tint = if (isRejected) FailRed else AbsentAmber
+                    tint = statusAccent
                 )
                 Column(modifier = Modifier.weight(1f)) {
                     AdaptiveTitleText(
                         text = req.orgName.ifBlank { req.orgCode },
                         style = MaterialTheme.typography.titleMedium,
-                        color = if (isRejected) FailRed else Color(0xFF4E2D00)
+                        color = when {
+                            isApproved -> PassGreen
+                            isRejected -> FailRed
+                            else -> Color(0xFF4E2D00)
+                        }
                     )
                     Text(
-                        text = if (isRejected)
-                            "Request was not approved • Role: ${OrgRole.fromRaw(req.requestedRole).label}"
-                        else
-                            "Waiting for admin approval • Requested: ${OrgRole.fromRaw(req.requestedRole).label}",
+                        text = when {
+                            isApproved -> "Approved — your access is ready"
+                            isRejected -> "Request was not approved"
+                            else -> "Waiting for approval from the school owner or admin"
+                        },
                         style = MaterialTheme.typography.bodySmall,
-                        color = if (isRejected) FailRed else Color(0xFF6B4200)
+                        fontWeight = FontWeight.SemiBold,
+                        color = when {
+                            isApproved -> PassGreen
+                            isRejected -> FailRed
+                            else -> Color(0xFF6B4200)
+                        }
                     )
                 }
             }
+            if (isRejected && req.rejectionReason.isNotBlank()) {
+                Surface(
+                    shape = RoundedCornerShape(10.dp),
+                    color = colors.solidSubtleSurface,
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .testTag("rejection_reason_box_${req.orgCode}")
+                ) {
+                    Column(modifier = Modifier.padding(10.dp), verticalArrangement = Arrangement.spacedBy(2.dp)) {
+                        Text(
+                            text = "Note from admin:",
+                            style = MaterialTheme.typography.labelSmall,
+                            fontWeight = FontWeight.Bold,
+                            color = FailRed
+                        )
+                        Text(
+                            text = req.rejectionReason,
+                            style = MaterialTheme.typography.bodySmall,
+                            color = colors.textPrimary
+                        )
+                    }
+                }
+            }
             Text(
-                text = "School and student data remain completely hidden until an admin approves your request.",
+                text = when {
+                    isApproved -> "Tap Open Organisation to start working with the permissions granted by your admin."
+                    isRejected -> "You can dismiss this card or send a new join request later."
+                    else -> "School and student data remain completely hidden until an owner or admin approves your request."
+                },
                 style = MaterialTheme.typography.labelSmall,
                 color = colors.textSecondary
             )
@@ -1354,18 +1412,37 @@ private fun PendingJoinRequestCard(
                 horizontalArrangement = Arrangement.spacedBy(8.dp),
                 verticalArrangement = Arrangement.spacedBy(8.dp)
             ) {
-                GlassButton(
-                    text = "Check Status",
-                    onClick = onRefresh,
-                    variant = GlassButtonVariant.Secondary,
-                    leadingIcon = Icons.Default.Refresh
-                )
-                GlassButton(
-                    text = if (isRejected) "Dismiss" else "Cancel Request",
-                    onClick = onCancel,
-                    variant = GlassButtonVariant.Text,
-                    isDestructive = true
-                )
+                if (isApproved && onOpenApproved != null) {
+                    GlassButton(
+                        text = "Open Organisation",
+                        onClick = onOpenApproved,
+                        variant = GlassButtonVariant.Primary,
+                        modifier = Modifier.testTag("open_approved_org_${req.orgCode}")
+                    )
+                } else {
+                    GlassButton(
+                        text = "Check Status",
+                        onClick = onRefresh,
+                        variant = GlassButtonVariant.Secondary,
+                        leadingIcon = Icons.Default.Refresh,
+                        modifier = Modifier.testTag("check_status_${req.orgCode}")
+                    )
+                    if (isRejected && onReapply != null) {
+                        GlassButton(
+                            text = "Send New Request",
+                            onClick = onReapply,
+                            variant = GlassButtonVariant.Primary,
+                            modifier = Modifier.testTag("reapply_request_${req.orgCode}")
+                        )
+                    }
+                    GlassButton(
+                        text = if (isRejected) "Dismiss" else "Cancel Request",
+                        onClick = onCancel,
+                        variant = GlassButtonVariant.Text,
+                        isDestructive = true,
+                        modifier = Modifier.testTag("cancel_request_${req.orgCode}")
+                    )
+                }
             }
         }
     }
@@ -1779,8 +1856,8 @@ fun JoinOrganisationScreen(
     onSubmitJoinRequest: (
         orgLookup: com.example.data.cloud.CloudOrgCodeLookup,
         displayName: String,
-        message: String,
-        requestedRole: OrgRole
+        phone: String,
+        message: String
     ) -> Unit,
     onRedeemInviteCode: (orgCode: String, inviteCode: String) -> Unit,
     onBack: () -> Unit,
@@ -1792,8 +1869,9 @@ fun JoinOrganisationScreen(
     var selectedTab by remember { mutableIntStateOf(0) }
     var orgCodeInput by remember { mutableStateOf("") }
     var displayName by remember { mutableStateOf(defaultDisplayName) }
+    var phone by remember { mutableStateOf("") }
     var message by remember { mutableStateOf("") }
-    var requestedRole by remember { mutableStateOf(OrgRole.TEACHER) }
+    var formError by remember { mutableStateOf<String?>(null) }
 
     var inviteOrgCode by remember { mutableStateOf("") }
     var inviteCode by remember { mutableStateOf("") }
@@ -1967,46 +2045,68 @@ fun JoinOrganisationScreen(
 
                                     GlassTextField(
                                         value = displayName,
-                                        onValueChange = { displayName = it.take(120) },
+                                        onValueChange = {
+                                            displayName = it.take(120)
+                                            formError = null
+                                        },
                                         label = "Your Full Name *",
-                                        singleLine = true
+                                        singleLine = true,
+                                        modifier = Modifier.testTag("join_name_input")
                                     )
 
-                                    Text(
-                                        text = "I am joining as:",
-                                        style = MaterialTheme.typography.labelLarge,
-                                        color = colors.textPrimary
+                                    GlassTextField(
+                                        value = phone,
+                                        onValueChange = { raw ->
+                                            phone = raw.filter { it.isDigit() || it == '+' || it == ' ' || it == '-' }.take(20)
+                                            formError = null
+                                        },
+                                        label = "Phone Number *",
+                                        placeholder = "e.g. 9876543210",
+                                        singleLine = true,
+                                        keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Phone),
+                                        modifier = Modifier.testTag("join_phone_input")
                                     )
-                                    FlowRow(
-                                        horizontalArrangement = Arrangement.spacedBy(8.dp),
-                                        verticalArrangement = Arrangement.spacedBy(8.dp)
-                                    ) {
-                                        OrgRole.joinRequestRoles.forEach { role ->
-                                            GlassChip(
-                                                label = role.shortLabel,
-                                                selected = requestedRole == role,
-                                                onClick = { requestedRole = role },
-                                                modifier = Modifier.testTag("join_role_${role.name}")
-                                            )
-                                        }
-                                    }
 
                                     GlassTextField(
                                         value = message,
-                                        onValueChange = { message = it.take(400) },
-                                        label = "Message to Admin (optional)",
-                                        placeholder = "e.g. I teach Class 5 Math",
+                                        onValueChange = {
+                                            message = it.take(400)
+                                            formError = null
+                                        },
+                                        label = "Short Message (what you teach or do)",
+                                        placeholder = "e.g. Class 5 Math teacher / Office fee desk",
                                         singleLine = false,
                                         maxLines = 4,
                                         modifier = Modifier.testTag("join_message_input")
                                     )
 
+                                    Text(
+                                        text = "The school owner or admin will choose your role and permissions after reviewing your request.",
+                                        style = MaterialTheme.typography.labelSmall,
+                                        color = colors.textSecondary
+                                    )
+
+                                    if (formError != null) {
+                                        Text(
+                                            text = formError!!,
+                                            style = MaterialTheme.typography.labelSmall,
+                                            color = FailRed,
+                                            modifier = Modifier.testTag("join_form_error")
+                                        )
+                                    }
+
+                                    val validationError = com.example.domain.JoinRequestFormValidator.validate(displayName, phone, message)
                                     GlassButton(
                                         text = if (state.isSubmitting) "Sending Request…" else "Send Join Request",
                                         onClick = {
-                                            onSubmitJoinRequest(lookup.org, displayName, message, requestedRole)
+                                            if (validationError != null) {
+                                                formError = validationError
+                                            } else {
+                                                formError = null
+                                                onSubmitJoinRequest(lookup.org, displayName.trim(), phone.trim(), message.trim())
+                                            }
                                         },
-                                        enabled = !state.isSubmitting && displayName.trim().isNotEmpty(),
+                                        enabled = !state.isSubmitting,
                                         modifier = Modifier
                                             .fillMaxWidth()
                                             .heightIn(min = 52.dp)

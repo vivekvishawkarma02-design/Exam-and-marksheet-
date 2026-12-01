@@ -91,6 +91,7 @@ fun Phase10EnquiryScreen(
     uiState: SchoolUiState,
     viewModel: SchoolViewModel,
     initialOpenSettingsDialog: Boolean = false,
+    initialOpenAddEnquiryDialog: Boolean = false,
     onInitialJumpConsumed: () -> Unit = {},
     onBack: () -> Unit
 ) {
@@ -130,11 +131,20 @@ fun Phase10EnquiryScreen(
     var searchQuery by remember { mutableStateOf("") }
     var statusFilter by remember { mutableStateOf<EnquiryStatus?>(null) }
 
-    var showAddEditDialog by remember { mutableStateOf(false) }
+    var showAddEditDialog by remember { mutableStateOf(initialOpenAddEnquiryDialog && canEdit) }
     var editingEnquiry by remember { mutableStateOf<AdmissionEnquiryRecord?>(null) }
     var whatsappDialogTarget by remember { mutableStateOf<AdmissionEnquiryRecord?>(null) }
     var convertTarget by remember { mutableStateOf<AdmissionEnquiryRecord?>(null) }
     var showSettingsDialog by remember { mutableStateOf(initialOpenSettingsDialog) }
+    LaunchedEffect(initialOpenAddEnquiryDialog, canEdit) {
+        if (initialOpenAddEnquiryDialog) {
+            if (canEdit) {
+                editingEnquiry = null
+                showAddEditDialog = true
+            }
+            onInitialJumpConsumed()
+        }
+    }
     LaunchedEffect(initialOpenSettingsDialog) {
         if (initialOpenSettingsDialog) {
             showSettingsDialog = true

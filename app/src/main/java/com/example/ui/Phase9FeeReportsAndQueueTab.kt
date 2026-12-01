@@ -109,7 +109,9 @@ private enum class FeeReportSubView(val label: String) {
 @OptIn(ExperimentalLayoutApi::class)
 @Composable
 fun Phase9FeeReportsTab(
-    viewModel: SchoolViewModel
+    viewModel: SchoolViewModel,
+    initialSubViewIndex: Int? = null,
+    onInitialSubViewConsumed: () -> Unit = {}
 ) {
     val uiState by viewModel.uiState.collectAsStateWithLifecycle()
     val context = LocalContext.current
@@ -123,7 +125,19 @@ fun Phase9FeeReportsTab(
         uiState.feeStructureForSchool(schoolDocId, session)
     }
 
-    var activeSubView by remember { mutableStateOf(FeeReportSubView.DAY_COLLECTION) }
+    var activeSubView by remember {
+        mutableStateOf(
+            initialSubViewIndex?.let { FeeReportSubView.entries.getOrNull(it) }
+                ?: FeeReportSubView.DAY_COLLECTION
+        )
+    }
+    LaunchedEffect(initialSubViewIndex) {
+        val target = initialSubViewIndex?.let { FeeReportSubView.entries.getOrNull(it) }
+        if (target != null) {
+            activeSubView = target
+            onInitialSubViewConsumed()
+        }
+    }
 
     var startDateIso by remember { mutableStateOf(Phase6DateUtils.todayIso()) }
     var endDateIso by remember { mutableStateOf(Phase6DateUtils.todayIso()) }

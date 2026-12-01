@@ -293,7 +293,9 @@ fun Phase9StudentRegisterScreen(
     onOpenCertificatesForStudent: (StudentEntity) -> Unit = {},
     onOpenCoScholasticForStudent: (StudentEntity) -> Unit = {},
     onNavigateToTransport: () -> Unit = {},
-    onOpenStudentProfile: (StudentEntity) -> Unit = {}
+    onOpenStudentProfile: (StudentEntity) -> Unit = {},
+    initialOpenAddStudentDialog: Boolean = false,
+    onInitialJumpConsumed: () -> Unit = {}
 ) {
     BackHandler(onBack = onBack)
 
@@ -317,7 +319,16 @@ fun Phase9StudentRegisterScreen(
     var siblingGroupFilter by remember { mutableStateOf<String?>(null) }
 
     var editingStudent by remember { mutableStateOf<StudentEntity?>(null) }
-    var showAddEditDialog by remember { mutableStateOf(false) }
+    var showAddEditDialog by remember { mutableStateOf(initialOpenAddStudentDialog && canEditRegister) }
+    LaunchedEffect(initialOpenAddStudentDialog, canEditRegister) {
+        if (initialOpenAddStudentDialog) {
+            if (canEditRegister) {
+                editingStudent = null
+                showAddEditDialog = true
+            }
+            onInitialJumpConsumed()
+        }
+    }
     var deletingStudent by remember { mutableStateOf<StudentEntity?>(null) }
     var classChangeTarget by remember { mutableStateOf<StudentEntity?>(null) }
     var statusChangeTarget by remember { mutableStateOf<StudentEntity?>(null) }

@@ -113,6 +113,7 @@ private enum class RemarksAndPtmTab(val en: String, val hi: String) {
 fun Phase19RemarksAndPtmScreen(
     viewModel: SchoolViewModel,
     initialOpenCategoryDialog: Boolean = false,
+    initialTabIndex: Int? = null,
     onInitialJumpConsumed: () -> Unit = {},
     onBack: () -> Unit
 ) {
@@ -186,7 +187,13 @@ fun Phase19RemarksAndPtmScreen(
         return
     }
 
-    var selectedTab by remember { mutableIntStateOf(0) }
+    var selectedTab by remember { mutableIntStateOf((initialTabIndex ?: 0).coerceIn(0, 2)) }
+    LaunchedEffect(initialTabIndex) {
+        if (initialTabIndex != null) {
+            selectedTab = initialTabIndex.coerceIn(0, 2)
+            onInitialJumpConsumed()
+        }
+    }
     val activeSchoolDocId = uiState.activeSchoolDocId
     val activeSchoolLongId = uiState.activeSchool.id
     val schoolName = uiState.activeSchool.name

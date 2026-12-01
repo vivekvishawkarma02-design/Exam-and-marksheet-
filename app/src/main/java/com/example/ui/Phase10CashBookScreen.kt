@@ -125,6 +125,7 @@ fun Phase10CashBookScreen(
     uiState: SchoolUiState,
     viewModel: SchoolViewModel,
     initialTabIndex: Int? = null,
+    initialDateIso: String? = null,
     onInitialJumpConsumed: () -> Unit = {},
     onBack: () -> Unit
 ) {
@@ -161,8 +162,14 @@ fun Phase10CashBookScreen(
             onInitialJumpConsumed()
         }
     }
-    var selectedDateIso by remember { mutableStateOf(Phase6DateUtils.todayIso()) }
-    var selectedYearMonth by remember { mutableStateOf(Phase6DateUtils.todayIso().take(7)) }
+    var selectedDateIso by remember { mutableStateOf(initialDateIso ?: Phase6DateUtils.todayIso()) }
+    LaunchedEffect(initialDateIso) {
+        if (!initialDateIso.isNullOrBlank()) {
+            selectedDateIso = initialDateIso
+            onInitialJumpConsumed()
+        }
+    }
+    var selectedYearMonth by remember { mutableStateOf(selectedDateIso.take(7)) }
 
     var showEntryDialog by remember { mutableStateOf(false) }
     var entryDialogType by remember { mutableStateOf(CashBookEntryType.EXPENSE) }

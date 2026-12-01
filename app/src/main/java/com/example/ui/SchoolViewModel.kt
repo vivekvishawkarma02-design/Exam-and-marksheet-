@@ -230,6 +230,9 @@ import com.example.domain.FeeCollectionEngine
 import com.example.domain.FeeMessageSentLog
 import com.example.domain.FeeReceiptRecord
 import com.example.domain.FeeStructureConfig
+import com.example.domain.HomeDailyPermissions
+import com.example.domain.HomeDailyWorkEngine
+import com.example.domain.HomeDailyWorkSnapshot
 import com.example.domain.Phase9AccessEvaluator
 import com.example.domain.SchoolNoticeRecord
 import com.example.domain.StudentFeeAccountSummary
@@ -943,6 +946,137 @@ data class SchoolUiState(
             transportRoutes = transportRoutes,
             isFirstTimeGuideSkipped = isFirstTimeGuideSkipped,
             aliasSet = aliasSetForSchool(activeSchDocId)
+        )
+    }
+
+    /**
+     * Task N6H: Builds the role-based Daily Work Home snapshot strictly from existing
+     * in-memory listeners and existing domain engines — ZERO new Firestore reads.
+     */
+    fun buildHomeDailyWorkSnapshot(todayIso: String = Phase6DateUtils.todayIso()): HomeDailyWorkSnapshot {
+        val activeSchDocId = activeSchoolDocId
+        val activeSch = activeSchool
+        val activeCls = classesForSchool(activeSch.id)
+        val activeStu = sessionStudents
+        val activeStuWithDocIds = activeStu.map { st -> studentDocIdFor(st.id) to st }
+
+        val hasAnyEdit = canEditFees ||
+            canEdit(AppModule.ATTENDANCE) ||
+            canEdit(AppModule.MARKS) ||
+            canEdit(AppModule.STUDENTS) ||
+            canEditStudentRegister ||
+            canEditEnquiry ||
+            canEditCashBook ||
+            canEdit(AppModule.SETTINGS)
+
+        val permissions = HomeDailyPermissions(
+            isOwnerOrAdmin = activeOrg == null || isAdmin,
+            isTeacher = currentMember?.orgRole == OrgRole.TEACHER,
+            isViewOnlyRole = currentMember != null && !isAdmin && currentMember.orgRole != OrgRole.TEACHER && !hasAnyEdit,
+            canAccessStudentAttendance = canAccessStudentAttendance,
+            canViewAttendanceOverview = activeOrg == null || isAdmin || canView(AppModule.ATTENDANCE),
+            canTakeAttendance = activeOrg == null || isAdmin || canEdit(AppModule.ATTENDANCE) ||
+                (effectiveOwnTeacherScope?.classTeacherSections?.isNotEmpty() == true),
+            canViewFees = canViewFees,
+            canEditFees = canEditFees,
+            canViewCashBook = canViewCashBook,
+            canViewMarks = canView(AppModule.MARKS),
+            canEditMarks = canEdit(AppModule.MARKS),
+            canViewReports = canView(AppModule.REPORTS),
+            canViewStudents = canView(AppModule.STUDENTS),
+            canEditStudents = canEdit(AppModule.STUDENTS),
+            canViewStudentRegister = canViewStudentRegister,
+            canEditStudentRegister = canEditStudentRegister,
+            canViewEnquiry = canViewEnquiry,
+            canEditEnquiry = canEditEnquiry,
+            canViewTimetable = canView(AppModule.TIMETABLE),
+            canViewExams = canViewExams,
+            canViewCertificates = canViewCertificates,
+            canViewTransport = canViewTransport,
+            canViewClassDiary = canViewClassDiary,
+            canViewBirthdays = canViewBirthdays,
+            canOpenRemarksPtm = canOpenStudentRemarksModule,
+            canViewGate = canViewGateModule,
+            canManageMembers = canManageMembers(),
+            canEditSettings = canEdit(AppModule.SETTINGS),
+            hasLinkedTeacher = resolveOwnLinkedTeacher() != null,
+            hasOwnExamDuties = ownExamDuties.isNotEmpty()
+        )
+
+        val attendanceSummaries = if (permissions.canAccessStudentAttendance) {
+            computeTodayAttendanceSummaries(todayIso)
+        } else {
+            emptyList()
+        }
+        val pendingMarks = if (permissions.canViewMarks) {
+            computePendingMarksItems()
+        } else {
+            emptyList()
+        }
+        val aliasSet = aliasSetForSchool(activeSchDocId)
+        val birthdayBundle = if (permissions.canViewBirthdays && activeSchDocId.isNotBlank()) {
+            Phase18DiaryAndBirthdayEngine.computeBirthdaySummary(
+                schoolId = activeSchDocId,
+                session = filter.session,
+                todayIso = todayIso,
+                students = activeStu,
+                teachers = effectivePhase12Teachers,
+                config = birthdayConfigForSchool(activeSchDocId),
+                wishes = birthdayWishes,
+                member = accessProfile,
+                teacherScope = effectiveOwnTeacherScope,
+                schoolName = activeSch.name,
+                useHindiTemplate = phase10HindiLabels,
+                aliasSet = aliasSet
+            )
+        } else {
+            null
+        }
+
+        val lookup = entityLookup(activeSchDocId, filter.session)
+        return HomeDailyWorkEngine.buildSnapshot(
+            todayIso = todayIso,
+            member = accessProfile,
+            permissions = permissions,
+            activeSchool = if (schools.isNotEmpty()) activeSch else null,
+            activeSchoolDocId = activeSchDocId,
+            schoolNamesByDocId = schoolNamesByDocId,
+            session = filter.session,
+            schoolClassesForActiveSchool = activeCls,
+            sessionStudentsForActiveSchool = activeStu,
+            studentsWithDocIdsForActiveSchool = activeStuWithDocIds,
+            studentDocIdByLongId = studentDocIdByLongId,
+            entityLookup = lookup,
+            todayAttendanceSummaries = attendanceSummaries,
+            feeStructures = effectivePhase11FeeStructures,
+            activeFeeStructure = feeStructureForPhase11(activeSchDocId, filter.session),
+            studentFeeOverrides = effectivePhase11FeeOverrides,
+            feeReceipts = effectivePhase11FeeReceipts,
+            feeMessageSentLogs = feeMessageSentLogs,
+            cashBookEntries = cashBookEntries,
+            cashBookDayClosings = cashBookDayClosings,
+            cashBookSettings = cashBookSettingsForSchool(activeSchDocId),
+            salaryMonthlyRecords = salaryMonthlyRecords,
+            admissionEnquiries = admissionEnquiries,
+            enquirySettings = enquirySettingsForSchool(activeSchDocId),
+            pendingMarksItems = pendingMarks,
+            pendingJoinRequestCount = pendingJoinRequestCount,
+            transportVehicleDocs = transportVehicleDocuments,
+            transportRoutes = transportRoutes,
+            todayBirthdayItems = birthdayBundle?.todayItems.orEmpty(),
+            examSchedules = examSchedules,
+            examDuties = examDuties,
+            ownExamDuties = ownExamDuties,
+            parentMeetings = parentMeetings,
+            teachers = effectivePhase12Teachers,
+            teacherLeaves = effectivePhase12TeacherLeaves,
+            timetableCells = timetableCells,
+            substitutions = substitutions,
+            periodStructuresBySchool = effectivePeriodStructuresBySchool,
+            classAssignments = classAssignments,
+            classDiaryEntries = classDiaryEntries,
+            ownTeacherScope = effectiveOwnTeacherScope,
+            aliasSet = aliasSet
         )
     }
 

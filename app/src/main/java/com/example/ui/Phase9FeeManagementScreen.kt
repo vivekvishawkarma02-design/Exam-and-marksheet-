@@ -58,6 +58,7 @@ fun Phase9FeeManagementScreen(
     initialQueueMonthFilter: String? = null,
     initialQueueRouteIdFilter: String? = null,
     initialOpenTemplatesDialog: Boolean = false,
+    initialReportsSubView: Int? = null,
     onQueueJumpConsumed: () -> Unit = {},
     onOpenStudentRegister: () -> Unit = {},
     onOpenTransport: () -> Unit = {},
@@ -194,7 +195,9 @@ fun Phase9FeeManagementScreen(
                         viewModel = viewModel
                     )
                     2 -> Phase9FeeReportsTab(
-                        viewModel = viewModel
+                        viewModel = viewModel,
+                        initialSubViewIndex = initialReportsSubView,
+                        onInitialSubViewConsumed = onQueueJumpConsumed
                     )
                     3 -> Phase9SendQueueAndNoticesTab(
                         viewModel = viewModel,

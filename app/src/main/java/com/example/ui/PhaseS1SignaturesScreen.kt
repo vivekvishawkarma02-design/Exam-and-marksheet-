@@ -204,7 +204,7 @@ fun PhaseS1SignaturesScreen(
                 actions = {
                     GlassChip(
                         label = if (canManage) {
-                            if (hi) "एडमिन मोड" else "Owner / Admin"
+                            if (hi) "स्वामी (Owner)" else "Owner"
                         } else {
                             if (hi) "केवल प्रिंट" else "Print Only"
                         },
@@ -248,15 +248,15 @@ fun PhaseS1SignaturesScreen(
                         ) {
                             Icon(
                                 imageVector = if (canManage) Icons.Default.Verified else Icons.Default.Lock,
-                                contentDescription = if (canManage) "Admin access" else "View only",
+                                contentDescription = if (canManage) "Owner access" else "View only",
                                 tint = if (canManage) colors.primaryAccent else colors.textSecondary
                             )
                             Column(modifier = Modifier.weight(1f)) {
                                 Text(
                                     text = if (canManage) {
-                                        if (hi) "स्वामी / एडमिन नियंत्रण सक्रिय" else "Owner / Admin Controls Active"
+                                        if (hi) "स्वामी (Owner) नियंत्रण सक्रिय" else "Owner Controls Active"
                                     } else {
-                                        if (hi) "केवल स्वामी और एडमिन बदल सकते हैं" else "Read-Only: Owner & Admin Only"
+                                        if (hi) "केवल स्कूल स्वामी (Owner) बदल सकते हैं" else "Read-Only: Owner Only"
                                     },
                                     style = MaterialTheme.typography.titleSmall,
                                     fontWeight = FontWeight.SemiBold,
@@ -264,9 +264,9 @@ fun PhaseS1SignaturesScreen(
                                 )
                                 Text(
                                     text = if (hi) {
-                                        "केवल OWNER और ADMIN हस्ताक्षर या स्कूल मुहर जोड़, बदल या निष्क्रिय कर सकते हैं। पुराने जारी दस्तावेज़ (रसीद, प्रमाणपत्र) अपनी जारी तिथि वाले संस्करण का ही उपयोग करते हैं।"
+                                        "केवल स्कूल स्वामी (OWNER) हस्ताक्षर या स्कूल मुहर जोड़, बदल या निष्क्रिय कर सकते हैं। पुराने जारी दस्तावेज़ (रसीद, प्रमाणपत्र) अपनी जारी तिथि वाले संस्करण का ही उपयोग करते हैं।"
                                     } else {
-                                        "Only OWNER and ADMIN can add, replace, or deactivate signatures and seals. Reprinting an old receipt or certificate automatically uses the signature version that applied on its date."
+                                        "Only the school OWNER can add, replace, or deactivate signatures and seals. Reprinting an old receipt or certificate automatically uses the signature version that applied on its date."
                                     },
                                     style = MaterialTheme.typography.bodySmall,
                                     color = colors.textSecondary
@@ -504,9 +504,9 @@ fun PhaseS1SignaturesScreen(
                                 "Custom Signature Slots (${customLabels.size})"
                             },
                             subtitle = if (hi) {
-                                "एडमिन द्वारा परिभाषित पद (जैसे 'Accountant', 'Hostel Warden')"
+                                "स्वामी द्वारा परिभाषित पद (जैसे 'Accountant', 'Hostel Warden')"
                             } else {
-                                "Admin-defined signature roles (for example, 'Accountant', 'Coordinator')"
+                                "Owner-defined signature roles (for example, 'Accountant', 'Coordinator')"
                             },
                             initiallyExpanded = true,
                             modifier = Modifier

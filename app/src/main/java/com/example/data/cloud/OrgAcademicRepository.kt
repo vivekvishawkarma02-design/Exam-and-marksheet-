@@ -156,7 +156,7 @@ class OrgAcademicRepository(
     fun observeAllowedSchools(orgId: String, member: MemberAccessProfile): Flow<CloudSchoolsSnapshot> {
         if (!OrgAccessEvaluator.isActive(member)) return flowOf(CloudSchoolsSnapshot())
         val orgSchoolsRef = db.collection("organisations").document(orgId).collection("schools")
-        return if (OrgAccessEvaluator.isAdmin(member) || member.allSchools) {
+        return if (OrgAccessEvaluator.isOwner(member) || member.allSchools) {
             orgSchoolsRef
                 .snapshots(MetadataChanges.INCLUDE)
                 .map { snap ->
@@ -238,7 +238,7 @@ class OrgAcademicRepository(
             OrgAccessEvaluator.canViewModule(member, AppModule.SESSION_PROMOTION) ||
             OrgAccessEvaluator.canViewModule(member, AppModule.RESULT_ANALYSIS)
 
-        val canReadMarkLogs = OrgAccessEvaluator.isAdmin(member) ||
+        val canReadMarkLogs = OrgAccessEvaluator.isOwner(member) ||
             OrgAccessEvaluator.canViewModule(member, AppModule.MARKS)
 
         val canReadCo = OrgAccessEvaluator.canViewModule(member, AppModule.CO_SCHOLASTIC) ||
@@ -1119,7 +1119,7 @@ class OrgAcademicRepository(
         onProgress: (doneOps: Int, totalOps: Int, stepLabel: String) -> Unit
     ): Result<Int> {
         val uid = auth.currentUser?.uid ?: return Result.failure(IllegalStateException("User must be signed in."))
-        val editorName = orgRepo.currentEditorName().take(120).ifBlank { "Admin" }
+        val editorName = orgRepo.currentEditorName().take(120).ifBlank { "Owner" }
         val nowMs = System.currentTimeMillis()
         val orgRef = db.collection("organisations").document(orgId)
         val schoolRef = orgRef.collection("schools").document(plan.schoolId)

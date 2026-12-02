@@ -1931,9 +1931,9 @@ fun HomeNoAccessCard(
             )
             Text(
                 text = if (isHindi) {
-                    "कृपया अपने स्कूल एडमिन या ओनर से अनुमति देने का अनुरोध करें।"
+                    "कृपया अपने स्कूल स्वामी (Owner) से अनुमति देने का अनुरोध करें।"
                 } else {
-                    "Ask your school Owner or Admin to assign your role or modules."
+                    "Ask your school Owner to assign your role or modules."
                 },
                 style = MaterialTheme.typography.bodySmall,
                 color = colors.textSecondary,

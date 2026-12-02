@@ -55,13 +55,13 @@ object Phase14AccessEvaluator {
         return OrgAccessEvaluator.canEditModule(member, AppModule.SESSION_PROMOTION)
     }
 
-    /** Bulk Student Import is restricted strictly to Owner and Admins. */
+    /** Bulk Student Import is restricted strictly to the Organisation Owner. */
     fun canUseBulkStudentImport(member: MemberAccessProfile?): Boolean =
-        OrgAccessEvaluator.isAdmin(member)
+        OrgAccessEvaluator.isOwner(member)
 
-    /** Backup & Export ZIP is restricted strictly to Owner and Admins. */
+    /** Backup & Export ZIP is restricted strictly to the Organisation Owner. */
     fun canUseBackupExport(member: MemberAccessProfile?): Boolean =
-        OrgAccessEvaluator.isAdmin(member)
+        OrgAccessEvaluator.isOwner(member)
 
     /** Staff Salary CSV in backup ZIP is restricted strictly to the Organisation Owner. */
     fun canIncludeSalaryInBackup(member: MemberAccessProfile?): Boolean =
@@ -1436,7 +1436,7 @@ data class BulkImportLogRecord(
         "errorCount" to errorCount.coerceAtLeast(0).toLong(),
         "updateMatchingEnabled" to updateMatchingEnabled,
         "actorUid" to actorUid,
-        "actorName" to actorName.trim().ifBlank { "Admin" }.take(120),
+        "actorName" to actorName.trim().ifBlank { "Owner" }.take(120),
         "importedAtMs" to importedAtMs.coerceAtLeast(0L),
         "createdAt" to createdAtValue
     )
@@ -2071,8 +2071,8 @@ data class BackupExportLogRecord(
         "studentCount" to studentCount.coerceAtLeast(0).toLong(),
         "receiptCount" to receiptCount.coerceAtLeast(0).toLong(),
         "actorUid" to actorUid,
-        "actorName" to actorName.trim().ifBlank { "Admin" }.take(120),
-        "actorRole" to if (actorRole.equals("OWNER", ignoreCase = true)) "OWNER" else "ADMIN",
+        "actorName" to actorName.trim().ifBlank { "Owner" }.take(120),
+        "actorRole" to "OWNER",
         "exportedAtMs" to exportedAtMs.coerceAtLeast(0L),
         "createdAt" to createdAtValue
     )
@@ -2095,7 +2095,7 @@ data class BackupExportLogRecord(
                 receiptCount = (data["receiptCount"] as? Number)?.toInt() ?: 0,
                 actorUid = (data["actorUid"] as? String).orEmpty(),
                 actorName = (data["actorName"] as? String).orEmpty(),
-                actorRole = (data["actorRole"] as? String).orEmpty().ifBlank { "ADMIN" },
+                actorRole = (data["actorRole"] as? String).orEmpty().ifBlank { "OWNER" },
                 exportedAtMs = (data["exportedAtMs"] as? Number)?.toLong() ?: 0L,
                 hasPendingWrites = hasPendingWrites
             )
@@ -2161,7 +2161,7 @@ object BackupExportZipEngine {
         exportedAtMs: Long = System.currentTimeMillis()
     ): Result<BackupExportZipResult> {
         if (!Phase14AccessEvaluator.canUseBackupExport(actorMember)) {
-            return Result.failure(SecurityException("Only the Owner or an Admin can export a backup."))
+            return Result.failure(SecurityException("Only the Owner can export a backup."))
         }
         val includeSalary = Phase14AccessEvaluator.canIncludeSalaryInBackup(actorMember)
         val dateStamp = SimpleDateFormat("yyyyMMdd_HHmm", Locale.US).format(Date(exportedAtMs))

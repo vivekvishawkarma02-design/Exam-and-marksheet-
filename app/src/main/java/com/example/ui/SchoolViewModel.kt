@@ -1812,7 +1812,7 @@ data class SchoolUiState(
         get() = if (activeOrg == null) true else OrgAccessEvaluator.isOwner(accessProfile)
 
     val isAdmin: Boolean
-        get() = if (activeOrg == null) true else OrgAccessEvaluator.isAdmin(accessProfile)
+        get() = isOwner
 
     val needsTeacherProfile: Boolean
         get() = OrgAccessEvaluator.needsTeacherProfileOnboarding(accessProfile)
@@ -2882,7 +2882,7 @@ class SchoolViewModel(
         viewModelScope.launch {
             combine(_observerRestartTick, _ownMember) { tick, member ->
                 val p = member?.toAccessProfile()
-                tick to (p != null && (OrgAccessEvaluator.isAdmin(p) || OrgAccessEvaluator.canViewModule(p, AppModule.MEMBERS)))
+                tick to (p != null && (OrgAccessEvaluator.isOwner(p) || OrgAccessEvaluator.canViewModule(p, AppModule.MEMBERS)))
             }
                 .distinctUntilChanged()
                 .flatMapLatest { (_, canViewMembers) ->
@@ -2903,21 +2903,32 @@ class SchoolViewModel(
                     }
                 }
                 .collect { (core, roles) ->
-                    _orgMembers.value = core.first
+                    val loadedMembers = core.first
+                    _orgMembers.value = loadedMembers
                     _joinRequests.value = core.second
                     _inviteCodes.value = core.third
                     _savedRoles.value = roles
+
+                    // One-time idempotent migration of legacy Firestore ADMIN member docs to OTHER ("Admin (old)")
+                    val ownProfile = _ownMember.value?.toAccessProfile()
+                    if (OrgAccessEvaluator.isOwner(ownProfile) &&
+                        loadedMembers.any { it.role.trim().equals("ADMIN", ignoreCase = true) }
+                    ) {
+                        viewModelScope.launch {
+                            orgRepo.migrateLegacyAdminMembersIfNeeded(orgId, loadedMembers)
+                        }
+                    }
                 }
         }
 
-        // 7. Audit Log (Admins ONLY)
+        // 7. Audit Log (Owner ONLY)
         viewModelScope.launch {
             combine(_observerRestartTick, _ownMember) { tick, member ->
-                tick to OrgAccessEvaluator.isAdmin(member?.toAccessProfile())
+                tick to OrgAccessEvaluator.isOwner(member?.toAccessProfile())
             }
                 .distinctUntilChanged()
-                .flatMapLatest { (_, isAdmin) ->
-                    if (!isAdmin) flowOf(emptyList())
+                .flatMapLatest { (_, isOwner) ->
+                    if (!isOwner) flowOf(emptyList())
                     else orgRepo.observeAuditLogs(orgId).catch { handleListenerError(it, "auditLog"); emit(emptyList()) }
                 }
                 .collect { _auditLogs.value = it }
@@ -3094,7 +3105,7 @@ class SchoolViewModel(
             ) { profile, p4 -> profile to p4 }
                 .collect { (profile, p4) ->
                     if (profile == null) return@collect
-                    val canWriteScopes = OrgAccessEvaluator.isAdmin(profile) ||
+                    val canWriteScopes = OrgAccessEvaluator.isOwner(profile) ||
                         OrgAccessEvaluator.canEditModule(profile, AppModule.TEACHERS)
                     if (!canWriteScopes || p4.teachers.isEmpty()) return@collect
                     val derived = Phase7AccessEvaluator.buildTeacherScopes(p4.teachers, p4.classAssignments)
@@ -3497,7 +3508,7 @@ class SchoolViewModel(
             _multiSchoolPendingBundles.value = emptyList()
             _observerRestartTick.value += 1
             isResettingCache = false
-            emitMessage("Your access was updated by an admin. Cached data for removed access has been cleared.")
+            emitMessage("Your access was updated by the Owner. Cached data for removed access has been cleared.")
         }
     }
 
@@ -4354,7 +4365,7 @@ class SchoolViewModel(
     fun saveCoScholasticGrade(studentId: Long, termNo: Int, areaCode: String, grade: String) {
         val (stuDocId, student) = studentDocIdByLongId[studentId] ?: return
         if (!uiState.value.canEditCoScholasticFor(student)) {
-            emitMessage("Only the Class Teacher of ${student.className}-${student.section} (or Admin) can edit co-scholastic grades.")
+            emitMessage("Only the Class Teacher of ${student.className}-${student.section} (or the Owner) can edit co-scholastic grades.")
             return
         }
         val rec = activeSchoolRecord(student.schoolId) ?: return
@@ -4377,7 +4388,7 @@ class SchoolViewModel(
     fun saveTermInfo(info: TermInfoEntity, onSaved: () -> Unit = {}) {
         val (stuDocId, student) = studentDocIdByLongId[info.studentId] ?: return
         if (!uiState.value.canEditCoScholasticFor(student)) {
-            emitMessage("Only the Class Teacher of ${student.className}-${student.section} (or Admin) can edit attendance, remarks, and promotion.")
+            emitMessage("Only the Class Teacher of ${student.className}-${student.section} (or the Owner) can edit attendance, remarks, and promotion.")
             return
         }
         val err = ReportCalculations.validateAttendance(info.daysPresent, info.workingDays)
@@ -4651,9 +4662,9 @@ class SchoolViewModel(
             oldCustomRoleName = targetMember.customRoleName,
             newCustomRoleName = customRoleName,
             oldAllSchools = targetMember.allSchools,
-            newAllSchools = allSchools || newRole == OrgRole.ADMIN,
+            newAllSchools = allSchools,
             oldSchoolIds = targetMember.schools,
-            newSchoolIds = if (allSchools || newRole == OrgRole.ADMIN) emptyList() else allowedSchoolIds,
+            newSchoolIds = if (allSchools) emptyList() else allowedSchoolIds,
             oldPermissions = targetMember.parsedPermissions,
             newPermissions = safePerms
         )
@@ -4688,8 +4699,8 @@ class SchoolViewModel(
         onResult: (Boolean, String?) -> Unit = { _, _ -> }
     ) {
         val state = uiState.value
-        if (!state.isAdmin) {
-            val msg = "Only Owners and Admins can manage saved roles."
+        if (!state.isOwner) {
+            val msg = "Only the Owner can manage saved roles."
             emitMessage(msg)
             onResult(false, msg)
             return
@@ -4748,8 +4759,8 @@ class SchoolViewModel(
         onResult: (Boolean, String?) -> Unit = { _, _ -> }
     ) {
         val state = uiState.value
-        if (!state.isAdmin) {
-            val msg = "Only Owners and Admins can delete saved roles."
+        if (!state.isOwner) {
+            val msg = "Only the Owner can delete saved roles."
             emitMessage(msg)
             onResult(false, msg)
             return
@@ -5043,18 +5054,28 @@ class SchoolViewModel(
         }
     }
 
-    fun transferOwnership(targetMember: CloudMember, onTransferred: () -> Unit = {}) {
+    fun transferOwnership(
+        targetMember: CloudMember,
+        typedOrgCode: String = "",
+        onTransferred: () -> Unit = {}
+    ) {
         val state = uiState.value
         val org = state.activeOrg ?: return
-        val guardError = OrgAccessEvaluator.canTransferOwnership(state.accessProfile, targetMember.toAccessProfile())
-        if (guardError != null) {
-            emitMessage(guardError)
+        val effectiveTypedCode = typedOrgCode.ifBlank { org.code }
+        val checklist = OrgAccessEvaluator.validateOwnershipTransferConfirmation(
+            actor = state.accessProfile,
+            target = targetMember.toAccessProfile(),
+            typedCode = effectiveTypedCode,
+            expectedOrgCode = org.code
+        )
+        if (!checklist.canConfirmTransfer) {
+            emitMessage(checklist.errorMessage ?: "Could not transfer ownership.")
             return
         }
         viewModelScope.launch {
-            orgRepo.transferOwnership(org, targetMember)
+            orgRepo.transferOwnership(org, targetMember, effectiveTypedCode)
                 .onSuccess {
-                    emitMessage("Transferred ownership to ${targetMember.name}. You are now an Admin.")
+                    emitMessage("Transferred ownership to ${targetMember.name}. You are now Former Owner.")
                     onTransferred()
                 }
                 .onFailure { emitMessage(friendlyFirestoreErrorMessage(it, "Could not transfer ownership.")) }
@@ -6908,7 +6929,7 @@ class SchoolViewModel(
     fun saveSchoolCalendar(calendar: SchoolCalendarConfig, onSaved: () -> Unit = {}) {
         val state = uiState.value
         if (!state.canEditSchoolCalendar(calendar.schoolId)) {
-            emitMessage("Only Admins or Settings/Attendance editors can update the school calendar.")
+            emitMessage("Only the Owner or Settings/Attendance editors can update the school calendar.")
             return
         }
         val validationError = SchoolCalendarEngine.validateTermDates(
@@ -6944,7 +6965,7 @@ class SchoolViewModel(
     ) {
         val state = uiState.value
         if (!state.canEditSchoolCalendar(schoolDocId)) {
-            emitMessage("Only Admins or Settings editors can add a working day exception.")
+            emitMessage("Only the Owner or Settings editors can add a working day exception.")
             return
         }
         val cal = state.calendarForSchool(schoolDocId, state.filter.session)
@@ -6989,7 +7010,7 @@ class SchoolViewModel(
         val cal = state.calendarForSchool(schoolDocId, state.filter.session)
         val dayStatus = SchoolCalendarEngine.dayStatus(cal, dateIso)
         if (dayStatus is DayCalendarStatus.NonWorking) {
-            emitMessage("Blocked: ${dayStatus.reasonTitle}. Use Admin exception if school was open.")
+            emitMessage("Blocked: ${dayStatus.reasonTitle}. Use Owner exception if school was open.")
             return
         }
 

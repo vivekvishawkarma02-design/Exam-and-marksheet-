@@ -350,8 +350,8 @@ internal fun TransportExpenseEditorDialog(
                     Text(
                         text = p10Label(
                             isHindi,
-                            "₹$approvalLimitRs से अधिक खर्च के लिए एडमिन स्वीकृति चुनें:",
-                            "Expense above ₹$approvalLimitRs requires Admin approval:"
+                            "₹$approvalLimitRs से अधिक खर्च के लिए स्वामी स्वीकृति चुनें:",
+                            "Expense above ₹$approvalLimitRs requires Owner approval:"
                         ),
                         style = MaterialTheme.typography.labelSmall,
                         fontWeight = FontWeight.Bold,

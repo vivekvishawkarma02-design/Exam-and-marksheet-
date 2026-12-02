@@ -183,15 +183,16 @@ class SettingsReorganisationN2RobolectricTest {
         assertTrue(salaryEntry.canAccess(ownerState))
         assertTrue(salaryEntry.canEdit(ownerState))
 
-        // 2. ADMIN (default preset: salary = NONE) sees all 8 groups, but salary_rules_config is hidden
-        val adminState = makeState(OrgRole.ADMIN)
+        // 2. Non-owner staff with broad permissions except Salary (salary = NONE) sees all 8 groups, but salary_rules_config is hidden
+        val nonOwnerFullPerms = MemberPermissions.presetFor(OrgRole.OWNER).copy(salary = AccessLevel.NONE)
+        val adminState = makeState(OrgRole.OFFICE_OPERATOR, nonOwnerFullPerms)
         assertEquals(8, SettingsCatalog.visibleGroups(adminState).size)
-        assertFalse("Salary rules must be hidden for Admin without Salary permission", salaryEntry.canAccess(adminState))
+        assertFalse("Salary rules must be hidden for non-owner without Salary permission", salaryEntry.canAccess(adminState))
 
-        // 3. ADMIN granted Salary VIEW sees salary_rules_config as read-only (only Owner can edit SalaryRuleConfig)
+        // 3. Non-owner staff granted Salary VIEW sees salary_rules_config as read-only (only Owner can edit SalaryRuleConfig)
         val adminWithSalaryView = makeState(
-            role = OrgRole.ADMIN,
-            permissions = MemberPermissions.presetFor(OrgRole.ADMIN).copy(salary = AccessLevel.VIEW)
+            role = OrgRole.OFFICE_OPERATOR,
+            permissions = nonOwnerFullPerms.copy(salary = AccessLevel.VIEW)
         )
         assertTrue(salaryEntry.canAccess(adminWithSalaryView))
         assertFalse("SalaryRuleConfig must remain Owner-only for editing", salaryEntry.canEdit(adminWithSalaryView))

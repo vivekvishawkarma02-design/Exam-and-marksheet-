@@ -144,7 +144,7 @@ class Phase14Repository(
         docs: List<DocumentSnapshot>,
         member: MemberAccessProfile
     ): List<DocumentSnapshot> {
-        if (OrgAccessEvaluator.isAdmin(member) || member.allSchools) return docs
+        if (OrgAccessEvaluator.isOwner(member) || member.allSchools) return docs
         val allowed = member.allowedSchoolIds.toSet()
         return docs.filter { doc ->
             val schoolId = doc.getString("schoolId").orEmpty()
@@ -448,7 +448,7 @@ class Phase14Repository(
                 previousCurrentSession = currentSettings.currentSession,
                 previousSessionsCsv = currentSettings.sessionsCsv,
                 appliedByUid = uid,
-                appliedByName = actorName.ifBlank { "Admin" },
+                appliedByName = actorName.ifBlank { "Owner" },
                 appliedAtMs = nowMs,
                 undoExpiresAtMs = nowMs + SessionTransitionEngine.UNDO_WINDOW_MS
             )
@@ -788,7 +788,7 @@ class Phase14Repository(
                 errorCount = errorCount,
                 updateMatchingEnabled = updateMatchingEnabled,
                 actorUid = uid,
-                actorName = actorName.ifBlank { "Admin" },
+                actorName = actorName.ifBlank { "Owner" },
                 importedAtMs = nowMs
             )
             val logRef = orgDoc(orgId).collection("bulkImportLogs").document(logId)
@@ -815,7 +815,7 @@ class Phase14Repository(
                     skippedCount = skippedCount,
                     errorCount = errorCount,
                     updateMatchingEnabled = updateMatchingEnabled,
-                    actorName = actorName.ifBlank { "Admin" },
+                    actorName = actorName.ifBlank { "Owner" },
                     importedAtMs = nowMs,
                     rows = previewRows
                 )
@@ -826,7 +826,7 @@ class Phase14Repository(
     }
 
     // =========================================================================
-    // 5. RECORD BACKUP EXPORT & UPDATE lastBackupEpochMs (Owner & Admin ONLY)
+    // 5. RECORD BACKUP EXPORT & UPDATE lastBackupEpochMs (Owner ONLY)
     // =========================================================================
     fun recordBackupExport(
         orgId: String,
@@ -853,8 +853,8 @@ class Phase14Repository(
                 studentCount = studentCount,
                 receiptCount = receiptCount,
                 actorUid = uid,
-                actorName = actorName.ifBlank { "Admin" },
-                actorRole = if (actorRole.equals("OWNER", ignoreCase = true)) "OWNER" else "ADMIN",
+                actorName = actorName.ifBlank { "Owner" },
+                actorRole = "OWNER",
                 exportedAtMs = exportedAtMs
             )
 

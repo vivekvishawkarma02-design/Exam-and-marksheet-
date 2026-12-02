@@ -119,7 +119,7 @@ class Phase19Repository(
         docs: List<DocumentSnapshot>,
         member: MemberAccessProfile
     ): List<DocumentSnapshot> {
-        if (OrgAccessEvaluator.isAdmin(member) || member.allSchools) return docs
+        if (OrgAccessEvaluator.isOwner(member) || member.allSchools) return docs
         val allowed = member.allowedSchoolIds.toSet()
         return docs.filter { doc ->
             val schoolId = doc.getString("schoolId").orEmpty().ifBlank { doc.id }
@@ -136,7 +136,7 @@ class Phase19Repository(
             return flowOf(CloudPhase19Snapshot())
         }
 
-        val hasBroadRemarkRead = OrgAccessEvaluator.isAdmin(member) ||
+        val hasBroadRemarkRead = OrgAccessEvaluator.isOwner(member) ||
             OrgAccessEvaluator.canViewModule(member, AppModule.STUDENT_REMARKS)
 
         val ownClassTeacherSections: List<Triple<String, String, String>> = teacherScope?.classTeacherSections
@@ -149,15 +149,15 @@ class Phase19Repository(
 
         val canReadAnyRemarks = hasBroadRemarkRead || ownClassTeacherSections.isNotEmpty()
 
-        val canReadPickups = OrgAccessEvaluator.isAdmin(member) ||
+        val canReadPickups = OrgAccessEvaluator.isOwner(member) ||
             OrgAccessEvaluator.canViewModule(member, AppModule.STUDENT_REGISTER) ||
             OrgAccessEvaluator.canViewModule(member, AppModule.STUDENTS) ||
             OrgAccessEvaluator.canViewModule(member, AppModule.GATE)
 
-        val canReadGate = OrgAccessEvaluator.isAdmin(member) ||
+        val canReadGate = OrgAccessEvaluator.isOwner(member) ||
             OrgAccessEvaluator.canViewModule(member, AppModule.GATE)
 
-        val isUnrestrictedSchools = OrgAccessEvaluator.isAdmin(member) || member.allSchools
+        val isUnrestrictedSchools = OrgAccessEvaluator.isOwner(member) || member.allSchools
         val allowedSchoolIds = member.allowedSchoolIds.map { it.trim() }.filter { it.isNotBlank() }.distinct()
 
         fun <T> schoolScopedCollectionFlow(
@@ -651,15 +651,15 @@ class Phase19Repository(
     ): Result<SchoolRemarkCategoryConfig> {
         return try {
             val uid = requireUid()
-            if (!OrgAccessEvaluator.canAccessSchool(actor, config.schoolId) || !OrgAccessEvaluator.isAdmin(actor)) {
+            if (!OrgAccessEvaluator.canAccessSchool(actor, config.schoolId) || !OrgAccessEvaluator.isOwner(actor)) {
                 return Result.failure(
-                    IllegalAccessException("Only Owners and Admins can update remark categories or summary privacy settings.")
+                    IllegalAccessException("Only the Owner can update remark categories or summary privacy settings.")
                 )
             }
             val nowMs = System.currentTimeMillis()
             val updated = config.copy(
                 updatedByUid = uid,
-                updatedByName = actorName.trim().ifBlank { "Admin" },
+                updatedByName = actorName.trim().ifBlank { "Owner" },
                 updatedAtMs = nowMs
             )
             val ref = orgDoc(orgId).collection("studentRemarkCategories").document(config.schoolId)

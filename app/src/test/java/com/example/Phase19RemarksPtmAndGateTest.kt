@@ -57,11 +57,11 @@ class Phase19RemarksPtmAndGateTest {
 
     private fun adminProfile() = MemberAccessProfile(
         uid = "uid_admin",
-        role = OrgRole.ADMIN,
+        role = OrgRole.fromRaw("ADMIN"),
         status = MemberStatus.ACTIVE,
         allSchools = false,
         allowedSchoolIds = listOf(school1Id),
-        permissions = MemberPermissions.presetFor(OrgRole.ADMIN)
+        permissions = MemberPermissions.presetFor(OrgRole.OWNER).copy(salary = AccessLevel.NONE)
     )
 
     private fun teacherProfile(
@@ -92,9 +92,9 @@ class Phase19RemarksPtmAndGateTest {
         assertEquals(AccessLevel.EDIT, ownerPerms.levelFor(AppModule.STUDENT_REMARKS))
         assertEquals(AccessLevel.EDIT, ownerPerms.levelFor(AppModule.GATE))
 
-        val adminPerms = MemberPermissions.presetFor(OrgRole.ADMIN)
-        assertEquals(AccessLevel.EDIT, adminPerms.levelFor(AppModule.STUDENT_REMARKS))
-        assertEquals(AccessLevel.EDIT, adminPerms.levelFor(AppModule.GATE))
+        val adminPerms = MemberPermissions.presetFor(OrgRole.fromRaw("ADMIN"))
+        assertEquals(AccessLevel.NONE, adminPerms.levelFor(AppModule.STUDENT_REMARKS))
+        assertEquals(AccessLevel.NONE, adminPerms.levelFor(AppModule.GATE))
 
         val teacherPerms = MemberPermissions.presetFor(OrgRole.TEACHER)
         assertEquals(AccessLevel.NONE, teacherPerms.levelFor(AppModule.STUDENT_REMARKS))
@@ -136,9 +136,9 @@ class Phase19RemarksPtmAndGateTest {
         assertTrue(Phase19AccessEvaluator.canViewStudentRemarksForClass(grantedTeacher, null, school1Id, "10th", "A"))
         assertFalse(Phase19AccessEvaluator.canEditStudentRemarksForClass(grantedTeacher, null, school1Id, "10th", "A"))
 
-        // Owner and Admin have full access and are the ONLY ones who can print A4 Student Remark Summary PDF
+        // Only Owner can print A4 Student Remark Summary PDF; legacy Admin and Teachers cannot
         assertTrue(Phase19AccessEvaluator.canPrintStudentRemarkSummaryPdf(ownerProfile(), school1Id))
-        assertTrue(Phase19AccessEvaluator.canPrintStudentRemarkSummaryPdf(adminProfile(), school1Id))
+        assertFalse(Phase19AccessEvaluator.canPrintStudentRemarkSummaryPdf(adminProfile(), school1Id))
         assertFalse(Phase19AccessEvaluator.canPrintStudentRemarkSummaryPdf(ct10a, school1Id))
         assertFalse(Phase19AccessEvaluator.canPrintStudentRemarkSummaryPdf(grantedTeacher, school1Id))
 
@@ -553,10 +553,10 @@ class Phase19RemarksPtmAndGateTest {
             )
         )
 
-        // CSV export strictly for Owner & Admins
+        // CSV export strictly for Owner; legacy Admin and gate staff cannot
         assertFalse(Phase19AccessEvaluator.canExportGateRegisterCsv(gateOnlyStaff, school1Id))
         assertTrue(Phase19AccessEvaluator.canExportGateRegisterCsv(ownerProfile(), school1Id))
-        assertTrue(Phase19AccessEvaluator.canExportGateRegisterCsv(adminProfile(), school1Id))
+        assertFalse(Phase19AccessEvaluator.canExportGateRegisterCsv(adminProfile(), school1Id))
     }
 
     @Test

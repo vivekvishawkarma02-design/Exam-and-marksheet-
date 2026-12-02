@@ -27,13 +27,16 @@ class OrgAccessEvaluatorTest {
         permissions = MemberPermissions.presetFor(OrgRole.OWNER)
     )
 
-    private fun admin(uid: String = "u-admin") = MemberAccessProfile(
+    private fun legacyAdmin(
+        uid: String = "u-admin",
+        permissions: MemberPermissions = MemberPermissions.presetFor(OrgRole.OFFICE_OPERATOR)
+    ) = MemberAccessProfile(
         uid = uid,
-        role = OrgRole.ADMIN,
+        role = OrgRole.fromRaw("ADMIN"),
         status = MemberStatus.ACTIVE,
         allSchools = true,
         allowedSchoolIds = emptyList(),
-        permissions = MemberPermissions.presetFor(OrgRole.ADMIN)
+        permissions = permissions
     )
 
     private fun officeOperator(
@@ -85,16 +88,10 @@ class OrgAccessEvaluatorTest {
     @Test
     fun rolePresets_matchPhase2Specification() {
         val ownerPerms = MemberPermissions.presetFor(OrgRole.OWNER)
-        val adminPerms = MemberPermissions.presetFor(OrgRole.ADMIN)
+        assertEquals(OrgRole.OTHER, OrgRole.fromRaw("ADMIN"))
         AppModule.entries.forEach { module ->
             val expectedOwnerLevel = if (module == AppModule.RESULT_ANALYSIS) AccessLevel.VIEW else AccessLevel.EDIT
             assertEquals(expectedOwnerLevel, ownerPerms.levelFor(module))
-            val expectedAdminLevel = when (module) {
-                AppModule.SALARY -> AccessLevel.NONE
-                AppModule.RESULT_ANALYSIS -> AccessLevel.VIEW
-                else -> AccessLevel.EDIT
-            }
-            assertEquals(expectedAdminLevel, adminPerms.levelFor(module))
         }
 
         val officePerms = MemberPermissions.presetFor(OrgRole.OFFICE_OPERATOR)
@@ -197,23 +194,26 @@ class OrgAccessEvaluatorTest {
     @Test
     fun safetyGuards_protectOwnerAndLastAdminAndRequireBackupToDeleteOrg() {
         val own = owner("u-owner")
-        val adm = admin("u-admin")
+        val adm = legacyAdmin("u-admin", MemberPermissions.presetFor(OrgRole.OWNER))
         val tch = teacher("u-teacher")
         val allMembers = listOf(own, adm, tch)
 
         // Owner can never be removed or edited directly
         assertNotNull(OrgAccessEvaluator.canRemoveMember(adm, own, allMembers))
         assertFalse(OrgAccessEvaluator.canEditTargetMember(adm, own))
-        assertNotNull(OrgAccessEvaluator.canDemoteRole(adm, own, OrgRole.ADMIN, allMembers))
+        assertNotNull(OrgAccessEvaluator.canDemoteRole(adm, own, OrgRole.TEACHER, allMembers))
 
-        // Admin can remove a teacher, and owner can remove a second admin
-        assertNull(OrgAccessEvaluator.canRemoveMember(adm, tch, allMembers))
+        // Only Owner can remove or demote members; legacy ADMIN cannot remove or edit a teacher
+        assertNotNull(OrgAccessEvaluator.canRemoveMember(adm, tch, allMembers))
+        assertFalse(OrgAccessEvaluator.canEditTargetMember(adm, tch))
+        assertNotNull(OrgAccessEvaluator.canDemoteRole(adm, tch, OrgRole.OTHER, allMembers))
         assertNull(OrgAccessEvaluator.canRemoveMember(own, adm, allMembers))
+        assertNull(OrgAccessEvaluator.canRemoveMember(own, tch, allMembers))
+        assertNull(OrgAccessEvaluator.canDemoteRole(own, adm, OrgRole.TEACHER, allMembers))
 
-        // Last-admin protection when only 1 admin exists
+        // Legacy ADMIN is treated as non-owner and can leave freely
         val singleAdminList = listOf(adm, tch)
-        assertNotNull(OrgAccessEvaluator.canDemoteRole(adm, adm, OrgRole.TEACHER, singleAdminList))
-        assertNotNull(OrgAccessEvaluator.canLeaveOrganisation(adm, singleAdminList))
+        assertNull(OrgAccessEvaluator.canLeaveOrganisation(adm, singleAdminList))
 
         // Owner cannot leave without transfer/delete
         assertNotNull(OrgAccessEvaluator.canLeaveOrganisation(own, allMembers))
@@ -242,7 +242,7 @@ class OrgAccessEvaluatorTest {
 
         val nonOwnedList = listOf(
             OrgMembershipRef("org_2", "Other School", "other-school", OrgRole.TEACHER, MemberStatus.ACTIVE),
-            OrgMembershipRef("org_3", "Third School", "third-school", OrgRole.ADMIN, MemberStatus.ACTIVE)
+            OrgMembershipRef("org_3", "Third School", "third-school", OrgRole.fromRaw("ADMIN"), MemberStatus.ACTIVE)
         )
         assertNull(OrgAccessEvaluator.canDeleteOwnAccount(nonOwnedList))
         assertNull(OrgAccessEvaluator.canDeleteOwnAccount(emptyList()))

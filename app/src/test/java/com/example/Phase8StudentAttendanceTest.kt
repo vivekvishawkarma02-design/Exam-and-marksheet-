@@ -275,14 +275,14 @@ class Phase8StudentAttendanceTest {
             )
         )
 
-        // Admin has unlimited past-date access (still blocked for future dates)
+        // Owner has unlimited past-date access (still blocked for future dates)
         val adminMember = MemberAccessProfile(
             uid = "u_admin",
-            role = OrgRole.ADMIN,
+            role = OrgRole.OWNER,
             status = com.example.domain.MemberStatus.ACTIVE,
             allSchools = true,
             allowedSchoolIds = emptyList(),
-            permissions = MemberPermissions.presetFor(OrgRole.ADMIN)
+            permissions = MemberPermissions.presetFor(OrgRole.OWNER)
         )
         assertNull(
             StudentAttendanceAccessEvaluator.validateEditDateLimit(

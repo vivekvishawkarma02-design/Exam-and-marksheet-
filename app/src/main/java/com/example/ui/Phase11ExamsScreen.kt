@@ -1111,7 +1111,7 @@ private fun ExamAdmitCardsTab(
                                 if (el.isWithheldByDues) {
                                     Text(
                                         text = if (el.isOverriddenByAdmin) {
-                                            p10Label(isHindi, "एडमिन अनुमति द्वारा स्वीकृत (Override)", "Allowed via Admin Override")
+                                            p10Label(isHindi, "स्वामी अनुमति द्वारा स्वीकृत (Override)", "Allowed via Owner Override")
                                         } else {
                                             p10Label(isHindi, "चेतावनी: बकाया ₹${el.totalFeeDueRs} > ₹${exam.withholdAdmitCardAboveDuesRs}", "Warning: Dues ₹${el.totalFeeDueRs} > ₹${exam.withholdAdmitCardAboveDuesRs}")
                                         },

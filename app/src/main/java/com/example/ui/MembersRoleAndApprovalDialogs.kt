@@ -243,16 +243,16 @@ fun MemberAccessAndApprovalDialog(
         RolePresetOption.TEACHER
     }
     val initialPerms = existingMember?.parsedPermissions ?: initialPreset.defaultPermissions()
-    val initialAllSchools = existingMember?.allSchools ?: (initialRole == OrgRole.ADMIN)
+    val initialAllSchools = existingMember?.allSchools ?: false
     val initialSchools = existingMember?.schools
         ?: availableSchools.firstOrNull()?.first?.let { listOf(it) }.orEmpty()
 
     var selectedPreset by remember { mutableStateOf(initialPreset) }
     var selectedSavedRoleId by remember { mutableStateOf(initialSavedRoleId) }
-    var role by remember { mutableStateOf(if (initialRole == OrgRole.OWNER) OrgRole.ADMIN else initialRole) }
+    var role by remember { mutableStateOf(if (initialRole == OrgRole.OWNER) OrgRole.OTHER else initialRole) }
     var customRoleName by remember { mutableStateOf(initialCustomName) }
     var saveAsReusableRole by remember { mutableStateOf(false) }
-    var allSchools by remember { mutableStateOf(initialAllSchools || role == OrgRole.ADMIN) }
+    var allSchools by remember { mutableStateOf(initialAllSchools) }
     val selectedSchools = remember { mutableStateListOf<String>().apply { addAll(initialSchools) } }
     var permissions by remember { mutableStateOf(initialPerms) }
 
@@ -272,16 +272,11 @@ fun MemberAccessAndApprovalDialog(
     } else null
 
     fun buildResult(): MemberAccessDialogResult {
-        val basePerms = if (role == OrgRole.ADMIN) {
-            MemberPermissions.presetFor(OrgRole.ADMIN).withModule(AppModule.SALARY, permissions.salary)
-        } else {
-            permissions
-        }
-        val effectivePerms = SavedRoleValidator.sanitizePermissions(basePerms, actorIsOwner).let { sanitized ->
+        val effectivePerms = SavedRoleValidator.sanitizePermissions(permissions, actorIsOwner).let { sanitized ->
             if (actorIsOwner || existingMember == null) sanitized
             else sanitized.copy(salary = existingMember.parsedPermissions.salary)
         }
-        val effectiveAll = allSchools || role == OrgRole.ADMIN
+        val effectiveAll = allSchools
         val effectiveSchools = if (effectiveAll) emptyList() else selectedSchools.toList()
         val effectiveCustomName = when {
             selectedSavedRoleId.isNotBlank() -> customRoleName.trim()
@@ -383,7 +378,6 @@ fun MemberAccessAndApprovalDialog(
                         role = preset.underlyingRole
                         customRoleName = preset.defaultCustomRoleName
                         permissions = preset.defaultPermissions()
-                        if (preset == RolePresetOption.ADMIN) allSchools = true
                         if (preset != RolePresetOption.OTHER) saveAsReusableRole = false
                     },
                     modifier = Modifier.testTag("role_preset_${preset.name}")
@@ -401,7 +395,7 @@ fun MemberAccessAndApprovalDialog(
         )
         if (!actorIsOwner) {
             Text(
-                text = "Note: Only the organisation Owner can assign the Admin role or Salary permissions.",
+                text = "Note: Only the organisation Owner can assign Salary permissions.",
                 style = MaterialTheme.typography.labelSmall,
                 color = colors.textSecondary
             )
@@ -492,14 +486,13 @@ fun MemberAccessAndApprovalDialog(
                 modifier = Modifier.weight(1f)
             )
             Switch(
-                checked = allSchools || role == OrgRole.ADMIN,
-                enabled = role != OrgRole.ADMIN,
+                checked = allSchools,
                 onCheckedChange = { allSchools = it },
                 modifier = Modifier.testTag("all_schools_switch")
             )
         }
 
-        if (!allSchools && role != OrgRole.ADMIN) {
+        if (!allSchools) {
             Text("Allowed Schools:", style = MaterialTheme.typography.labelMedium, color = colors.textSecondary)
             availableSchools.forEach { (docId, name) ->
                 val checked = docId in selectedSchools
@@ -581,7 +574,7 @@ fun MemberAccessAndApprovalDialog(
             permissions = permissions,
             onPermissionsChange = { permissions = it },
             actorIsOwner = actorIsOwner,
-            lockedAsAdmin = role == OrgRole.ADMIN
+            lockedAsAdmin = false
         )
     }
 

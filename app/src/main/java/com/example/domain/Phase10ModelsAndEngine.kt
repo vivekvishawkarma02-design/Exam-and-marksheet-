@@ -67,7 +67,7 @@ object Phase10AccessEvaluator {
     ): Boolean {
         if (amountRs <= 0) return false
         if (approvalLimitRs <= 0) return true
-        if (OrgAccessEvaluator.isAdmin(member)) return true
+        if (OrgAccessEvaluator.isOwner(member)) return true
         if (hasExplicitAdminApproval) return true
         return amountRs <= approvalLimitRs
     }
@@ -1024,7 +1024,7 @@ object CashBookEngine {
         if (entryType == CashBookEntryType.EXPENSE) {
             val hasApproval = approvedByAdminUid.trim().isNotEmpty()
             if (!Phase10AccessEvaluator.isExpenseWithinMemberLimit(member, amount, approvalLimitRs, hasApproval)) {
-                return "Expenses above ₹$approvalLimitRs require Admin approval."
+                return "Expenses above ₹$approvalLimitRs require Owner approval."
             }
         }
         return null

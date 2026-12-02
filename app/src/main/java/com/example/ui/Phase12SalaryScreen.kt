@@ -178,7 +178,7 @@ fun Phase12SalaryScreen(
                 title = p10Label(isHindi, "स्टाफ वेतन (Staff Salary)", "Staff Salary"),
                 subtitle = p10Label(
                     isHindi,
-                    "${uiState.activeSchool.name} • गोपनीय (Owner / अधिकृत एडमिन)",
+                    "${uiState.activeSchool.name} • गोपनीय (Owner / अधिकृत सदस्य)",
                     "${uiState.activeSchool.name} • Sensitive Access"
                 ),
                 onNavigationClick = onBack,
@@ -206,8 +206,8 @@ fun Phase12SalaryScreen(
                         title = p10Label(isHindi, "गोपनीय पहुँच", "Restricted Module"),
                         message = p10Label(
                             isHindi,
-                            "वेतन मॉड्यूल गोपनीय है। केवल Owner या Owner द्वारा अनुमति प्राप्त एडमिन इसे देख सकते हैं।",
-                            "Salary data is restricted. Only the Owner or an explicitly granted Admin has access."
+                            "वेतन मॉड्यूल गोपनीय है। केवल Owner या Owner द्वारा अनुमति प्राप्त सदस्य इसे देख सकते हैं।",
+                            "Salary data is restricted. Only the Owner or an explicitly granted member has access."
                         )
                     )
                 }

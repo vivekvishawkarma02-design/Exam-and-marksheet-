@@ -205,7 +205,7 @@ fun CoScholasticScreen(
                                             text = if (canEditCoScholastic) {
                                                 "Class Teacher access: You can edit Co-Scholastic grades, attendance, remarks, and promotion for Class ${uiState.effectiveClassName}-${uiState.filter.section}."
                                             } else {
-                                                "View-only: Only the assigned Class Teacher of Class ${uiState.effectiveClassName}-${uiState.filter.section} (or Admin) can edit co-scholastic grades, attendance, remarks, and promoted-to."
+                                                "View-only: Only the assigned Class Teacher of Class ${uiState.effectiveClassName}-${uiState.filter.section} (or Owner) can edit co-scholastic grades, attendance, remarks, and promoted-to."
                                             },
                                             style = MaterialTheme.typography.bodySmall,
                                             color = if (canEditCoScholastic) colors.positiveAmount else colors.textPrimary

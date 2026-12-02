@@ -244,7 +244,7 @@ fun SchoolViewModel.saveSchoolRemarkCategoryConfig(
         return
     }
     val actorUid = currentUserId.ifBlank { state.currentMember?.uid.orEmpty() }.ifBlank { "local_user" }
-    val actorName = state.currentMember?.name?.ifBlank { "Admin" } ?: "Admin"
+    val actorName = state.currentMember?.name?.ifBlank { "Owner" } ?: "Owner"
     val actorProfile = state.effectivePhase19ActorProfile(actorUid, config.schoolId)
 
     phase19Repo.saveSchoolRemarkCategoryConfig(
@@ -273,11 +273,11 @@ fun SchoolViewModel.previewStudentRemarkSummaryPdf(
 ) {
     val state = uiState.value
     if (state.activeOrg != null && !Phase19AccessEvaluator.canPrintStudentRemarkSummaryPdf(state.accessProfile, schoolDocId)) {
-        emitMessage("Only the School Owner and Admins can print the Student Remark Summary PDF.")
+        emitMessage("Only the School Owner can print the Student Remark Summary PDF.")
         return
     }
     val school = state.schoolRecordsByDocId[schoolDocId]?.toSchoolEntity() ?: state.activeSchool
-    val actorName = state.currentMember?.name?.ifBlank { "Admin" } ?: "Admin"
+    val actorName = state.currentMember?.name?.ifBlank { "Owner" } ?: "Owner"
     val titleTarget = student?.name ?: classFilterLabel.ifBlank { "All Classes" }
     val titleLabel = if (student != null) {
         "Student Remark Summary — ${student.name} (${student.className}-${student.section})"
@@ -916,7 +916,7 @@ fun SchoolViewModel.exportGateRegisterCsvToUri(
     val state = uiState.value
     val schoolDocId = state.activeSchoolDocId
     if (state.activeOrg != null && !Phase19AccessEvaluator.canExportGateRegisterCsv(state.accessProfile, schoolDocId)) {
-        emitMessage("Only the School Owner and Admins can export the Gate Register CSV.")
+        emitMessage("Only the School Owner can export the Gate Register CSV.")
         return
     }
     val schoolName = state.activeSchool.name.ifBlank { "School" }
@@ -942,7 +942,7 @@ fun SchoolViewModel.shareGateRegisterCsv(
     val state = uiState.value
     val schoolDocId = state.activeSchoolDocId
     if (state.activeOrg != null && !Phase19AccessEvaluator.canExportGateRegisterCsv(state.accessProfile, schoolDocId)) {
-        emitMessage("Only the School Owner and Admins can export the Gate Register CSV.")
+        emitMessage("Only the School Owner can export the Gate Register CSV.")
         return
     }
     val schoolName = state.activeSchool.name.ifBlank { "School" }

@@ -1388,7 +1388,7 @@ internal fun Phase9FeeCollectAndAccountContent(
                                         verticalArrangement = Arrangement.spacedBy(spacing.xs)
                                     ) {
                                         Text(
-                                            text = "Admin Approval Required: Concession (${String.format("%.1f", draftResult.effectiveConcessionPercent)}%) exceeds the ${structure.maxConcessionPercentWithoutAdminApproval}% limit.",
+                                            text = "Owner Approval Required: Concession (${String.format("%.1f", draftResult.effectiveConcessionPercent)}%) exceeds the ${structure.maxConcessionPercentWithoutAdminApproval}% limit.",
                                             style = MaterialTheme.typography.bodySmall,
                                             fontWeight = FontWeight.Bold,
                                             color = colors.warningMoneyDue
@@ -1400,14 +1400,14 @@ internal fun Phase9FeeCollectAndAccountContent(
                                                     onCheckedChange = { adminApprovalConfirmed = it }
                                                 )
                                                 Text(
-                                                    "Approve as Admin (${uiState.currentMember?.name ?: "Admin"})",
+                                                    "Approve as Owner (${uiState.currentMember?.name ?: "Owner"})",
                                                     style = MaterialTheme.typography.bodySmall,
                                                     fontWeight = FontWeight.SemiBold
                                                 )
                                             }
                                         } else {
                                             Text(
-                                                text = "Only an Owner or Admin can approve concessions above ${structure.maxConcessionPercentWithoutAdminApproval}%.",
+                                                text = "Only the Owner can approve concessions above ${structure.maxConcessionPercentWithoutAdminApproval}%.",
                                                 style = MaterialTheme.typography.bodySmall,
                                                 color = colors.negativeAmount
                                             )
@@ -1637,14 +1637,14 @@ internal fun Phase9FeeCollectAndAccountContent(
                                                 modifier = Modifier.testTag("fee_stock_override_checkbox")
                                             )
                                             Text(
-                                                text = "Admin Override: Allow selling below zero stock",
+                                                text = "Owner Override: Allow selling below zero stock",
                                                 style = MaterialTheme.typography.bodySmall,
                                                 fontWeight = FontWeight.SemiBold
                                             )
                                         }
                                     } else {
                                         Text(
-                                            text = "Reduce quantity, add Stock In, or ask an Admin to override.",
+                                            text = "Reduce quantity, add Stock In, or ask the Owner to override.",
                                             style = MaterialTheme.typography.labelSmall,
                                             color = colors.negativeAmount
                                         )

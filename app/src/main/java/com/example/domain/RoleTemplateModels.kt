@@ -59,8 +59,8 @@ enum class PermissionSection(
         )
     ),
     ADMINISTRATION(
-        title = "Staff & Administration",
-        shortTitle = "Admin",
+        title = "Staff & School Setup",
+        shortTitle = "Staff",
         modules = listOf(
             AppModule.TEACHERS,
             AppModule.MEMBERS,
@@ -75,14 +75,13 @@ enum class PermissionSection(
 }
 
 /**
- * Ready-made role presets shown to Owner/Admin when approving a join request or editing access.
+ * Ready-made role presets shown to the Owner when approving a join request or editing access.
  */
 enum class RolePresetOption(
     val label: String,
     val subtitle: String,
     val underlyingRole: OrgRole,
-    val defaultCustomRoleName: String,
-    val ownerOnly: Boolean = false
+    val defaultCustomRoleName: String
 ) {
     TEACHER(
         label = "Teacher",
@@ -102,13 +101,6 @@ enum class RolePresetOption(
         underlyingRole = OrgRole.OTHER,
         defaultCustomRoleName = "Fee Clerk"
     ),
-    ADMIN(
-        label = "Admin",
-        subtitle = "Full edit across school modules (Owner-only assignment; Salary remains Owner-only)",
-        underlyingRole = OrgRole.ADMIN,
-        defaultCustomRoleName = "",
-        ownerOnly = true
-    ),
     OTHER(
         label = "Other (Custom Role)",
         subtitle = "Pick a custom role name and choose None / View / Edit per module",
@@ -120,7 +112,6 @@ enum class RolePresetOption(
         TEACHER -> MemberPermissions.presetFor(OrgRole.TEACHER)
         OFFICE_STAFF -> MemberPermissions.presetFor(OrgRole.OFFICE_OPERATOR)
         FEE_CLERK -> FEE_CLERK_PERMISSIONS
-        ADMIN -> MemberPermissions.presetFor(OrgRole.ADMIN)
         OTHER -> MemberPermissions()
     }
 
@@ -135,11 +126,10 @@ enum class RolePresetOption(
             transport = AccessLevel.VIEW
         )
 
-        fun visibleOptions(actorIsOwner: Boolean): List<RolePresetOption> =
-            entries.filter { !it.ownerOnly || actorIsOwner }
+        fun visibleOptions(@Suppress("UNUSED_PARAMETER") actorIsOwner: Boolean = true): List<RolePresetOption> =
+            entries
 
         fun inferFromMember(role: OrgRole, customRoleName: String): RolePresetOption = when {
-            role == OrgRole.ADMIN -> ADMIN
             role == OrgRole.TEACHER && customRoleName.isBlank() -> TEACHER
             role == OrgRole.OFFICE_OPERATOR && customRoleName.isBlank() -> OFFICE_STAFF
             role == OrgRole.OTHER && customRoleName.equals("Fee Clerk", ignoreCase = true) -> FEE_CLERK
@@ -250,8 +240,7 @@ data class MemberAccessChangeDiff(
 
     companion object {
         private fun roleRank(role: OrgRole): Int = when (role) {
-            OrgRole.OWNER -> 4
-            OrgRole.ADMIN -> 3
+            OrgRole.OWNER -> 3
             OrgRole.OFFICE_OPERATOR -> 2
             OrgRole.TEACHER -> 1
             OrgRole.OTHER -> 0
@@ -366,7 +355,7 @@ object JoinRequestFormValidator {
         }
         val cleanPhone = phone.trim()
         if (cleanPhone.isEmpty()) {
-            return "Please enter your phone number so the school admin can verify you."
+            return "Please enter your phone number so the school owner can verify you."
         }
         val digits = cleanPhone.filter { it.isDigit() }
         if (digits.length < 7 || digits.length > 15) {

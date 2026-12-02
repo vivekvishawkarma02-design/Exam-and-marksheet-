@@ -159,13 +159,13 @@ class Phase10DomainAndAccessTest {
         assertFalse(Phase10AccessEvaluator.canEditEnquiry(legacyStaff, "sch_1"))
 
         val owner = makeMember(uid = "u_owner", role = OrgRole.OWNER, allSchools = true, permissions = MemberPermissions())
-        val admin = makeMember(uid = "u_admin", role = OrgRole.ADMIN, allSchools = true, permissions = MemberPermissions())
+        val legacyAdmin = makeMember(uid = "u_admin", role = OrgRole.fromRaw("ADMIN"), allSchools = true, permissions = MemberPermissions())
         assertTrue(Phase10AccessEvaluator.canEditCertificates(owner, "sch_99"))
         assertTrue(Phase10AccessEvaluator.canEditCashBook(owner, "sch_99"))
         assertTrue(Phase10AccessEvaluator.canEditEnquiry(owner, "sch_99"))
-        assertTrue(Phase10AccessEvaluator.canEditCertificates(admin, "sch_99"))
-        assertTrue(Phase10AccessEvaluator.canEditCashBook(admin, "sch_99"))
-        assertTrue(Phase10AccessEvaluator.canEditEnquiry(admin, "sch_99"))
+        assertFalse(Phase10AccessEvaluator.canEditCertificates(legacyAdmin, "sch_99"))
+        assertFalse(Phase10AccessEvaluator.canEditCashBook(legacyAdmin, "sch_99"))
+        assertFalse(Phase10AccessEvaluator.canEditEnquiry(legacyAdmin, "sch_99"))
 
         // View-only vs Edit + School scope enforcement
         val viewer = makeMember(
@@ -450,7 +450,7 @@ class Phase10DomainAndAccessTest {
             role = OrgRole.OFFICE_OPERATOR,
             permissions = MemberPermissions().copy(cashBook = AccessLevel.EDIT)
         )
-        val admin = makeMember(uid = "u_admin", role = OrgRole.ADMIN, allSchools = true)
+        val admin = makeMember(uid = "u_admin", role = OrgRole.OWNER, allSchools = true)
 
         // Within default 5000 limit: allowed without admin approval
         assertTrue(Phase10AccessEvaluator.isExpenseWithinMemberLimit(clerk, 5000, 5000, hasExplicitAdminApproval = false))

@@ -420,7 +420,7 @@ fun Phase8SchoolCalendarTab(
                     if (workingDayExceptions.isNotEmpty()) {
                         HorizontalDivider(color = colors.solidBorder.copy(alpha = 0.5f))
                         Text(
-                            text = "Admin Working-Day Exceptions (${workingDayExceptions.size})",
+                            text = "Owner Working-Day Exceptions (${workingDayExceptions.size})",
                             style = MaterialTheme.typography.titleSmall,
                             color = colors.primaryAccent
                         )

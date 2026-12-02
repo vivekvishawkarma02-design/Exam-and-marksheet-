@@ -496,7 +496,7 @@ fun SchoolViewModel.issueFeeReceipt(
         if (!hasAdminApproval) {
             onResult(
                 false,
-                "Concession (${String.format(Locale.US, "%.1f", draft.effectiveConcessionPercent)}%) exceeds the limit and requires Admin approval.",
+                "Concession (${String.format(Locale.US, "%.1f", draft.effectiveConcessionPercent)}%) exceeds the limit and requires Owner approval.",
                 null
             )
             return

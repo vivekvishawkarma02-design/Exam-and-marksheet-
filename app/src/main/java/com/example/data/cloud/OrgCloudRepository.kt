@@ -578,7 +578,7 @@ class OrgCloudRepository(
         expiresInHours: Int
     ): Result<CloudInviteCode> {
         val uid = auth.currentUser?.uid ?: return Result.failure(IllegalStateException("Not signed in"))
-        val safeRole = if (presetRole == OrgRole.OWNER) OrgRole.ADMIN else presetRole
+        val safeRole = if (presetRole == OrgRole.OWNER) OrgRole.OTHER else presetRole
         val code = generateShortInviteCode()
         val path = "organisations/$orgId/inviteCodes/$code"
         val expiresAt = Timestamp(Date(System.currentTimeMillis() + expiresInHours.coerceIn(1, 720) * 3600_000L))
@@ -589,8 +589,8 @@ class OrgCloudRepository(
                 "orgId" to orgId,
                 "orgName" to orgName.take(120),
                 "presetRole" to safeRole.name,
-                "allSchools" to (allSchools || safeRole == OrgRole.ADMIN),
-                "schools" to if (allSchools || safeRole == OrgRole.ADMIN) emptyList() else schoolIds.take(50),
+                "allSchools" to allSchools,
+                "schools" to if (allSchools) emptyList() else schoolIds.take(50),
                 "permissions" to permissions.toFirestoreMap(),
                 "createdByUid" to uid,
                 "expiresAt" to expiresAt,
@@ -614,8 +614,8 @@ class OrgCloudRepository(
                     orgId = orgId,
                     orgName = orgName,
                     presetRole = safeRole.name,
-                    allSchools = allSchools || safeRole == OrgRole.ADMIN,
-                    schools = if (allSchools || safeRole == OrgRole.ADMIN) emptyList() else schoolIds,
+                    allSchools = allSchools,
+                    schools = if (allSchools) emptyList() else schoolIds,
                     permissions = permissions.toFirestoreMap(),
                     createdByUid = uid,
                     expiresAt = expiresAt,
@@ -1083,7 +1083,7 @@ class OrgCloudRepository(
         savedRoleId: String = ""
     ): Result<Unit> {
         val actorUid = auth.currentUser?.uid ?: return Result.failure(IllegalStateException("Not signed in"))
-        val safeRole = if (assignedRole == OrgRole.OWNER) OrgRole.ADMIN else assignedRole
+        val safeRole = if (assignedRole == OrgRole.OWNER) OrgRole.OTHER else assignedRole
         val cleanCustomRole = customRoleName.trim().take(60)
         val cleanSavedRoleId = savedRoleId.trim().take(128)
         val roleDisplay = com.example.domain.OrgMemberRoleDisplay.resolveBadgeLabel(safeRole, cleanCustomRole)
@@ -1093,7 +1093,7 @@ class OrgCloudRepository(
             val orgRef = db.collection("organisations").document(orgId)
             val memberRef = orgRef.collection("members").document(request.uid)
             val existingMemberSnap = memberRef.get().await()
-            val resolvedAllSchools = allSchools || safeRole == OrgRole.ADMIN
+            val resolvedAllSchools = allSchools
             val resolvedSchools = if (resolvedAllSchools) emptyList<String>() else allowedSchoolIds.take(50)
             val batch = db.batch()
             if (existingMemberSnap.exists()) {
@@ -1222,8 +1222,8 @@ class OrgCloudRepository(
         return try {
             requireUid()
             requireOnline("update member access")
-            val safeRole = if (newRole == OrgRole.OWNER) OrgRole.ADMIN else newRole
-            val effectiveAllSchools = allSchools || safeRole == OrgRole.ADMIN
+            val safeRole = if (newRole == OrgRole.OWNER) OrgRole.OTHER else newRole
+            val effectiveAllSchools = allSchools
             val cleanCustomRole = customRoleName.trim().take(60)
             val cleanSavedRoleId = savedRoleId.trim().take(128)
             val roleDisplay = com.example.domain.OrgMemberRoleDisplay.resolveBadgeLabel(safeRole, cleanCustomRole)
@@ -1448,26 +1448,115 @@ class OrgCloudRepository(
         }
     }
 
+    /**
+     * One-time idempotent migration of legacy Firestore member docs with `role == "ADMIN"`
+     * to `role = "OTHER"` and `customRoleName = "Admin (old)"` (keeping their permissions,
+     * allSchools, and schools unchanged), executed when the Owner loads the organisation.
+     */
+    suspend fun migrateLegacyAdminMembersIfNeeded(
+        orgId: String,
+        members: List<CloudMember>
+    ): Result<Int> {
+        val actorUid = auth.currentUser?.uid ?: return Result.failure(IllegalStateException("Not signed in"))
+        val candidates = members.map { m ->
+            com.example.domain.OrgAccessEvaluator.LegacyAdminCandidate(
+                uid = m.uid.ifBlank { m.id },
+                name = m.name,
+                rawRole = m.role,
+                customRoleName = m.customRoleName,
+                permissions = m.parsedPermissions,
+                allSchools = m.allSchools,
+                schoolIds = m.schools
+            )
+        }
+        val plan = com.example.domain.OrgAccessEvaluator.planLegacyAdminMigrations(candidates)
+        if (plan.isEmpty()) return Result.success(0)
+
+        val path = "organisations/$orgId/members"
+        return try {
+            if (!isOnlineProvider()) return Result.success(0)
+            val orgRef = db.collection("organisations").document(orgId)
+            val batch = db.batch()
+            for (item in plan) {
+                val memberRef = orgRef.collection("members").document(item.uid)
+                batch.update(
+                    memberRef,
+                    mapOf(
+                        "role" to item.newRole.name,
+                        "customRoleName" to item.newCustomRoleName,
+                        "updatedAt" to FieldValue.serverTimestamp()
+                    )
+                )
+                val auditRef = orgRef.collection("auditLog").document()
+                batch.set(
+                    auditRef,
+                    mapOf(
+                        "actorUid" to actorUid,
+                        "actorName" to currentUserName().take(120),
+                        "action" to "LEGACY_ADMIN_MIGRATED",
+                        "targetType" to "member",
+                        "targetId" to item.uid,
+                        "summary" to item.auditSummary.take(290),
+                        "createdAt" to FieldValue.serverTimestamp()
+                    )
+                )
+            }
+            batch.commit().await()
+            Result.success(plan.size)
+        } catch (e: CancellationException) {
+            throw e
+        } catch (e: Exception) {
+            handleFirestoreError(e, OperationType.UPDATE, path)
+            Result.failure(e)
+        }
+    }
+
     suspend fun transferOwnership(
         org: CloudOrganisation,
-        targetMember: CloudMember
+        targetMember: CloudMember,
+        typedOrgCode: String = org.code
     ): Result<Unit> {
         val currentOwnerUid = auth.currentUser?.uid ?: return Result.failure(IllegalStateException("Not signed in"))
         val path = "organisations/${org.id}"
         return try {
             requireOnline("transfer ownership")
+            val actorProfile = com.example.domain.MemberAccessProfile(
+                uid = currentOwnerUid,
+                role = OrgRole.OWNER,
+                status = MemberStatus.ACTIVE,
+                allSchools = true,
+                allowedSchoolIds = emptyList(),
+                permissions = MemberPermissions.presetFor(OrgRole.OWNER)
+            )
+            val checklist = com.example.domain.OrgAccessEvaluator.validateOwnershipTransferConfirmation(
+                actor = actorProfile,
+                target = targetMember.toAccessProfile(),
+                typedCode = typedOrgCode,
+                expectedOrgCode = org.code
+            )
+            if (!checklist.canConfirmTransfer) {
+                return Result.failure(IllegalArgumentException(checklist.errorMessage ?: "Ownership transfer validation failed."))
+            }
+
             val orgRef = db.collection("organisations").document(org.id)
             val codeRef = db.collection("orgCodes").document(org.code)
             val targetRef = orgRef.collection("members").document(targetMember.uid)
             val selfRef = orgRef.collection("members").document(currentOwnerUid)
             val userRef = db.collection("users").document(currentOwnerUid)
+            val auditRef = orgRef.collection("auditLog").document()
+
+            val formerOwnerPerms = MemberPermissions.presetFor(OrgRole.OFFICE_OPERATOR).copy(
+                members = com.example.domain.AccessLevel.NONE,
+                settings = com.example.domain.AccessLevel.NONE,
+                salary = com.example.domain.AccessLevel.NONE
+            )
 
             val userSnap = userRef.get().await()
             val updatedMemberships = (userSnap.get("memberships") as? List<*>)
                 ?.mapNotNull { CloudMembershipEntry.fromMap(it as? Map<*, *>) }
                 .orEmpty()
                 .map { entry ->
-                    if (entry.orgId == org.id) entry.copy(role = OrgRole.ADMIN.name) else entry
+                    if (entry.orgId == org.id) entry.copy(role = OrgRole.OTHER.name) else entry
                 }
 
             val batch = db.batch()
@@ -1485,33 +1574,44 @@ class OrgCloudRepository(
                     "role" to OrgRole.OWNER.name,
                     "allSchools" to true,
                     "permissions" to MemberPermissions.presetFor(OrgRole.OWNER).toFirestoreMap(),
+                    "customRoleName" to "",
+                    "savedRoleId" to "",
                     "updatedAt" to FieldValue.serverTimestamp()
                 )
             )
             batch.update(
                 selfRef,
                 mapOf(
-                    "role" to OrgRole.ADMIN.name,
+                    "role" to OrgRole.OTHER.name,
                     "allSchools" to true,
-                    "permissions" to MemberPermissions.presetFor(OrgRole.ADMIN).toFirestoreMap(),
+                    "permissions" to formerOwnerPerms.toFirestoreMap(),
+                    "customRoleName" to com.example.domain.OrgAccessEvaluator.FORMER_OWNER_CUSTOM_ROLE_NAME,
+                    "savedRoleId" to "",
                     "updatedAt" to FieldValue.serverTimestamp()
                 )
             )
-            batch.update(
-                userRef,
+            if (userSnap.exists()) {
+                batch.update(
+                    userRef,
+                    mapOf(
+                        "memberships" to updatedMemberships.map { it.toMap() },
+                        "updatedAt" to FieldValue.serverTimestamp()
+                    )
+                )
+            }
+            batch.set(
+                auditRef,
                 mapOf(
-                    "memberships" to updatedMemberships.map { it.toMap() },
-                    "updatedAt" to FieldValue.serverTimestamp()
+                    "actorUid" to currentOwnerUid,
+                    "actorName" to currentUserName().take(120),
+                    "action" to "OWNERSHIP_TRANSFERRED",
+                    "targetType" to "organisation",
+                    "targetId" to targetMember.uid,
+                    "summary" to "Transferred ownership of '${org.name}' to ${targetMember.name}".take(290),
+                    "createdAt" to FieldValue.serverTimestamp()
                 )
             )
             batch.commit().await()
-            logAudit(
-                orgId = org.id,
-                action = "OWNERSHIP_TRANSFERRED",
-                targetType = "organisation",
-                targetId = targetMember.uid,
-                summary = "Transferred ownership of '${org.name}' to ${targetMember.name}"
-            )
             Result.success(Unit)
         } catch (e: CancellationException) {
             throw e

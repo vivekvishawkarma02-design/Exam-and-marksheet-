@@ -294,7 +294,7 @@ object ResultAnalysisAccessEvaluator {
     }
 
     fun canExportCsv(member: MemberAccessProfile?): Boolean =
-        OrgAccessEvaluator.isAdmin(member)
+        OrgAccessEvaluator.isOwner(member)
 
     /**
      * Enforces data-access isolation:

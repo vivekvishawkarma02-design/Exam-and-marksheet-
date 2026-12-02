@@ -996,7 +996,7 @@ internal fun TeacherLeavesView(
                 item {
                     GlassCard(intensity = GlassIntensity.Subtle) {
                         Text(
-                            text = "View-only access. Ask an admin to link your account to your teacher profile if you need to request leave.",
+                            text = "View-only access. Ask the school Owner to link your account to your teacher profile if you need to request leave.",
                             style = MaterialTheme.typography.bodySmall,
                             color = colors.textSecondary
                         )

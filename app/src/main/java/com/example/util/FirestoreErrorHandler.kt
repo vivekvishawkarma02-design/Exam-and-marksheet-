@@ -192,9 +192,9 @@ fun friendlyFirestoreErrorTextOnly(
     return when (fsErr?.code) {
         FirebaseFirestoreException.Code.PERMISSION_DENIED ->
             if (isHindi) {
-                "इस काम की अनुमति नहीं है। आगे क्या करें: स्कूल मालिक या एडमिन से इस सेक्शन का एक्सेस मांगें।"
+                "इस काम की अनुमति नहीं है। आगे क्या करें: स्कूल मालिक (Owner) से इस सेक्शन का एक्सेस मांगें।"
             } else {
-                "You do not have permission for this action. Next step: ask the school Owner or Admin to enable access for you."
+                "You do not have permission for this action. Next step: ask the school Owner to enable access for you."
             }
         FirebaseFirestoreException.Code.UNAVAILABLE ->
             if (isHindi) {

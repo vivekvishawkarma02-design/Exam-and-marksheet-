@@ -474,17 +474,27 @@ test("Acceptance (e): Third user with their own organisation cannot see or touch
   await assertFails(outsiderDb.collection("organisations").doc(ORG_ID).delete());
 });
 
-test("Acceptance (f) & Owner Safety: Admin cannot remove Owner; Owner removing a member revokes access immediately", async () => {
+test("Acceptance (f) & Owner Safety: Non-Owner cannot remove Owner; Owner removing a member revokes access immediately", async () => {
   await seedOrgWithOwnerAndSchools();
   const ownerDb = testEnv.authenticatedContext(OWNER_UID).firestore();
   const adminDb = testEnv.authenticatedContext(ADMIN_UID).firestore();
   const teacherDb = testEnv.authenticatedContext(TEACHER_UID).firestore();
 
-  // Owner adds an Admin and a Teacher
-  await assertSucceeds(
+  // Owner cannot create a member with role ADMIN (blocked by FIX-P2), adds an Office Staff and a Teacher
+  await assertFails(
     ownerDb.collection("organisations").doc(ORG_ID).collection("members").doc(ADMIN_UID).set(
       makeMemberPayload(ADMIN_UID, {
         role: "ADMIN",
+        allSchools: true,
+        schools: [],
+        permissions: fullPermissions("edit"),
+      })
+    )
+  );
+  await assertSucceeds(
+    ownerDb.collection("organisations").doc(ORG_ID).collection("members").doc(ADMIN_UID).set(
+      makeMemberPayload(ADMIN_UID, {
+        role: "OFFICE_OPERATOR",
         allSchools: true,
         schools: [],
         permissions: fullPermissions("edit"),
@@ -497,7 +507,7 @@ test("Acceptance (f) & Owner Safety: Admin cannot remove Owner; Owner removing a
     )
   );
 
-  // Admin CANNOT remove Owner, demote Owner, or delete Organisation
+  // Non-Owner CANNOT remove Owner, demote Owner, or delete Organisation
   await assertFails(adminDb.collection("organisations").doc(ORG_ID).collection("members").doc(OWNER_UID).delete());
   await assertFails(
     adminDb.collection("organisations").doc(ORG_ID).collection("members").doc(OWNER_UID).update({
@@ -626,7 +636,7 @@ test("Audit log is append-only for active members and readable only by Admins; u
   await assertFails(teacherDb.collection("users").get());
 });
 
-test("Owner can atomically transfer ownership to another active member and become ADMIN", async () => {
+test("Owner can atomically transfer ownership to another active member and become OTHER (Former Owner)", async () => {
   await seedOrgWithOwnerAndSchools();
   const ownerDb = testEnv.authenticatedContext(OWNER_UID).firestore();
   const ts = pastDate(1000);
@@ -634,8 +644,8 @@ test("Owner can atomically transfer ownership to another active member and becom
   await assertSucceeds(
     ownerDb.collection("organisations").doc(ORG_ID).collection("members").doc(ADMIN_UID).set(
       makeMemberPayload(ADMIN_UID, {
-        name: "Admin C",
-        role: "ADMIN",
+        name: "Staff C",
+        role: "OFFICE_OPERATOR",
         allSchools: true,
         schools: [],
         permissions: fullPermissions("edit"),
@@ -653,11 +663,11 @@ test("Owner can atomically transfer ownership to another active member and becom
   });
   transferBatch.update(
     ownerDb.collection("organisations").doc(ORG_ID).collection("members").doc(ADMIN_UID),
-    { role: "OWNER", allSchools: true, permissions: fullPermissions("edit"), updatedAt: ts }
+    { role: "OWNER", allSchools: true, permissions: fullPermissions("edit"), customRoleName: "", savedRoleId: "", updatedAt: ts }
   );
   transferBatch.update(
     ownerDb.collection("organisations").doc(ORG_ID).collection("members").doc(OWNER_UID),
-    { role: "ADMIN", updatedAt: ts }
+    { role: "OTHER", customRoleName: "Former Owner", savedRoleId: "", updatedAt: ts }
   );
   await assertSucceeds(transferBatch.commit());
 });
@@ -3580,10 +3590,10 @@ test("Phase 12: Staff Salary Owner-only default, Admin blocked without Owner gra
       });
     };
 
-    // Admin with full access to Phases 1-11, but salary: 'none' (default for ADMIN)
-    await seedMember(ADMIN_NO_GRANT, "ADMIN", { ...full17NoSalary, salary: "none" }, true, [SCHOOL_1, SCHOOL_2]);
-    // Admin with salary: 'view' granted
-    await seedMember(ADMIN_GRANTED_VIEW, "ADMIN", { ...full17NoSalary, salary: "view" }, true, [SCHOOL_1, SCHOOL_2]);
+    // Staff member with full access to Phases 1-11, but salary: 'none' (default)
+    await seedMember(ADMIN_NO_GRANT, "OFFICE_OPERATOR", { ...full17NoSalary, salary: "none" }, true, [SCHOOL_1, SCHOOL_2]);
+    // Staff member with salary: 'view' granted
+    await seedMember(ADMIN_GRANTED_VIEW, "OFFICE_OPERATOR", { ...full17NoSalary, salary: "view" }, true, [SCHOOL_1, SCHOOL_2]);
     // Teachers A & B (no salary module access)
     await seedMember(TEACHER_A, "TEACHER", { ...full17NoSalary, members: "none", settings: "none", salary: "none" }, false, [SCHOOL_1]);
     await seedMember(TEACHER_B, "TEACHER", { ...full17NoSalary, members: "none", settings: "none", salary: "none" }, false, [SCHOOL_1]);
@@ -4145,7 +4155,7 @@ test("20. Phase 14: Session & Promotion ('sessionPromotion'), Bulk Import & Back
   await assertFails(viewerOrg.collection("promotionRecords").doc(promId).set(makePromotionRecord(VIEWER_UID)));
 
   // =========================================================================
-  // 4. BULK STUDENT IMPORT LOGS — STRICTLY OWNER & ADMIN ONLY
+  // 4. BULK STUDENT IMPORT LOGS — STRICTLY OWNER ONLY
   // =========================================================================
   function makeBulkLog(uid) {
     return {
@@ -4164,19 +4174,20 @@ test("20. Phase 14: Session & Promotion ('sessionPromotion'), Bulk Import & Back
       createdAt: ts,
     };
   }
-  // Session editor (non-Admin) & Viewer & Legacy CANNOT create or read bulkImportLogs
+  // Session editor, Viewer, Legacy & Legacy Admin CANNOT create or read bulkImportLogs
   await assertFails(editorOrg.collection("bulkImportLogs").doc("bimp_1").set(makeBulkLog(EDITOR_UID)));
   await assertFails(viewerOrg.collection("bulkImportLogs").doc("bimp_1").set(makeBulkLog(VIEWER_UID)));
   await assertFails(legacyOrg.collection("bulkImportLogs").doc("bimp_1").set(makeBulkLog(LEGACY_UID)));
-  // Admin & Owner CAN create & read bulkImportLogs (immutable: update always fails)
-  await assertSucceeds(adminOrg.collection("bulkImportLogs").doc("bimp_admin").set(makeBulkLog(ADMIN_P14_UID)));
+  await assertFails(adminOrg.collection("bulkImportLogs").doc("bimp_admin").set(makeBulkLog(ADMIN_P14_UID)));
+  // Only Owner CAN create & read bulkImportLogs (immutable: update always fails)
   await assertSucceeds(ownerOrg.collection("bulkImportLogs").doc("bimp_owner").set(makeBulkLog(OWNER_UID)));
-  await assertSucceeds(adminOrg.collection("bulkImportLogs").doc("bimp_owner").get());
+  await assertSucceeds(ownerOrg.collection("bulkImportLogs").doc("bimp_owner").get());
+  await assertFails(adminOrg.collection("bulkImportLogs").doc("bimp_owner").get());
   await assertFails(editorOrg.collection("bulkImportLogs").doc("bimp_owner").get());
-  await assertFails(adminOrg.collection("bulkImportLogs").doc("bimp_admin").update({ addedCount: 99 }));
+  await assertFails(ownerOrg.collection("bulkImportLogs").doc("bimp_owner").update({ addedCount: 99 }));
 
   // =========================================================================
-  // 5. BACKUP EXPORT LOGS — OWNER & ADMIN ONLY; SALARY CSV OWNER-ONLY
+  // 5. BACKUP EXPORT LOGS — STRICTLY OWNER ONLY
   // =========================================================================
   function makeBackupLog(uid, role, includedSalaryCsv) {
     return {
@@ -4193,15 +4204,15 @@ test("20. Phase 14: Session & Promotion ('sessionPromotion'), Bulk Import & Back
       createdAt: ts,
     };
   }
-  // Non-admin editor/viewer/legacy DENIED
-  await assertFails(editorOrg.collection("backupExportLogs").doc("bk_ed").set(makeBackupLog(EDITOR_UID, "ADMIN", false)));
-  await assertFails(legacyOrg.collection("backupExportLogs").doc("bk_leg").set(makeBackupLog(LEGACY_UID, "ADMIN", false)));
-  // Admin CAN export WITHOUT salary CSV, DENIED if includedSalaryCsv == true
-  await assertSucceeds(adminOrg.collection("backupExportLogs").doc("bk_admin_ok").set(makeBackupLog(ADMIN_P14_UID, "ADMIN", false)));
-  await assertFails(adminOrg.collection("backupExportLogs").doc("bk_admin_sal").set(makeBackupLog(ADMIN_P14_UID, "ADMIN", true)));
-  // Owner CAN export WITH salary CSV == true
+  // Non-owner editor/viewer/legacy/legacy-admin DENIED
+  await assertFails(editorOrg.collection("backupExportLogs").doc("bk_ed").set(makeBackupLog(EDITOR_UID, "OWNER", false)));
+  await assertFails(legacyOrg.collection("backupExportLogs").doc("bk_leg").set(makeBackupLog(LEGACY_UID, "OWNER", false)));
+  await assertFails(adminOrg.collection("backupExportLogs").doc("bk_admin_ok").set(makeBackupLog(ADMIN_P14_UID, "ADMIN", false)));
+  await assertFails(adminOrg.collection("backupExportLogs").doc("bk_admin_sal").set(makeBackupLog(ADMIN_P14_UID, "OWNER", true)));
+  // Owner CAN export WITH or WITHOUT salary CSV
   await assertSucceeds(ownerOrg.collection("backupExportLogs").doc("bk_owner_sal").set(makeBackupLog(OWNER_UID, "OWNER", true)));
-  await assertSucceeds(adminOrg.collection("backupExportLogs").doc("bk_owner_sal").get());
+  await assertSucceeds(ownerOrg.collection("backupExportLogs").doc("bk_owner_sal").get());
+  await assertFails(adminOrg.collection("backupExportLogs").doc("bk_owner_sal").get());
   await assertFails(editorOrg.collection("backupExportLogs").doc("bk_owner_sal").get());
 });
 
@@ -4229,7 +4240,7 @@ test("21. Phase 15: Normal member deletion preserves records + blocks deleted us
         role: "ADMIN",
         allSchools: true,
         schools: [],
-        permissions: fullPermissions("edit"),
+        permissions: { ...fullPermissions("edit"), fees: "edit" },
       })
     );
     await orgRef.collection("teacherScopes").doc(TEACHER_UID).set({
@@ -4924,20 +4935,10 @@ test("Phase 18: Class Diary ('classDiary') missing-key denial, automatic class/s
     })
   );
 
-  // 6. Admin Override: Admin CAN edit and delete another teacher's entry, but CANNOT shrink editHistory
+  // 6. Owner Override: Legacy Admin CANNOT edit another teacher's entry; Owner CAN edit and delete another teacher's entry, but CANNOT shrink editHistory
   await assertFails(
     adminOrg.collection("classDiaryEntries").doc(entryIdMaths).update({
-      homework: "Shrunk history attempt",
-      updatedByUid: ADMIN_UID,
-      updatedByName: "Admin User",
-      updatedAtMs: 1755480300000,
-      editHistory: [],
-      updatedAt: ts,
-    })
-  );
-  await assertSucceeds(
-    adminOrg.collection("classDiaryEntries").doc(entryIdMaths).update({
-      homework: "Solve Q1 to Q12 (Admin updated)",
+      homework: "Admin override attempt",
       updatedByUid: ADMIN_UID,
       updatedByName: "Admin User",
       updatedAtMs: 1755480300000,
@@ -4955,10 +4956,40 @@ test("Phase 18: Class Diary ('classDiary') missing-key denial, automatic class/s
       updatedAt: ts,
     })
   );
-
-  // 7. classDiaryHistory is append-only (update denied even for Owner/Admin)
   await assertFails(
-    adminOrg.collection("classDiaryHistory").doc(`dhist_${entryIdMaths}_1`).update({
+    ownerOrg.collection("classDiaryEntries").doc(entryIdMaths).update({
+      homework: "Shrunk history attempt",
+      updatedByUid: OWNER_UID,
+      updatedByName: "Owner User",
+      updatedAtMs: 1755480300000,
+      editHistory: [],
+      updatedAt: ts,
+    })
+  );
+  await assertSucceeds(
+    ownerOrg.collection("classDiaryEntries").doc(entryIdMaths).update({
+      homework: "Solve Q1 to Q12 (Owner updated)",
+      updatedByUid: OWNER_UID,
+      updatedByName: "Owner User",
+      updatedAtMs: 1755480300000,
+      editHistory: [
+        revision1,
+        {
+          editedByUid: OWNER_UID,
+          editedByName: "Owner User",
+          editedAtMs: 1755480300000,
+          previousClasswork: "Fractions exercise 4.2",
+          previousHomework: "Solve Q1 to Q10 in notebook",
+          previousNote: "Bring geometry box tomorrow",
+        },
+      ],
+      updatedAt: ts,
+    })
+  );
+
+  // 7. classDiaryHistory is append-only (update denied even for Owner)
+  await assertFails(
+    ownerOrg.collection("classDiaryHistory").doc(`dhist_${entryIdMaths}_1`).update({
       action: "TAMPERED",
     })
   );
@@ -4977,9 +5008,10 @@ test("Phase 18: Class Diary ('classDiary') missing-key denial, automatic class/s
     )
   );
 
-  // 9. Author can delete their own entry (Science entry by Class Teacher), and Admin can delete Subject Teacher's Maths entry
+  // 9. Author can delete their own entry (Science entry by Class Teacher); legacy Admin CANNOT delete Subject Teacher's entry; Owner CAN delete Subject Teacher's Maths entry
   await assertSucceeds(classTeacherOrg.collection("classDiaryEntries").doc(entryIdScience).delete());
-  await assertSucceeds(adminOrg.collection("classDiaryEntries").doc(entryIdMaths).delete());
+  await assertFails(adminOrg.collection("classDiaryEntries").doc(entryIdMaths).delete());
+  await assertSucceeds(ownerOrg.collection("classDiaryEntries").doc(entryIdMaths).delete());
 
   // 10. Birthdays ('schoolBirthdayConfigs' & 'birthdayWishes'): visible to members with students/studentRegister/teachers access
   await assertSucceeds(

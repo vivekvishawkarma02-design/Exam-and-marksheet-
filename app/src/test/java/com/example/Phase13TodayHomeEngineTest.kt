@@ -464,7 +464,7 @@ class Phase13TodayHomeEngineTest {
     fun roleBasedVisibility_hidesUnauthorizedTilesForRestrictedAdminTeacherAndFeeClerk() {
         val restrictedAdmin = MemberAccessProfile(
             uid = "u_admin_limited",
-            role = OrgRole.ADMIN,
+            role = OrgRole.fromRaw("ADMIN"),
             status = MemberStatus.ACTIVE,
             allSchools = true,
             allowedSchoolIds = emptyList(),

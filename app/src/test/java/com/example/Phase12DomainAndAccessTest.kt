@@ -103,13 +103,13 @@ class Phase12DomainAndAccessTest {
         assertEquals(23, AppModule.entries.size)
         assertEquals(23, parsedFromLegacy.toFirestoreMap().size)
 
-        // Role presets: ONLY OWNER gets EDIT on salary by default; ADMIN gets NONE
+        // Role presets: ONLY OWNER gets EDIT on salary by default; all non-owner presets get NONE
         val ownerPreset = MemberPermissions.presetFor(OrgRole.OWNER)
-        val adminPreset = MemberPermissions.presetFor(OrgRole.ADMIN)
+        val nonOwnerFullPreset = ownerPreset.copy(salary = AccessLevel.NONE)
         val officePreset = MemberPermissions.presetFor(OrgRole.OFFICE_OPERATOR)
         val teacherPreset = MemberPermissions.presetFor(OrgRole.TEACHER)
         assertEquals(AccessLevel.EDIT, ownerPreset.salary)
-        assertEquals(AccessLevel.NONE, adminPreset.salary)
+        assertEquals(AccessLevel.NONE, nonOwnerFullPreset.salary)
         assertEquals(AccessLevel.NONE, officePreset.salary)
         assertEquals(AccessLevel.NONE, teacherPreset.salary)
 
@@ -123,8 +123,8 @@ class Phase12DomainAndAccessTest {
         assertTrue(OrgAccessEvaluator.canEditModule(owner, AppModule.SALARY))
         assertTrue(OrgAccessEvaluator.canGrantSalaryAccess(owner))
 
-        // Admin WITHOUT explicit salary grant sees NOTHING of salary, even though Admin has full access to other modules
-        val adminWithoutGrant = makeMember(uid = "u_admin_default", role = OrgRole.ADMIN, allSchools = true, permissions = adminPreset)
+        // Non-owner member (including legacy ADMIN) WITHOUT explicit salary grant sees NOTHING of salary
+        val adminWithoutGrant = makeMember(uid = "u_admin_default", role = OrgRole.fromRaw("ADMIN"), allSchools = true, permissions = nonOwnerFullPreset)
         assertTrue(OrgAccessEvaluator.canEditModule(adminWithoutGrant, AppModule.FEES))
         assertTrue(OrgAccessEvaluator.canEditModule(adminWithoutGrant, AppModule.MEMBERS))
         assertFalse(Phase12AccessEvaluator.canViewSalary(adminWithoutGrant, "sch_1"))
@@ -135,16 +135,16 @@ class Phase12DomainAndAccessTest {
         assertFalse(Phase12AccessEvaluator.canGrantSalaryPermission(adminWithoutGrant))
         assertFalse(OrgAccessEvaluator.canGrantSalaryAccess(adminWithoutGrant))
 
-        // Admin WITH explicit Owner grant (VIEW vs EDIT)
+        // Non-owner WITH explicit Owner grant (VIEW vs EDIT)
         val adminWithView = adminWithoutGrant.copy(
-            permissions = adminPreset.withModule(AppModule.SALARY, AccessLevel.VIEW)
+            permissions = nonOwnerFullPreset.withModule(AppModule.SALARY, AccessLevel.VIEW)
         )
         assertTrue(Phase12AccessEvaluator.canViewSalary(adminWithView, "sch_1"))
         assertFalse(Phase12AccessEvaluator.canEditSalary(adminWithView, "sch_1"))
         assertFalse(Phase12AccessEvaluator.canLockOrUnlockSalaryMonth(adminWithView))
 
         val adminWithEdit = adminWithoutGrant.copy(
-            permissions = adminPreset.withModule(AppModule.SALARY, AccessLevel.EDIT)
+            permissions = nonOwnerFullPreset.withModule(AppModule.SALARY, AccessLevel.EDIT)
         )
         assertTrue(Phase12AccessEvaluator.canViewSalary(adminWithEdit, "sch_1"))
         assertTrue(Phase12AccessEvaluator.canEditSalary(adminWithEdit, "sch_1"))

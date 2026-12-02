@@ -164,7 +164,7 @@ class TaskJ1JoinAndRolesUiTest {
             }
         }
 
-        composeRule.onNodeWithText("Waiting for approval from the school owner or admin").assertIsDisplayed()
+        composeRule.onNodeWithText("Waiting for approval from the school Owner").assertIsDisplayed()
         composeRule.onNodeWithText("Approved — your access is ready").assertIsDisplayed()
         composeRule.onNodeWithText("Request was not approved").assertIsDisplayed()
         composeRule.onNodeWithText("Please verify your mobile number with the school office").assertIsDisplayed()
@@ -207,8 +207,12 @@ class TaskJ1JoinAndRolesUiTest {
             }
         }
 
-        // Owner sees Admin preset chip
-        composeRule.onNodeWithTag("role_preset_ADMIN").assertIsDisplayed()
+        // Neither Owner nor anyone else sees an Admin preset chip (Admin role removed in FIX-P2)
+        composeRule.onNodeWithTag("role_preset_ADMIN").assertDoesNotExist()
+        composeRule.onNodeWithTag("role_preset_TEACHER").assertIsDisplayed()
+        composeRule.onNodeWithTag("role_preset_OFFICE_STAFF").assertIsDisplayed()
+        composeRule.onNodeWithTag("role_preset_FEE_CLERK").assertIsDisplayed()
+        composeRule.onNodeWithTag("role_preset_OTHER").assertIsDisplayed()
 
         // Pick Other (Custom Role), enter custom name, check "Save as reusable role", grant Fees Edit
         composeRule.onNodeWithTag("role_preset_OTHER").performScrollTo().performClick()

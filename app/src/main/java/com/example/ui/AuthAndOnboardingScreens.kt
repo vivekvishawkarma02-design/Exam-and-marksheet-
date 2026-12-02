@@ -1093,7 +1093,7 @@ fun OrgPickerAndOnboardingScreen(
                             )
                             Text(
                                 text = if (pendingRequests.isNotEmpty())
-                                    "Your request is awaiting admin approval. You can refresh anytime or create/join another organisation."
+                                    "Your request is awaiting Owner approval. You can refresh anytime or create/join another organisation."
                                 else
                                     "Create a new organisation for your school(s) or join an existing one with an Organisation Code.",
                                 style = MaterialTheme.typography.bodySmall,
@@ -1143,7 +1143,7 @@ fun OrgPickerAndOnboardingScreen(
                 item {
                     BigOnboardingActionCard(
                         title = "Join an Organisation",
-                        subtitle = "Enter an Organisation Code to request access, or redeem an admin's one-time invite code.",
+                        subtitle = "Enter an Organisation Code to request access, or redeem the Owner's one-time invite code.",
                         icon = Icons.Default.GroupAdd,
                         accent = MaterialTheme.colorScheme.secondary,
                         onClick = onJoinOrgClick,
@@ -1363,7 +1363,7 @@ internal fun PendingJoinRequestCard(
                         text = when {
                             isApproved -> "Approved — your access is ready"
                             isRejected -> "Request was not approved"
-                            else -> "Waiting for approval from the school owner or admin"
+                            else -> "Waiting for approval from the school Owner"
                         },
                         style = MaterialTheme.typography.bodySmall,
                         fontWeight = FontWeight.SemiBold,
@@ -1385,7 +1385,7 @@ internal fun PendingJoinRequestCard(
                 ) {
                     Column(modifier = Modifier.padding(10.dp), verticalArrangement = Arrangement.spacedBy(2.dp)) {
                         Text(
-                            text = "Note from admin:",
+                            text = "Note from Owner:",
                             style = MaterialTheme.typography.labelSmall,
                             fontWeight = FontWeight.Bold,
                             color = FailRed
@@ -1400,9 +1400,9 @@ internal fun PendingJoinRequestCard(
             }
             Text(
                 text = when {
-                    isApproved -> "Tap Open Organisation to start working with the permissions granted by your admin."
+                    isApproved -> "Tap Open Organisation to start working with the permissions granted by your school Owner."
                     isRejected -> "You can dismiss this card or send a new join request later."
-                    else -> "School and student data remain completely hidden until an owner or admin approves your request."
+                    else -> "School and student data remain completely hidden until the school Owner approves your request."
                 },
                 style = MaterialTheme.typography.labelSmall,
                 color = colors.textSecondary
@@ -1905,7 +1905,7 @@ fun JoinOrganisationScreen(
                                 color = colors.primaryAccent
                             )
                             Text(
-                                text = "Request admin approval or redeem a one-time invite",
+                                text = "Request Owner approval or redeem a one-time invite",
                                 style = MaterialTheme.typography.bodySmall,
                                 color = colors.textSecondary
                             )
@@ -1990,7 +1990,7 @@ fun JoinOrganisationScreen(
                             when (val lookup = state.joinLookupState) {
                                 JoinOrgLookupState.Idle -> {
                                     Text(
-                                        text = "Ask your school admin for the Organisation Code. For privacy, only the organisation name is displayed before approval.",
+                                        text = "Ask your school Owner for the Organisation Code. For privacy, only the organisation name is displayed before approval.",
                                         style = MaterialTheme.typography.bodySmall,
                                         color = colors.textSecondary
                                     )
@@ -2081,7 +2081,7 @@ fun JoinOrganisationScreen(
                                     )
 
                                     Text(
-                                        text = "The school owner or admin will choose your role and permissions after reviewing your request.",
+                                        text = "The school Owner will choose your role and permissions after reviewing your request.",
                                         style = MaterialTheme.typography.labelSmall,
                                         color = colors.textSecondary
                                     )
@@ -2132,7 +2132,7 @@ fun JoinOrganisationScreen(
                                 )
                             }
                             Text(
-                                text = "If your school admin gave you a one-time expiring invite code, enter it below to join immediately with preset permissions.",
+                                text = "If your school Owner gave you a one-time expiring invite code, enter it below to join immediately with preset permissions.",
                                 style = MaterialTheme.typography.bodySmall,
                                 color = colors.textSecondary
                             )
@@ -2496,7 +2496,7 @@ fun PrivacyAndTermsScreen(
                     LegalDocType.PRIVACY_POLICY -> {
                         LegalSectionCard(
                             title = "1. What Data This App Collects / कौन-सा डेटा एकत्र होता है",
-                            body = "Account details (name, email, Firebase user ID) and authorised school records entered by your staff: school info & logos, student profiles (including DOB for academic records & in-app birthday wishes), guardian & authorised pickup person names/relations/mobile numbers, optional compressed photos (<150 KB, including student/staff avatars, expense bills, class diary blackboard/homework photos, and optional authorised pickup person or visitor photos), attendance, exam marks, class diary entries, sensitive student remarks & Parent-Teacher Meeting (PTM) notes/decisions, early leave gate passes, visitor register entries, fee receipts, cash book & admission enquiries, and staff salary records (Owner/permitted Admin only)."
+                            body = "Account details (name, email, Firebase user ID) and authorised school records entered by your staff: school info & logos, student profiles (including DOB for academic records & in-app birthday wishes), guardian & authorised pickup person names/relations/mobile numbers, optional compressed photos (<150 KB, including student/staff avatars, expense bills, class diary blackboard/homework photos, and optional authorised pickup person or visitor photos), attendance, exam marks, class diary entries, sensitive student remarks & Parent-Teacher Meeting (PTM) notes/decisions, early leave gate passes, visitor register entries, fee receipts, cash book & admission enquiries, and staff salary records (Owner/permitted staff only)."
                         )
                         LegalSectionCard(
                             title = "2. Storage, Sync & Local Cache / डेटा कहाँ सेव रहता है",
@@ -2504,7 +2504,7 @@ fun PrivacyAndTermsScreen(
                         )
                         LegalSectionCard(
                             title = "3. Who Can See Data / डेटा कौन देख सकता है",
-                            body = "Data is strictly isolated per organisation and role. Teachers only see schools, sections, and modules explicitly enabled by their Organisation Owner or Admin. We never sell or rent user or student data to third parties."
+                            body = "Data is strictly isolated per organisation and role. Teachers only see schools, sections, and modules explicitly enabled by their Organisation Owner. We never sell or rent user or student data to third parties."
                         )
                         LegalSectionCard(
                             title = "4. Children's Data Note / बच्चों के डेटा की सूचना",
@@ -2527,7 +2527,7 @@ fun PrivacyAndTermsScreen(
                         )
                         LegalSectionCard(
                             title = "Common Quick Fixes / सामान्य समाधान",
-                            body = "• Offline saves: Marks, attendance, and fees save on this device first and upload automatically when internet reconnects.\n• Missing access: Ask your school's Owner or Admin to open Members and enable the required school/module permission.\n• Backup before big changes: Owners/Admins can export a full JSON + CSV backup from Home or Settings."
+                            body = "• Offline saves: Marks, attendance, and fees save on this device first and upload automatically when internet reconnects.\n• Missing access: Ask your school's Owner to open Members and enable the required school/module permission.\n• Backup before big changes: Owners can export a full JSON + CSV backup from Home or Settings."
                         )
                     }
 
@@ -2538,7 +2538,7 @@ fun PrivacyAndTermsScreen(
                         )
                         LegalSectionCard(
                             title = "Normal Member vs Organisation Owner",
-                            body = "• Normal member (Teacher / Fee Clerk / Admin): School records you entered remain for school continuity, and your author name appears as \"deleted user\".\n• Only Owner of an organisation: Transfer ownership to another Admin in Members first, OR explicitly tick whole-organisation deletion and type the organisation code to remove the entire organisation and all school data."
+                            body = "• Normal member (Teacher / Office Staff / Fee Clerk): School records you entered remain for school continuity, and your author name appears as \"deleted user\".\n• Only Owner of an organisation: Transfer ownership to another active member in Members first, OR explicitly tick whole-organisation deletion and type the organisation code to remove the entire organisation and all school data."
                         )
                         LegalSectionCard(
                             title = "Request by Email (If App Uninstalled)",
@@ -2549,15 +2549,15 @@ fun PrivacyAndTermsScreen(
                     LegalDocType.TERMS_OF_SERVICE -> {
                         LegalSectionCard(
                             title = "1. Intended Use",
-                            body = "This application is intended for authorised school owners, administrators, office clerks, and teachers to manage school operations and academic report cards."
+                            body = "This application is intended for authorised school owners, office clerks, and teachers to manage school operations and academic report cards."
                         )
                         LegalSectionCard(
                             title = "2. Organisation Ownership & Backups",
-                            body = "Organisation Owners and Admins are responsible for approving staff members, assigning module/school permissions accurately, and keeping periodic JSON backups."
+                            body = "Organisation Owners are responsible for approving staff members, assigning module/school permissions accurately, and keeping periodic JSON backups."
                         )
                         LegalSectionCard(
                             title = "3. Offline Cache & Revocation",
-                            body = "Last Updated / अंतिम अपडेट: ${LegalConfig.LAST_UPDATED_EN} (${LegalConfig.LAST_UPDATED_HI})\nWhen an Admin removes a member, access is blocked immediately on Firebase servers and local cache clears when the member's phone connects to the internet."
+                            body = "Last Updated / अंतिम अपडेट: ${LegalConfig.LAST_UPDATED_EN} (${LegalConfig.LAST_UPDATED_HI})\nWhen the Owner removes a member, access is blocked immediately on Firebase servers and local cache clears when the member's phone connects to the internet."
                         )
                     }
                 }

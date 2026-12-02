@@ -33,9 +33,9 @@ fun SchoolViewModel.uploadOrReplaceSchoolSignature(
     val isHindi = state.phase10HindiLabels
     if (!state.canManageSignatures) {
         val msg = if (isHindi) {
-            "केवल ओनर और एडमिन ही हस्ताक्षर या मुहर जोड़ या बदल सकते हैं।"
+            "केवल ओनर ही हस्ताक्षर या मुहर जोड़ या बदल सकते हैं।"
         } else {
-            "Only Owner and Admin can add or replace signatures and seals."
+            "Only the Owner can add or replace signatures and seals."
         }
         emitMessage(msg)
         onResult(false, msg)
@@ -109,7 +109,7 @@ fun SchoolViewModel.uploadOrReplaceSchoolSignature(
         onResult(false, msg)
         return
     }
-    val actorName = state.currentMember.name.ifBlank { state.currentMember.email.ifBlank { "Admin" } }
+    val actorName = state.currentMember.name.ifBlank { state.currentMember.email.ifBlank { "Owner" } }
 
     val res = signatureRepo.uploadOrReplaceSignature(
         orgId = orgId,
@@ -154,9 +154,9 @@ fun SchoolViewModel.deactivateSchoolSignature(
     val isHindi = state.phase10HindiLabels
     if (!state.canManageSignatures) {
         val msg = if (isHindi) {
-            "केवल ओनर और एडमिन ही हस्ताक्षर या मुहर निष्क्रिय कर सकते हैं।"
+            "केवल ओनर ही हस्ताक्षर या मुहर निष्क्रिय कर सकते हैं।"
         } else {
-            "Only Owner and Admin can deactivate signatures and seals."
+            "Only the Owner can deactivate signatures and seals."
         }
         emitMessage(msg)
         onResult(false, msg)
@@ -173,7 +173,7 @@ fun SchoolViewModel.deactivateSchoolSignature(
         onResult(false, msg)
         return
     }
-    val actorName = state.currentMember.name.ifBlank { state.currentMember.email.ifBlank { "Admin" } }
+    val actorName = state.currentMember.name.ifBlank { state.currentMember.email.ifBlank { "Owner" } }
     signatureRepo.deactivateSignatureVersion(
         orgId = orgId,
         version = version,
@@ -204,9 +204,9 @@ fun SchoolViewModel.saveSchoolSignaturePrintRules(
     val isHindi = state.phase10HindiLabels
     if (!state.canManageSignatures) {
         val msg = if (isHindi) {
-            "केवल ओनर और एडमिन ही प्रिंट नियम बदल सकते हैं।"
+            "केवल ओनर ही प्रिंट नियम बदल सकते हैं।"
         } else {
-            "Only Owner and Admin can update signature print rules."
+            "Only the Owner can update signature print rules."
         }
         emitMessage(msg)
         onResult(false, msg)
@@ -225,7 +225,7 @@ fun SchoolViewModel.saveSchoolSignaturePrintRules(
         onResult(false, msg)
         return
     }
-    val actorName = state.currentMember.name.ifBlank { state.currentMember.email.ifBlank { "Admin" } }
+    val actorName = state.currentMember.name.ifBlank { state.currentMember.email.ifBlank { "Owner" } }
     signatureRepo.saveSchoolSignaturePrintConfig(
         orgId = orgId,
         config = config,

@@ -60,7 +60,7 @@ data class SchoolRemarkCategoryConfig(
         "categories" to effectiveCategories.take(30),
         "hideSummaryPdfFromNonAdmins" to hideSummaryPdfFromNonAdmins,
         "updatedByUid" to updatedByUid.trim().take(128),
-        "updatedByName" to updatedByName.trim().ifBlank { "Admin" }.take(120),
+        "updatedByName" to updatedByName.trim().ifBlank { "Owner" }.take(120),
         "updatedAtMs" to updatedAtMs,
         "updatedAt" to updatedAtTimestamp
     )
@@ -684,7 +684,7 @@ object Phase19AccessEvaluator {
         schoolId: String
     ): Boolean {
         if (!OrgAccessEvaluator.canAccessSchool(member, schoolId)) return false
-        if (OrgAccessEvaluator.isAdmin(member)) return true
+        if (OrgAccessEvaluator.isOwner(member)) return true
         if (OrgAccessEvaluator.canViewModule(member, AppModule.STUDENT_REMARKS)) return true
         val prefix = "${schoolId.trim()}|"
         return teacherScope?.classTeacherSections?.any { it.startsWith(prefix, ignoreCase = true) } == true
@@ -707,7 +707,7 @@ object Phase19AccessEvaluator {
         section: String
     ): Boolean {
         if (!OrgAccessEvaluator.canAccessSchool(member, schoolId)) return false
-        if (OrgAccessEvaluator.isAdmin(member)) return true
+        if (OrgAccessEvaluator.isOwner(member)) return true
         if (OrgAccessEvaluator.canViewModule(member, AppModule.STUDENT_REMARKS)) return true
         if (className.isBlank()) return false
         val cleanSection = section.trim().ifBlank { "A" }
@@ -729,7 +729,7 @@ object Phase19AccessEvaluator {
         section: String
     ): Boolean {
         if (!OrgAccessEvaluator.canAccessSchool(member, schoolId)) return false
-        if (OrgAccessEvaluator.isAdmin(member)) return true
+        if (OrgAccessEvaluator.isOwner(member)) return true
         val level = member?.permissions?.levelFor(AppModule.STUDENT_REMARKS) ?: AccessLevel.NONE
         if (level == AccessLevel.EDIT) return true
         if (level == AccessLevel.VIEW) return false
@@ -746,7 +746,7 @@ object Phase19AccessEvaluator {
         schoolId: String
     ): Boolean {
         if (!OrgAccessEvaluator.canAccessSchool(member, schoolId)) return false
-        return OrgAccessEvaluator.isAdmin(member)
+        return OrgAccessEvaluator.isOwner(member)
     }
 
     /**
@@ -760,7 +760,7 @@ object Phase19AccessEvaluator {
         hideFromNonAdmins: Boolean = true
     ): Boolean {
         if (!OrgAccessEvaluator.canAccessSchool(member, schoolId)) return false
-        if (OrgAccessEvaluator.isAdmin(member)) return true
+        if (OrgAccessEvaluator.isOwner(member)) return true
         return !hideFromNonAdmins
     }
 
@@ -777,7 +777,7 @@ object Phase19AccessEvaluator {
         section: String
     ): Boolean {
         if (!OrgAccessEvaluator.canAccessSchool(member, schoolId)) return false
-        if (OrgAccessEvaluator.isAdmin(member)) return true
+        if (OrgAccessEvaluator.isOwner(member)) return true
         if (OrgAccessEvaluator.canViewModule(member, AppModule.STUDENT_REMARKS)) return true
         if (className.equals("ALL", ignoreCase = true)) {
             val prefix = "${schoolId.trim()}|"
@@ -794,7 +794,7 @@ object Phase19AccessEvaluator {
         section: String
     ): Boolean {
         if (!OrgAccessEvaluator.canAccessSchool(member, schoolId)) return false
-        if (OrgAccessEvaluator.isAdmin(member)) return true
+        if (OrgAccessEvaluator.isOwner(member)) return true
         val level = member?.permissions?.levelFor(AppModule.STUDENT_REMARKS) ?: AccessLevel.NONE
         if (level == AccessLevel.EDIT) return true
         if (level == AccessLevel.VIEW) return false
@@ -830,7 +830,7 @@ object Phase19AccessEvaluator {
         schoolId: String
     ): Boolean {
         if (!OrgAccessEvaluator.canAccessSchool(member, schoolId)) return false
-        return OrgAccessEvaluator.isAdmin(member)
+        return OrgAccessEvaluator.isOwner(member)
     }
 
     /**
@@ -843,7 +843,7 @@ object Phase19AccessEvaluator {
         schoolId: String
     ): Boolean {
         if (!OrgAccessEvaluator.canAccessSchool(member, schoolId)) return false
-        if (OrgAccessEvaluator.isAdmin(member)) return true
+        if (OrgAccessEvaluator.isOwner(member)) return true
         return OrgAccessEvaluator.canViewModule(member, AppModule.STUDENT_REGISTER) ||
             OrgAccessEvaluator.canViewModule(member, AppModule.STUDENTS) ||
             OrgAccessEvaluator.canViewModule(member, AppModule.GATE)
@@ -854,7 +854,7 @@ object Phase19AccessEvaluator {
         schoolId: String
     ): Boolean {
         if (!OrgAccessEvaluator.canAccessSchool(member, schoolId)) return false
-        if (OrgAccessEvaluator.isAdmin(member)) return true
+        if (OrgAccessEvaluator.isOwner(member)) return true
         return OrgAccessEvaluator.canEditModule(member, AppModule.STUDENT_REGISTER)
     }
 

@@ -1084,7 +1084,7 @@ private fun ClassFormDialog(
     ) {
         if (isRenaming && !isAdmin) {
             Text(
-                text = "Only Owner or Admin can rename classes.",
+                text = "Only the Owner can rename classes.",
                 style = MaterialTheme.typography.bodySmall,
                 color = MaterialTheme.colorScheme.error
             )

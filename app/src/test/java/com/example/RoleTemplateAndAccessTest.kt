@@ -67,14 +67,12 @@ class RoleTemplateAndAccessTest {
     @Test
     fun rolePresets_adminVisibleOnlyToOwner_andFeeClerkHasExpectedDefaults() {
         val ownerOptions = RolePresetOption.visibleOptions(actorIsOwner = true)
-        val adminOptions = RolePresetOption.visibleOptions(actorIsOwner = false)
+        val nonOwnerOptions = RolePresetOption.visibleOptions(actorIsOwner = false)
 
-        assertTrue(RolePresetOption.ADMIN in ownerOptions)
-        assertFalse(RolePresetOption.ADMIN in adminOptions)
-        assertTrue(RolePresetOption.FEE_CLERK in adminOptions)
-        assertTrue(RolePresetOption.TEACHER in adminOptions)
-        assertTrue(RolePresetOption.OFFICE_STAFF in adminOptions)
-        assertTrue(RolePresetOption.OTHER in adminOptions)
+        assertEquals(4, RolePresetOption.entries.size)
+        assertEquals(listOf(RolePresetOption.TEACHER, RolePresetOption.OFFICE_STAFF, RolePresetOption.FEE_CLERK, RolePresetOption.OTHER), ownerOptions)
+        assertEquals(ownerOptions, nonOwnerOptions)
+        assertTrue(RolePresetOption.entries.none { it.name.contains("ADMIN", ignoreCase = true) || it.label.contains("Admin", ignoreCase = true) })
 
         val feeClerkPerms = RolePresetOption.FEE_CLERK.defaultPermissions()
         assertEquals(AccessLevel.EDIT, feeClerkPerms.fees)
@@ -92,25 +90,32 @@ class RoleTemplateAndAccessTest {
     @Test
     fun ownerOnlyCanAssignOrPromoteToAdmin_andOwnerCannotBeEditedOrRemoved() {
         val owner = profile("u_owner", OrgRole.OWNER)
-        val admin = profile("u_admin", OrgRole.ADMIN)
+        val legacyAdmin = profile("u_admin", OrgRole.fromRaw("ADMIN"), MemberPermissions.presetFor(OrgRole.OWNER))
         val teacher = profile("u_teacher", OrgRole.TEACHER)
-        val all = listOf(owner, admin, teacher)
+        val all = listOf(owner, legacyAdmin, teacher)
 
-        assertNull(OrgAccessEvaluator.canAssignRole(owner, OrgRole.ADMIN))
-        assertNotNull(OrgAccessEvaluator.canAssignRole(admin, OrgRole.ADMIN))
-        assertNull(OrgAccessEvaluator.canAssignRole(admin, OrgRole.TEACHER))
-        assertNull(OrgAccessEvaluator.canAssignRole(admin, OrgRole.OFFICE_OPERATOR))
-        assertNull(OrgAccessEvaluator.canAssignRole(admin, OrgRole.OTHER))
+        assertNull(OrgAccessEvaluator.canAssignRole(owner, OrgRole.TEACHER))
+        assertNull(OrgAccessEvaluator.canAssignRole(owner, OrgRole.OFFICE_OPERATOR))
+        assertNull(OrgAccessEvaluator.canAssignRole(owner, OrgRole.OTHER))
+        assertNotNull(OrgAccessEvaluator.canAssignRole(owner, OrgRole.OWNER))
+
+        // Legacy ADMIN member gets no special management rights
+        assertNotNull(OrgAccessEvaluator.canAssignRole(legacyAdmin, OrgRole.TEACHER))
+        assertNotNull(OrgAccessEvaluator.canAssignRole(legacyAdmin, OrgRole.OFFICE_OPERATOR))
+        assertNotNull(OrgAccessEvaluator.canAssignRole(legacyAdmin, OrgRole.OTHER))
         assertNotNull(OrgAccessEvaluator.canAssignRole(teacher, OrgRole.TEACHER))
 
-        // Promoting teacher -> ADMIN is OWNER-only
-        assertNull(OrgAccessEvaluator.canDemoteRole(owner, teacher, OrgRole.ADMIN, all))
-        assertNotNull(OrgAccessEvaluator.canDemoteRole(admin, teacher, OrgRole.ADMIN, all))
+        // Changing a member's role is OWNER-only
+        assertNull(OrgAccessEvaluator.canDemoteRole(owner, teacher, OrgRole.OFFICE_OPERATOR, all))
+        assertNotNull(OrgAccessEvaluator.canDemoteRole(legacyAdmin, teacher, OrgRole.OFFICE_OPERATOR, all))
 
-        // OWNER cannot be edited or removed by others
-        assertFalse(OrgAccessEvaluator.canEditTargetMember(admin, owner))
-        assertNotNull(OrgAccessEvaluator.canRemoveMember(admin, owner, all))
-        assertNull(OrgAccessEvaluator.canRemoveMember(admin, teacher, all))
+        // OWNER cannot be edited or removed by others; only OWNER can edit or remove other members
+        assertFalse(OrgAccessEvaluator.canEditTargetMember(legacyAdmin, owner))
+        assertFalse(OrgAccessEvaluator.canEditTargetMember(legacyAdmin, teacher))
+        assertTrue(OrgAccessEvaluator.canEditTargetMember(owner, teacher))
+        assertNotNull(OrgAccessEvaluator.canRemoveMember(legacyAdmin, owner, all))
+        assertNotNull(OrgAccessEvaluator.canRemoveMember(legacyAdmin, teacher, all))
+        assertNull(OrgAccessEvaluator.canRemoveMember(owner, teacher, all))
     }
 
     @Test

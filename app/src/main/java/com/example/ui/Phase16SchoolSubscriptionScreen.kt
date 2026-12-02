@@ -214,8 +214,8 @@ fun Phase16SchoolSubscriptionScreen(
                         BenefitBullet(
                             text = p10Label(
                                 isHindi,
-                                "स्कूल के हर सदस्य (ओनर, एडमिन, शिक्षक, क्लर्क, स्टाफ) के लिए कोई बैनर विज्ञापन नहीं।",
-                                "No banner ads for any member of your school (owner, admin, teachers, clerks, office staff)."
+                                "स्कूल के हर सदस्य (ओनर, शिक्षक, क्लर्क, स्टाफ) के लिए कोई बैनर विज्ञापन नहीं।",
+                                "No banner ads for any member of your school (owner, teachers, clerks, office staff)."
                             )
                         )
                         BenefitBullet(

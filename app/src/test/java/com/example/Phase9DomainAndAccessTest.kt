@@ -115,13 +115,21 @@ class Phase9DomainAndAccessTest {
                 studentRegister = AccessLevel.VIEW
             )
         )
-        val admin = MemberAccessProfile(
-            uid = "u_admin",
-            role = OrgRole.ADMIN,
+        val owner = MemberAccessProfile(
+            uid = "u_owner",
+            role = OrgRole.OWNER,
             status = MemberStatus.ACTIVE,
             allSchools = true,
             allowedSchoolIds = emptyList(),
-            permissions = MemberPermissions.presetFor(OrgRole.ADMIN)
+            permissions = MemberPermissions.presetFor(OrgRole.OWNER)
+        )
+        val legacyAdmin = MemberAccessProfile(
+            uid = "u_admin",
+            role = OrgRole.fromRaw("ADMIN"),
+            status = MemberStatus.ACTIVE,
+            allSchools = true,
+            allowedSchoolIds = emptyList(),
+            permissions = MemberPermissions.presetFor(OrgRole.OFFICE_OPERATOR)
         )
 
         assertTrue(Phase9AccessEvaluator.canEditFees(clerk, "sch_1"))
@@ -132,7 +140,8 @@ class Phase9DomainAndAccessTest {
         assertTrue(Phase9AccessEvaluator.isConcessionWithinMemberLimit(clerk, 20.0, 20, false))
         assertFalse(Phase9AccessEvaluator.isConcessionWithinMemberLimit(clerk, 25.0, 20, false))
         assertTrue(Phase9AccessEvaluator.isConcessionWithinMemberLimit(clerk, 25.0, 20, true))
-        assertTrue(Phase9AccessEvaluator.isConcessionWithinMemberLimit(admin, 50.0, 20, false))
+        assertTrue(Phase9AccessEvaluator.isConcessionWithinMemberLimit(owner, 50.0, 20, false))
+        assertFalse(Phase9AccessEvaluator.isConcessionWithinMemberLimit(legacyAdmin, 50.0, 20, false))
     }
 
     @Test

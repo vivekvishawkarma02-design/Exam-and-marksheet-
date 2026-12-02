@@ -166,20 +166,20 @@ class Phase17ResultAnalysisTest {
         assertFalse(ResultAnalysisAccessEvaluator.canViewResultAnalysis(memberMissingKey, "sch_1"))
         assertFalse(ResultAnalysisAccessEvaluator.canExportCsv(memberMissingKey))
 
-        // 2. Owner and Admin get VIEW preset & CSV export
+        // 2. Owner and member with resultAnalysis = VIEW & reports = VIEW get VIEW & CSV export
         val owner = ownerMember()
         val admin = MemberAccessProfile(
             uid = "u_admin",
-            role = OrgRole.ADMIN,
+            role = OrgRole.fromRaw("ADMIN"),
             status = MemberStatus.ACTIVE,
             allSchools = true,
             allowedSchoolIds = emptyList(),
-            permissions = MemberPermissions.presetFor(OrgRole.ADMIN)
+            permissions = MemberPermissions(resultAnalysis = AccessLevel.VIEW, reports = AccessLevel.VIEW)
         )
         assertTrue(ResultAnalysisAccessEvaluator.canViewResultAnalysis(owner, "sch_1"))
         assertTrue(ResultAnalysisAccessEvaluator.canExportCsv(owner))
         assertTrue(ResultAnalysisAccessEvaluator.canViewResultAnalysis(admin, "sch_1"))
-        assertTrue(ResultAnalysisAccessEvaluator.canExportCsv(admin))
+        assertFalse(ResultAnalysisAccessEvaluator.canExportCsv(admin))
 
         // 3. Teacher with resultAnalysis = VIEW is restricted to ONLY assigned class-section-subject
         val teacherMember = MemberAccessProfile(

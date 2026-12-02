@@ -234,15 +234,15 @@ class Phase11DomainAndAccessTest {
         assertEquals(AccessLevel.NONE, teacherPreset.stock)
         assertEquals(AccessLevel.NONE, teacherPreset.transport)
 
-        // Owner and Admin always have full access across schools
+        // Owner always has full access across schools; legacy ADMIN without module permissions does not
         val owner = makeMember(uid = "u_owner", role = OrgRole.OWNER, allSchools = true)
-        val admin = makeMember(uid = "u_admin", role = OrgRole.ADMIN, allSchools = true)
+        val legacyAdmin = makeMember(uid = "u_admin", role = OrgRole.fromRaw("ADMIN"), allSchools = true, permissions = MemberPermissions())
         assertTrue(Phase11AccessEvaluator.canEditExams(owner, "sch_42"))
         assertTrue(Phase11AccessEvaluator.canEditStock(owner, "sch_42"))
         assertTrue(Phase11AccessEvaluator.canEditTransport(owner, "sch_42"))
-        assertTrue(Phase11AccessEvaluator.canEditExams(admin, "sch_42"))
-        assertTrue(Phase11AccessEvaluator.canEditStock(admin, "sch_42"))
-        assertTrue(Phase11AccessEvaluator.canEditTransport(admin, "sch_42"))
+        assertFalse(Phase11AccessEvaluator.canEditExams(legacyAdmin, "sch_42"))
+        assertFalse(Phase11AccessEvaluator.canEditStock(legacyAdmin, "sch_42"))
+        assertFalse(Phase11AccessEvaluator.canEditTransport(legacyAdmin, "sch_42"))
 
         // View-only vs Edit + School scoping
         val scopedMember = makeMember(

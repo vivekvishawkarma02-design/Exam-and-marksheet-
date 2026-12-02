@@ -451,7 +451,7 @@ internal fun TransportVehiclesTab(
                         }
                         if (exp.note.isNotBlank()) Text(exp.note, style = MaterialTheme.typography.bodySmall, color = colors.textPrimary)
                         if (exp.approvedByAdminName.isNotBlank()) {
-                            Text("Admin Approved: ${exp.approvedByAdminName}", style = MaterialTheme.typography.labelSmall, color = colors.positiveAmount)
+                            Text("Owner Approved: ${exp.approvedByAdminName}", style = MaterialTheme.typography.labelSmall, color = colors.positiveAmount)
                         }
                         if (exp.isCancelled) {
                             Text("Cancel Reason: ${exp.cancelReason}", style = MaterialTheme.typography.labelSmall, color = colors.negativeAmount)
@@ -637,7 +637,7 @@ internal fun TransportVehiclesTab(
         val activeAdmins = remember(uiState.orgMembers) {
             uiState.orgMembers.filter {
                 it.memberStatus == com.example.domain.MemberStatus.ACTIVE &&
-                    (it.orgRole == com.example.domain.OrgRole.OWNER || it.orgRole == com.example.domain.OrgRole.ADMIN)
+                    it.orgRole == com.example.domain.OrgRole.OWNER
             }
         }
         TransportExpenseEditorDialog(

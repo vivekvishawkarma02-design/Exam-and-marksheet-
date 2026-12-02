@@ -181,7 +181,7 @@ fun TodayHeroHeaderCard(
     modifier: Modifier = Modifier
 ) {
     val personaLabel = when (persona) {
-        TodayHomePersona.OWNER_ADMIN -> p10Label(isHindi, "आज का डैशबोर्ड", "Today • School Admin")
+        TodayHomePersona.OWNER_ADMIN -> p10Label(isHindi, "आज का डैशबोर्ड", "Today • School Owner")
         TodayHomePersona.TEACHER -> p10Label(isHindi, "आज का शिक्षक होम", "Today • Teacher")
         TodayHomePersona.FEE_CLERK -> p10Label(isHindi, "आज का फीस काउंटर", "Today • Fee Counter")
         TodayHomePersona.GENERAL_STAFF -> p10Label(isHindi, "आज का कार्य", "Today • Staff")

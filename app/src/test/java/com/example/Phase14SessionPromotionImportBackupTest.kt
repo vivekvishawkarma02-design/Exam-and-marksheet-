@@ -190,7 +190,15 @@ class Phase14SessionPromotionImportBackupTest {
     @Test
     fun `access evaluator enforces sessionPromotion missing key, Owner-Admin gates, Owner-only salary and undo`() {
         val owner = makeMember("u_owner", OrgRole.OWNER)
-        val admin = makeMember("u_admin", OrgRole.ADMIN)
+        val legacyAdminWithPerms = makeMember(
+            "u_admin",
+            OrgRole.fromRaw("ADMIN"),
+            perms = MemberPermissions(
+                sessionPromotion = AccessLevel.EDIT,
+                students = AccessLevel.EDIT,
+                studentRegister = AccessLevel.EDIT
+            )
+        )
         val legacyPerms = MemberPermissions.fromMap(
             mapOf("students" to "edit", "marks" to "edit") // intentionally missing 'sessionPromotion'
         )
@@ -221,7 +229,7 @@ class Phase14SessionPromotionImportBackupTest {
         assertFalse(Phase14AccessEvaluator.canViewSessionPromotion(sessionViewer, "sch_other"))
         assertFalse(Phase14AccessEvaluator.canEditSessionPromotion(sessionViewer, schoolId))
 
-        // Editor -> view & edit on assigned school, NO bulk import / backup / undo
+        // Editor -> view & edit on assigned school, NO bulk import (without students/studentRegister) / backup / undo
         assertTrue(Phase14AccessEvaluator.canEditSessionPromotion(sessionEditor, schoolId))
         assertFalse(Phase14AccessEvaluator.canEditSessionPromotion(sessionEditor, "sch_other"))
         assertFalse(Phase14AccessEvaluator.canUseBulkStudentImport(sessionEditor))
@@ -229,14 +237,14 @@ class Phase14SessionPromotionImportBackupTest {
         assertFalse(Phase14AccessEvaluator.canUndoSessionStart(sessionEditor))
         assertFalse(Phase14AccessEvaluator.canIncludeSalaryInBackup(sessionEditor))
 
-        // Admin -> full sessionPromotion, bulk import & backup, NO salary CSV, NO 7-day Undo
-        assertTrue(Phase14AccessEvaluator.canEditSessionPromotion(admin, schoolId))
-        assertTrue(Phase14AccessEvaluator.canUseBulkStudentImport(admin))
-        assertTrue(Phase14AccessEvaluator.canUseBackupExport(admin))
-        assertFalse(Phase14AccessEvaluator.canIncludeSalaryInBackup(admin))
-        assertFalse(Phase14AccessEvaluator.canUndoSessionStart(admin))
+        // Legacy ADMIN with module permissions -> sessionPromotion via module perms, NO bulk import, NO backup export, NO salary CSV, NO 7-day Undo (Owner-only)
+        assertTrue(Phase14AccessEvaluator.canEditSessionPromotion(legacyAdminWithPerms, schoolId))
+        assertFalse(Phase14AccessEvaluator.canUseBulkStudentImport(legacyAdminWithPerms))
+        assertFalse(Phase14AccessEvaluator.canUseBackupExport(legacyAdminWithPerms))
+        assertFalse(Phase14AccessEvaluator.canIncludeSalaryInBackup(legacyAdminWithPerms))
+        assertFalse(Phase14AccessEvaluator.canUndoSessionStart(legacyAdminWithPerms))
 
-        // Owner -> full access to everything including salary CSV and 7-day Undo
+        // Owner -> full access to everything including bulk import, backup export, salary CSV and 7-day Undo
         assertTrue(Phase14AccessEvaluator.canEditSessionPromotion(owner, schoolId))
         assertTrue(Phase14AccessEvaluator.canUseBulkStudentImport(owner))
         assertTrue(Phase14AccessEvaluator.canUseBackupExport(owner))
@@ -731,27 +739,21 @@ class Phase14SessionPromotionImportBackupTest {
         )
 
         val owner = makeMember("u_owner", OrgRole.OWNER)
-        val admin = makeMember("u_admin", OrgRole.ADMIN)
+        val legacyAdmin = makeMember("u_admin", OrgRole.fromRaw("ADMIN"), perms = MemberPermissions.presetFor(OrgRole.OWNER))
         val operator = makeMember("u_op", OrgRole.OFFICE_OPERATOR)
 
-        // Operator rejected
+        // Operator and legacy Admin rejected (Backup export is strictly Owner-only)
         assertTrue(BackupExportZipEngine.buildBackupZip(dataset, operator).isFailure)
-
-        // Admin succeeds WITHOUT staff_salary.csv
-        val adminZip = BackupExportZipEngine.buildBackupZip(dataset, admin).getOrThrow()
-        assertFalse(adminZip.includedSalaryCsv)
-        val adminEntries = readZipEntryNames(adminZip.zipBytes)
-        assertTrue("README.txt" in adminEntries)
-        assertTrue("students.csv" in adminEntries)
-        assertTrue("fee_receipts.csv" in adminEntries)
-        assertTrue("marks.csv" in adminEntries)
-        assertFalse("staff_salary.csv" in adminEntries)
+        assertTrue(BackupExportZipEngine.buildBackupZip(dataset, legacyAdmin).isFailure)
 
         // Owner succeeds WITH staff_salary.csv
         val ownerZip = BackupExportZipEngine.buildBackupZip(dataset, owner).getOrThrow()
         assertTrue(ownerZip.includedSalaryCsv)
         val ownerEntries = readZipEntryNames(ownerZip.zipBytes)
         assertTrue("README.txt" in ownerEntries)
+        assertTrue("students.csv" in ownerEntries)
+        assertTrue("fee_receipts.csv" in ownerEntries)
+        assertTrue("marks.csv" in ownerEntries)
         assertTrue("staff_salary.csv" in ownerEntries)
 
         // 30-day reminder check

@@ -51,11 +51,11 @@ class Phase18DiaryAndBirthdayTest {
 
     private fun makeAdminMember(): MemberAccessProfile = MemberAccessProfile(
         uid = "uid_admin",
-        role = OrgRole.ADMIN,
+        role = OrgRole.fromRaw("ADMIN"),
         status = MemberStatus.ACTIVE,
         allSchools = true,
         allowedSchoolIds = emptyList(),
-        permissions = MemberPermissions.presetFor(OrgRole.ADMIN)
+        permissions = MemberPermissions.presetFor(OrgRole.OWNER).copy(salary = AccessLevel.NONE)
     )
 
     private fun makeTeacherMember(
@@ -119,7 +119,7 @@ class Phase18DiaryAndBirthdayTest {
         val parsed = MemberPermissions.fromMap(legacyMap)
         assertEquals(AccessLevel.NONE, parsed.levelFor(AppModule.CLASS_DIARY))
         assertEquals(AccessLevel.EDIT, MemberPermissions.presetFor(OrgRole.OWNER).classDiary)
-        assertEquals(AccessLevel.EDIT, MemberPermissions.presetFor(OrgRole.ADMIN).classDiary)
+        assertEquals(AccessLevel.NONE, MemberPermissions.presetFor(OrgRole.fromRaw("ADMIN")).classDiary)
         assertEquals(AccessLevel.NONE, MemberPermissions.presetFor(OrgRole.TEACHER).classDiary)
         assertEquals(AccessLevel.NONE, MemberPermissions.presetFor(OrgRole.OFFICE_OPERATOR).classDiary)
     }
@@ -295,13 +295,24 @@ class Phase18DiaryAndBirthdayTest {
         assertEquals("Exercise 4.1 Q1-Q5", afterAuthorEdit.editHistory[0].previousHomework)
         assertEquals("EDITED", authorEditHist.action)
 
-        // 4. Admin CAN edit Teacher A's entry (Admin override) and history grows to 2 revisions
+        // 4. Legacy ADMIN cannot override Teacher A's entry, while Owner CAN override and history grows to 2 revisions
+        val legacyAdminEditAttempt = Phase18DiaryAndBirthdayEngine.editDiaryEntryWithHistory(
+            existing = afterAuthorEdit,
+            newClasswork = "Tampered by legacy admin",
+            newHomework = "None",
+            actor = admin,
+            actorName = "Legacy Admin",
+            teacherScope = null,
+            nowMs = 3_500L
+        )
+        assertTrue(legacyAdminEditAttempt.isFailure)
+
         val adminEditResult = Phase18DiaryAndBirthdayEngine.editDiaryEntryWithHistory(
             existing = afterAuthorEdit,
             newClasswork = "Chapter 4 Fractions (Admin Corrected)",
             newHomework = "Exercise 4.1 Q1-Q10",
-            actor = admin,
-            actorName = "Principal Admin",
+            actor = makeOwnerMember(),
+            actorName = "Principal Owner",
             teacherScope = null,
             nowMs = 4_000L
         )
@@ -309,14 +320,23 @@ class Phase18DiaryAndBirthdayTest {
         val (afterAdminEdit, adminEditHist) = adminEditResult.getOrThrow()
         assertEquals(2, afterAdminEdit.editHistory.size)
         assertEquals("uid_teacher_a", afterAdminEdit.authorUid) // original author preserved
-        assertEquals("uid_admin", afterAdminEdit.lastEditedByUid)
+        assertEquals("uid_owner", afterAdminEdit.lastEditedByUid)
         assertEquals("EDITED", adminEditHist.action)
 
-        // 5. Admin CAN delete Teacher A's entry and a permanent DELETED history record is returned
-        val adminDeleteResult = Phase18DiaryAndBirthdayEngine.deleteDiaryEntryWithHistory(
+        // 5. Legacy ADMIN cannot delete Teacher A's entry, while Owner CAN delete and a permanent DELETED history record is returned
+        val legacyAdminDeleteAttempt = Phase18DiaryAndBirthdayEngine.deleteDiaryEntryWithHistory(
             existing = afterAdminEdit,
             actor = admin,
-            actorName = "Principal Admin",
+            actorName = "Legacy Admin",
+            teacherScope = null,
+            nowMs = 4_500L
+        )
+        assertTrue(legacyAdminDeleteAttempt.isFailure)
+
+        val adminDeleteResult = Phase18DiaryAndBirthdayEngine.deleteDiaryEntryWithHistory(
+            existing = afterAdminEdit,
+            actor = makeOwnerMember(),
+            actorName = "Principal Owner",
             teacherScope = null,
             nowMs = 5_000L
         )
@@ -467,9 +487,9 @@ class Phase18DiaryAndBirthdayTest {
         assertEquals("4th-A", missing[1].label)
         assertEquals("Mr. Rajesh", missing[1].classTeacherName)
 
-        // Only Owner and Admin can view the "Diary not written today" list
+        // Only Owner can view the "Diary not written today" list; legacy Admin and Teachers cannot
         assertTrue(Phase18AccessEvaluator.canViewDiaryNotWrittenTodayList(makeOwnerMember()))
-        assertTrue(Phase18AccessEvaluator.canViewDiaryNotWrittenTodayList(makeAdminMember()))
+        assertFalse(Phase18AccessEvaluator.canViewDiaryNotWrittenTodayList(makeAdminMember()))
         assertFalse(Phase18AccessEvaluator.canViewDiaryNotWrittenTodayList(makeTeacherMember("uid_t")))
     }
 

@@ -276,9 +276,9 @@ internal fun SettingsViewOnlyBanner(isHindi: Boolean) {
             )
             Text(
                 text = if (isHindi) {
-                    "केवल देखने की अनुमति (View-only): आप इन सेटिंग्स को देख सकते हैं। बदलाव करने के लिए Owner या Admin अनुमति आवश्यक है।"
+                    "केवल देखने की अनुमति (View-only): आप इन सेटिंग्स को देख सकते हैं। बदलाव करने के लिए स्कूल स्वामी (Owner) अनुमति आवश्यक है।"
                 } else {
-                    "View-only access: You can inspect these settings, but only an Owner or authorized Admin can modify them."
+                    "View-only access: You can inspect these settings, but only the Owner or authorized staff with Edit access can modify them."
                 },
                 style = MaterialTheme.typography.bodySmall,
                 color = Color(0xFF4E2D00)
@@ -1381,7 +1381,7 @@ private fun SettingsExamsAttendanceReportsGroupContent(
                 color = MaterialTheme.colorScheme.onSurface
             )
             Text(
-                text = "Teachers can only edit marks for exams toggled ON below (Admins keep full access).",
+                text = "Teachers can only edit marks for exams toggled ON below (Owner keeps full access).",
                 style = MaterialTheme.typography.bodySmall,
                 color = MaterialTheme.colorScheme.onSurfaceVariant
             )
@@ -1481,7 +1481,7 @@ private fun SettingsExamsAttendanceReportsGroupContent(
                         onValueChange = { daysBackText = it.filter(Char::isDigit).take(3) },
                         enabled = canEditSettings,
                         label = "Class teacher edit limit (days back)",
-                        supportingText = "Default 7 days (0–365). Admins always have unlimited access.",
+                        supportingText = "Default 7 days (0–365). Owner always has unlimited access.",
                         singleLine = true,
                         keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number),
                         modifier = mod.testTag("input_class_teacher_days_back")
@@ -2215,7 +2215,7 @@ private fun SettingsDataBackupAccountGroupContent(
     if (confirmLeaveOrg) {
         ConfirmDangerDialog(
             title = "Leave '${uiState.activeOrg?.name ?: "Organisation"}'?",
-            message = "You will lose access to this organisation's schools and records unless an admin invites or approves you again.",
+            message = "You will lose access to this organisation's schools and records unless the Owner invites or approves you again.",
             confirmLabel = "Leave Organisation",
             onConfirm = {
                 confirmLeaveOrg = false

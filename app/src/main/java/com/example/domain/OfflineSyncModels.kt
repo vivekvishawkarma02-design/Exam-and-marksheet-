@@ -212,12 +212,12 @@ object OfflineSyncEngine {
         if (previous == null) return false
         if (current == null || current.status != MemberStatus.ACTIVE) return true
 
-        val wasAdmin = previous.role == OrgRole.OWNER || previous.role == OrgRole.ADMIN
-        val isAdmin = current.role == OrgRole.OWNER || current.role == OrgRole.ADMIN
-        if (wasAdmin && !isAdmin) return true
+        val wasOwner = previous.role == OrgRole.OWNER
+        val isOwner = current.role == OrgRole.OWNER
+        if (wasOwner && !isOwner) return true
 
-        val hadAllSchools = wasAdmin || previous.allSchools
-        val hasAllSchools = isAdmin || current.allSchools
+        val hadAllSchools = wasOwner || previous.allSchools
+        val hasAllSchools = isOwner || current.allSchools
         if (hadAllSchools && !hasAllSchools) return true
         if (!hadAllSchools && !hasAllSchools) {
             val currentSet = current.allowedSchoolIds.toSet()
@@ -246,7 +246,7 @@ object OfflineSyncEngine {
 
     private fun effectiveModuleRank(profile: MemberAccessProfile, module: AppModule): Int {
         if (profile.status != MemberStatus.ACTIVE) return 0
-        if (profile.role == OrgRole.OWNER || profile.role == OrgRole.ADMIN) return 2
+        if (profile.role == OrgRole.OWNER) return 2
         return when (profile.permissions.levelFor(module)) {
             AccessLevel.NONE -> 0
             AccessLevel.VIEW -> 1

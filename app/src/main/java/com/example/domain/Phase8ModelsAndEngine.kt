@@ -769,7 +769,7 @@ object StudentAttendanceAccessEvaluator {
         teacherScope: TeacherAccessScope?
     ): Boolean {
         if (!OrgAccessEvaluator.isActive(member)) return false
-        if (OrgAccessEvaluator.isAdmin(member)) return true
+        if (OrgAccessEvaluator.isOwner(member)) return true
         if (OrgAccessEvaluator.canViewModule(member, AppModule.ATTENDANCE)) return true
         return hasAnyClassTeacherSection(teacherScope)
     }
@@ -785,7 +785,7 @@ object StudentAttendanceAccessEvaluator {
         section: String
     ): Boolean {
         if (!OrgAccessEvaluator.canAccessSchool(member, schoolId)) return false
-        if (OrgAccessEvaluator.isAdmin(member)) return true
+        if (OrgAccessEvaluator.isOwner(member)) return true
         if (OrgAccessEvaluator.canViewModule(member, AppModule.ATTENDANCE)) return true
         return isClassTeacherOfSection(teacherScope, schoolId, className, section)
     }
@@ -805,7 +805,7 @@ object StudentAttendanceAccessEvaluator {
         section: String
     ): Boolean {
         if (!OrgAccessEvaluator.canAccessSchool(member, schoolId)) return false
-        if (OrgAccessEvaluator.isAdmin(member)) return true
+        if (OrgAccessEvaluator.isOwner(member)) return true
         if (OrgAccessEvaluator.canEditModule(member, AppModule.ATTENDANCE)) return true
         return isClassTeacherOfSection(teacherScope, schoolId, className, section)
     }
@@ -839,20 +839,20 @@ object StudentAttendanceAccessEvaluator {
             return "Cannot mark attendance for a future date ($targetDateIso)."
         }
         val m = member!!
-        val isUnlimitedEditor = OrgAccessEvaluator.isAdmin(m) ||
+        val isUnlimitedEditor = OrgAccessEvaluator.isOwner(m) ||
             (m.role != OrgRole.TEACHER && OrgAccessEvaluator.canEditModule(m, AppModule.ATTENDANCE))
         if (isUnlimitedEditor) return null
 
         val safeLimit = classTeacherDaysBackLimit.coerceIn(0, 365)
         if (deltaDays > safeLimit) {
-            return "Class teachers can edit attendance up to $safeLimit day(s) back. Ask an admin to update older dates."
+            return "Class teachers can edit attendance up to $safeLimit day(s) back. Ask the school owner to update older dates."
         }
         return null
     }
 
     fun canEditSchoolCalendar(member: MemberAccessProfile?, schoolId: String): Boolean {
         if (!OrgAccessEvaluator.canAccessSchool(member, schoolId)) return false
-        if (OrgAccessEvaluator.isAdmin(member)) return true
+        if (OrgAccessEvaluator.isOwner(member)) return true
         val m = member!!
         if (OrgAccessEvaluator.canEditModule(m, AppModule.SETTINGS)) return true
         return m.role != OrgRole.TEACHER && OrgAccessEvaluator.canEditModule(m, AppModule.ATTENDANCE)

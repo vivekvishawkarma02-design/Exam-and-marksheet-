@@ -163,8 +163,8 @@ class ShellNavigationN1RobolectricTest {
         assertTrue(AppNavigationRegistry.cardsForSection(NavSection.FINANCE_OPS, ownerState).any { it.route == AppRoutes.ROUTE_SALARY })
         assertTrue(AppNavigationRegistry.cardsForSection(NavSection.MANAGE, ownerState).any { it.route == AppRoutes.ROUTE_BACKUP_EXPORT })
 
-        // 2. ADMIN: all 5 sections, Staff Salary hidden unless granted
-        val adminState = makeState(OrgRole.ADMIN)
+        // 2. Non-owner staff with broad module permissions except Salary: all 5 sections, Staff Salary hidden unless granted
+        val adminState = makeState(OrgRole.OFFICE_OPERATOR, MemberPermissions.presetFor(OrgRole.OWNER).copy(salary = AccessLevel.NONE))
         val adminTabs = AppNavigationRegistry.buildBottomNavItems(adminState)
         assertEquals(5, adminTabs.size)
         assertFalse(AppNavigationRegistry.cardsForSection(NavSection.FINANCE_OPS, adminState).any { it.route == AppRoutes.ROUTE_SALARY })

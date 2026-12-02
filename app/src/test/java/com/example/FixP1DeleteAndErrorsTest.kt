@@ -56,7 +56,7 @@ class FixP1DeleteAndErrorsTest {
     fun canDeleteOrganisation_blocksNonOwnersInEnglishAndHindi() {
         val nonOwners = listOf(
             null,
-            actor(OrgRole.ADMIN),
+            actor(OrgRole.fromRaw("ADMIN")),
             actor(OrgRole.OFFICE_OPERATOR),
             actor(OrgRole.TEACHER),
             actor(OrgRole.OTHER),
@@ -152,7 +152,7 @@ class FixP1DeleteAndErrorsTest {
     @Test
     fun evaluateDeleteOrganisationChecklist_ticksEachConditionAndDisablesConfirmUntilBothMet() {
         val owner = actor(OrgRole.OWNER)
-        val admin = actor(OrgRole.ADMIN)
+        val admin = actor(OrgRole.fromRaw("ADMIN"))
 
         val neither = OrgAccessEvaluator.evaluateDeleteOrganisationChecklist(
             actor = owner,

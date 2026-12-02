@@ -185,7 +185,7 @@ fun SchoolViewModel.toggleAdmitCardDuesOverride(
 ) {
     val state = uiState.value
     if (!state.isAdmin) {
-        emitMessage("Only an Admin or Owner can override fee dues withholding.")
+        emitMessage("Only the Owner can override fee dues withholding.")
         return
     }
     val current = exam.admitCardOverrideStudentIds.toMutableSet()
@@ -196,11 +196,11 @@ fun SchoolViewModel.toggleAdmitCardDuesOverride(
         current.add(studentDocId)
         true
     }
-    val actorName = state.currentMember?.name?.ifBlank { state.currentMember.email } ?: "Admin"
+    val actorName = state.currentMember?.name?.ifBlank { state.currentMember.email } ?: "Owner"
     viewModelScope.launch {
         phase11Repo.saveExamSchedule(orgId, exam.copy(admitCardOverrideStudentIds = current.toList()), actorName)
             .onSuccess {
-                emitMessage(if (added) "Admin override enabled for admit card" else "Admin override removed")
+                emitMessage(if (added) "Owner override enabled for admit card" else "Owner override removed")
             }
             .onFailure { e ->
                 emitMessage(friendlyFirestoreErrorMessage(e, "Unable to update override."))
@@ -760,7 +760,7 @@ fun SchoolViewModel.saveTransportRouteRecord(
         return
     }
     if (!Phase11AccessEvaluator.canEditTransport(state.accessProfile, schoolDocId) && !state.canEditTransport) {
-        onResult(false, "View-only access: Ask Admin for Transport Edit permission to save routes.")
+        onResult(false, "View-only access: Ask the Owner for Transport Edit permission to save routes.")
         return
     }
     if (routeName.trim().isEmpty()) {

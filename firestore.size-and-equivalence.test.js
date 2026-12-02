@@ -330,10 +330,10 @@ test("1. Core & Admin collections equivalence (users, orgCodes, organisations, m
   await expectBool(actors.VIEW.db.doc(`organisations/${ORG_ID}`).update({ name: "Nope", updatedAt: ts }), false, "org update [VIEW]");
   await expectBool(actors.ADMIN.db.doc(`organisations/${ORG_ID}`).delete(), false, "org delete [ADMIN]");
 
-  // members/{memberUid}: members perm + role matrix (create non-owner by OWNER/ADMIN/members:edit; edit perm; admin/self delete)
+  // members/{memberUid}: members perm + role matrix (create non-owner by OWNER/members:edit; edit perm; OWNER/self delete)
   for (const [r, canRead, canCreate, canUpdate, canDelete] of [
     ["OWNER", true, true, true, true],
-    ["ADMIN", true, true, true, true],
+    ["ADMIN", true, true, true, false],
     ["EDIT", true, true, true, false],
     ["VIEW", true, false, false, false],
     ["NONE", false, false, false, false],
@@ -356,27 +356,30 @@ test("1. Core & Admin collections equivalence (users, orgCodes, organisations, m
   await expectBool(actors.VIEW.db.doc(`organisations/${ORG_ID}/joinRequests/${OUTSIDER_UID}`).get(), true, "joinReq view read");
   await expectBool(actors.NONE.db.doc(`organisations/${ORG_ID}/joinRequests/${OUTSIDER_UID}`).get(), false, "joinReq none read");
 
-  // inviteCodes
+  // inviteCodes (OWNER-only create/delete)
   const invPayload = (uid) => ({ code: "INV1234", orgId: ORG_ID, orgName: "Equiv School", presetRole: "TEACHER", allSchools: false, schools: [SCHOOL_1], permissions: perms(), createdByUid: uid, expiresAt: pastTs(-3600000), usedByUid: "", createdAt: ts });
   await expectBool(actors.OWNER.db.doc(`organisations/${ORG_ID}/inviteCodes/INV1234`).set(invPayload(OWNER_UID)), true, "inviteCodes OWNER create");
-  await expectBool(actors.EDIT.db.doc(`organisations/${ORG_ID}/inviteCodes/INV9999`).set(invPayload(EDIT_UID)), false, "inviteCodes non-admin create deny");
+  await expectBool(actors.ADMIN.db.doc(`organisations/${ORG_ID}/inviteCodes/INV8888`).set(invPayload(ADMIN_UID)), false, "inviteCodes legacy ADMIN create deny");
+  await expectBool(actors.EDIT.db.doc(`organisations/${ORG_ID}/inviteCodes/INV9999`).set(invPayload(EDIT_UID)), false, "inviteCodes non-owner create deny");
   await expectBool(actors.VIEW.db.collection(`organisations/${ORG_ID}/inviteCodes`).get(), true, "inviteCodes VIEW list");
   await expectBool(actors.NONE.db.collection(`organisations/${ORG_ID}/inviteCodes`).get(), false, "inviteCodes NONE list");
 
-  // auditLog & deletedUsers
+  // auditLog & deletedUsers (OWNER-only read)
   await expectBool(actors.ADMIN.db.doc(`organisations/${ORG_ID}/auditLog/al_1`).set({ actorUid: ADMIN_UID, actorName: "Admin", action: "TEST", targetType: "student", targetId: "s1", summary: "OK", createdAt: ts }), true, "auditLog create");
   await expectBool(actors.NONE.db.collection(`organisations/${ORG_ID}/auditLog`).get(), false, "auditLog list NONE deny");
+  await expectBool(actors.ADMIN.db.collection(`organisations/${ORG_ID}/auditLog`).get(), false, "auditLog list legacy ADMIN deny");
   await expectBool(actors.OWNER.db.collection(`organisations/${ORG_ID}/auditLog`).get(), true, "auditLog list OWNER");
   await expectBool(actors.OWNER.db.doc(`organisations/${ORG_ID}/auditLog/al_1`).delete(), false, "auditLog delete denied outside teardown");
   await expectBool(actors.NONE.db.doc(`organisations/${ORG_ID}/deletedUsers/${NONE_UID}`).set({ uid: NONE_UID, deletedAt: ts }), true, "deletedUsers self create");
   await expectBool(actors.NONE.db.doc(`organisations/${ORG_ID}/deletedUsers/${NONE_UID}`).delete(), false, "deletedUsers delete denied");
 
-  // schools (settings edit)
+  // schools (settings edit; OWNER-only delete)
   await seedScopedMembers("settings");
   const schDoc = { schoolKey: "sch_02", name: "Branch 2", address: "Addr", mobile: "90000", email: "b@s.co", logoBase64: "", active: true, classGroups: [], classes: [], createdAt: ts, updatedAt: ts };
   await expectBool(actors.EDIT.db.doc(`organisations/${ORG_ID}/schools/sch_02`).set(schDoc), true, "schools settings:edit create");
   await expectBool(actors.VIEW.db.doc(`organisations/${ORG_ID}/schools/sch_02`).update({ name: "X", updatedAt: ts }), false, "schools settings:view update deny");
-  await expectBool(actors.ADMIN.db.doc(`organisations/${ORG_ID}/schools/sch_02`).delete(), true, "schools ADMIN delete");
+  await expectBool(actors.ADMIN.db.doc(`organisations/${ORG_ID}/schools/sch_02`).delete(), false, "schools legacy ADMIN delete deny");
+  await expectBool(actors.OWNER.db.doc(`organisations/${ORG_ID}/schools/sch_02`).delete(), true, "schools OWNER delete");
 });
 
 test("2. Students (including extended transport fields), Marks, MarkEditLogs, CoScholastic & TermInfo equivalence", async () => {
@@ -691,7 +694,7 @@ test("3. Teachers, Timetable & Attendance modules equivalence", async () => {
     allowRead:   { OWNER: true, ADMIN: true, EDIT: true, VIEW: true, NONE: false, OUTSIDER: false },
     allowCreate: { OWNER: true, ADMIN: true, EDIT: true, VIEW: false, NONE: false, OUTSIDER: false },
     allowUpdate: { OWNER: true, ADMIN: true, EDIT: true, VIEW: false, NONE: false, OUTSIDER: false },
-    allowDelete: { OWNER: true, ADMIN: true, EDIT: false, VIEW: false, NONE: false, OUTSIDER: false },
+    allowDelete: { OWNER: true, ADMIN: false, EDIT: false, VIEW: false, NONE: false, OUTSIDER: false },
   });
 
   // studentAttendance
@@ -706,7 +709,7 @@ test("3. Teachers, Timetable & Attendance modules equivalence", async () => {
     allowRead:   { OWNER: true, ADMIN: true, EDIT: true, VIEW: true, NONE: false, OUTSIDER: false },
     allowCreate: { OWNER: true, ADMIN: true, EDIT: true, VIEW: false, NONE: false, OUTSIDER: false },
     allowUpdate: { OWNER: true, ADMIN: true, EDIT: true, VIEW: false, NONE: false, OUTSIDER: false },
-    allowDelete: { OWNER: true, ADMIN: true, EDIT: false, VIEW: false, NONE: false, OUTSIDER: false },
+    allowDelete: { OWNER: true, ADMIN: false, EDIT: false, VIEW: false, NONE: false, OUTSIDER: false },
   });
 
   // studentAttendanceEditLogs (append-only)
@@ -741,7 +744,7 @@ test("4. Fees, Certificates & Cash Book modules equivalence (structures, overrid
     allowRead:   { OWNER: true, ADMIN: true, EDIT: true, VIEW: true, NONE: false, OUTSIDER: false },
     allowCreate: { OWNER: true, ADMIN: true, EDIT: true, VIEW: false, NONE: false, OUTSIDER: false },
     allowUpdate: { OWNER: true, ADMIN: true, EDIT: true, VIEW: false, NONE: false, OUTSIDER: false },
-    allowDelete: { OWNER: true, ADMIN: true, EDIT: false, VIEW: false, NONE: false, OUTSIDER: false },
+    allowDelete: { OWNER: true, ADMIN: false, EDIT: false, VIEW: false, NONE: false, OUTSIDER: false },
   });
 
   // studentFeeOverrides
@@ -797,7 +800,7 @@ test("4. Fees, Certificates & Cash Book modules equivalence (structures, overrid
     allowRead:   { OWNER: true, ADMIN: true, EDIT: true, VIEW: true, NONE: false, OUTSIDER: false },
     allowCreate: { OWNER: true, ADMIN: true, EDIT: true, VIEW: false, NONE: false, OUTSIDER: false },
     allowUpdate: { OWNER: true, ADMIN: true, EDIT: true, VIEW: false, NONE: false, OUTSIDER: false },
-    allowDelete: { OWNER: true, ADMIN: true, EDIT: false, VIEW: false, NONE: false, OUTSIDER: false },
+    allowDelete: { OWNER: true, ADMIN: false, EDIT: false, VIEW: false, NONE: false, OUTSIDER: false },
   });
 
   await verifyMatrix({
@@ -939,7 +942,7 @@ test("5. Enquiry, Exams, Stock & Transport modules equivalence (routes, vehicles
     allowRead:   { OWNER: true, ADMIN: true, EDIT: true, VIEW: true, NONE: false, OUTSIDER: false },
     allowCreate: { OWNER: true, ADMIN: true, EDIT: true, VIEW: false, NONE: false, OUTSIDER: false },
     allowUpdate: { OWNER: true, ADMIN: true, EDIT: true, VIEW: false, NONE: false, OUTSIDER: false },
-    allowDelete: { OWNER: true, ADMIN: true, EDIT: false, VIEW: false, NONE: false, OUTSIDER: false },
+    allowDelete: { OWNER: true, ADMIN: false, EDIT: false, VIEW: false, NONE: false, OUTSIDER: false },
   });
 
   // exams: examSchedules, examRooms, examSeatings, examInvigilatorDuties
@@ -1159,7 +1162,7 @@ test("6. Salary (owner-first) & Session Promotion / Logs equivalence", async () 
     allowRead:   { OWNER: true, ADMIN: true, EDIT: true, VIEW: true, NONE: false, OUTSIDER: false },
     allowCreate: { OWNER: true, ADMIN: true, EDIT: true, VIEW: false, NONE: false, OUTSIDER: false },
     allowUpdate: { OWNER: true, ADMIN: true, EDIT: true, VIEW: false, NONE: false, OUTSIDER: false },
-    allowDelete: { OWNER: true, ADMIN: true, EDIT: false, VIEW: false, NONE: false, OUTSIDER: false },
+    allowDelete: { OWNER: true, ADMIN: false, EDIT: false, VIEW: false, NONE: false, OUTSIDER: false },
   });
 
   await verifyMatrix({
@@ -1190,31 +1193,31 @@ test("6. Salary (owner-first) & Session Promotion / Logs equivalence", async () 
     allowDelete: { OWNER: true, ADMIN: true, EDIT: true, VIEW: false, NONE: false, OUTSIDER: false },
   });
 
-  // bulkImportLogs & backupExportLogs (OWNER/ADMIN read/create; OWNER delete; no update)
+  // bulkImportLogs & backupExportLogs (OWNER-only read/create/delete; no update)
   await verifyMatrix({
-    name: "bulkImportLogs (admin only)",
+    name: "bulkImportLogs (owner only)",
     moduleKey: "students",
     docPath: (id) => `organisations/${ORG_ID}/bulkImportLogs/${id}`,
     listPath: `organisations/${ORG_ID}/bulkImportLogs`,
-    seedDoc: (uid) => ({ schoolId: SCHOOL_1, session: "2026-2027", fileName: "stu.csv", totalRows: 10, addedCount: 10, updatedCount: 0, skippedCount: 0, errorCount: 0, updateMatchingEnabled: false, actorUid: uid, actorName: "Admin", importedAtMs: 1000, createdAt: ts }),
-    makeCreate: (uid) => ({ schoolId: SCHOOL_1, session: "2026-2027", fileName: "stu.csv", totalRows: 10, addedCount: 10, updatedCount: 0, skippedCount: 0, errorCount: 0, updateMatchingEnabled: false, actorUid: uid, actorName: "Admin", importedAtMs: 1000, createdAt: ts }),
+    seedDoc: (uid) => ({ schoolId: SCHOOL_1, session: "2026-2027", fileName: "stu.csv", totalRows: 10, addedCount: 10, updatedCount: 0, skippedCount: 0, errorCount: 0, updateMatchingEnabled: false, actorUid: uid, actorName: "Owner", importedAtMs: 1000, createdAt: ts }),
+    makeCreate: (uid) => ({ schoolId: SCHOOL_1, session: "2026-2027", fileName: "stu.csv", totalRows: 10, addedCount: 10, updatedCount: 0, skippedCount: 0, errorCount: 0, updateMatchingEnabled: false, actorUid: uid, actorName: "Owner", importedAtMs: 1000, createdAt: ts }),
     makeUpdate: () => ({ totalRows: 11 }),
-    allowRead:   { OWNER: true, ADMIN: true, EDIT: false, VIEW: false, NONE: false, OUTSIDER: false },
-    allowCreate: { OWNER: true, ADMIN: true, EDIT: false, VIEW: false, NONE: false, OUTSIDER: false },
+    allowRead:   { OWNER: true, ADMIN: false, EDIT: false, VIEW: false, NONE: false, OUTSIDER: false },
+    allowCreate: { OWNER: true, ADMIN: false, EDIT: false, VIEW: false, NONE: false, OUTSIDER: false },
     allowUpdate: { OWNER: false, ADMIN: false, EDIT: false, VIEW: false, NONE: false, OUTSIDER: false },
     allowDelete: { OWNER: true, ADMIN: false, EDIT: false, VIEW: false, NONE: false, OUTSIDER: false },
   });
 
   await verifyMatrix({
-    name: "backupExportLogs (admin only)",
+    name: "backupExportLogs (owner only)",
     moduleKey: "settings",
     docPath: (id) => `organisations/${ORG_ID}/backupExportLogs/${id}`,
     listPath: `organisations/${ORG_ID}/backupExportLogs`,
-    seedDoc: (uid, r = "OWNER") => ({ scope: "SCHOOL", schoolId: SCHOOL_1, fileName: "bak.zip", includedSalaryCsv: false, studentCount: 10, receiptCount: 2, actorUid: uid, actorName: "Admin", actorRole: r === "ADMIN" ? "ADMIN" : "OWNER", exportedAtMs: 1000, createdAt: ts }),
-    makeCreate: (uid, r) => ({ scope: "SCHOOL", schoolId: SCHOOL_1, fileName: "bak.zip", includedSalaryCsv: false, studentCount: 10, receiptCount: 2, actorUid: uid, actorName: "Admin", actorRole: r === "ADMIN" ? "ADMIN" : "OWNER", exportedAtMs: 1000, createdAt: ts }),
+    seedDoc: (uid) => ({ scope: "SCHOOL", schoolId: SCHOOL_1, fileName: "bak.zip", includedSalaryCsv: false, studentCount: 10, receiptCount: 2, actorUid: uid, actorName: "Owner", actorRole: "OWNER", exportedAtMs: 1000, createdAt: ts }),
+    makeCreate: (uid) => ({ scope: "SCHOOL", schoolId: SCHOOL_1, fileName: "bak.zip", includedSalaryCsv: false, studentCount: 10, receiptCount: 2, actorUid: uid, actorName: "Owner", actorRole: "OWNER", exportedAtMs: 1000, createdAt: ts }),
     makeUpdate: () => ({ studentCount: 11 }),
-    allowRead:   { OWNER: true, ADMIN: true, EDIT: false, VIEW: false, NONE: false, OUTSIDER: false },
-    allowCreate: { OWNER: true, ADMIN: true, EDIT: false, VIEW: false, NONE: false, OUTSIDER: false },
+    allowRead:   { OWNER: true, ADMIN: false, EDIT: false, VIEW: false, NONE: false, OUTSIDER: false },
+    allowCreate: { OWNER: true, ADMIN: false, EDIT: false, VIEW: false, NONE: false, OUTSIDER: false },
     allowUpdate: { OWNER: false, ADMIN: false, EDIT: false, VIEW: false, NONE: false, OUTSIDER: false },
     allowDelete: { OWNER: true, ADMIN: false, EDIT: false, VIEW: false, NONE: false, OUTSIDER: false },
   });
@@ -1224,7 +1227,7 @@ test("7. Class Diary, Birthdays, Student Remarks, PTM, Gate & Remote Config equi
   const ts = pastTs(3000);
   const todayIso = new Date().toISOString().slice(0, 10);
 
-  // classDiaryEntries (author or admin update/delete)
+  // classDiaryEntries (author or OWNER update/delete)
   await verifyMatrix({
     name: "classDiaryEntries",
     moduleKey: "classDiary",
@@ -1235,7 +1238,7 @@ test("7. Class Diary, Birthdays, Student Remarks, PTM, Gate & Remote Config equi
     allowRead:   { OWNER: true, ADMIN: true, EDIT: true, VIEW: true, NONE: false, OUTSIDER: false },
     allowCreate: { OWNER: true, ADMIN: true, EDIT: true, VIEW: false, NONE: false, OUTSIDER: false },
     allowUpdate: { OWNER: true, ADMIN: true, EDIT: true, VIEW: false, NONE: false, OUTSIDER: false },
-    allowDelete: { OWNER: true, ADMIN: true, EDIT: false, VIEW: false, NONE: false, OUTSIDER: false }, // EDIT is not author of OWNER-seeded doc!
+    allowDelete: { OWNER: true, ADMIN: false, EDIT: false, VIEW: false, NONE: false, OUTSIDER: false }, // ADMIN/EDIT are not author of OWNER-seeded doc!
   });
 
   // classDiaryHistory
@@ -1293,17 +1296,17 @@ test("7. Class Diary, Birthdays, Student Remarks, PTM, Gate & Remote Config equi
     allowDelete: { OWNER: false, ADMIN: false, EDIT: false, VIEW: false, NONE: false, OUTSIDER: false },
   });
 
-  // studentRemarkCategories (admin write, any remarks viewer read)
+  // studentRemarkCategories (OWNER write, any remarks viewer read)
   await verifyMatrix({
     name: "studentRemarkCategories",
     moduleKey: "studentRemarks",
     docPath: () => `organisations/${ORG_ID}/studentRemarkCategories/${SCHOOL_1}`,
-    seedDoc: (uid) => ({ schoolId: SCHOOL_1, categories: ["Academic", "Discipline"], hideSummaryPdfFromNonAdmins: false, updatedByUid: uid, updatedByName: "Admin", updatedAtMs: 1000, updatedAt: ts }),
-    makeCreate: (uid) => ({ schoolId: SCHOOL_1, categories: ["Academic", "Discipline"], hideSummaryPdfFromNonAdmins: false, updatedByUid: uid, updatedByName: "Admin", updatedAtMs: 1000, updatedAt: ts }),
-    makeUpdate: (uid) => ({ hideSummaryPdfFromNonAdmins: true, updatedByUid: uid, updatedByName: "Admin", updatedAtMs: 2000, updatedAt: ts }),
+    seedDoc: (uid) => ({ schoolId: SCHOOL_1, categories: ["Academic", "Discipline"], hideSummaryPdfFromNonAdmins: false, updatedByUid: uid, updatedByName: "Owner", updatedAtMs: 1000, updatedAt: ts }),
+    makeCreate: (uid) => ({ schoolId: SCHOOL_1, categories: ["Academic", "Discipline"], hideSummaryPdfFromNonAdmins: false, updatedByUid: uid, updatedByName: "Owner", updatedAtMs: 1000, updatedAt: ts }),
+    makeUpdate: (uid) => ({ hideSummaryPdfFromNonAdmins: true, updatedByUid: uid, updatedByName: "Owner", updatedAtMs: 2000, updatedAt: ts }),
     allowRead:   { OWNER: true, ADMIN: true, EDIT: true, VIEW: true, NONE: false, OUTSIDER: false },
-    allowCreate: { OWNER: true, ADMIN: true, EDIT: false, VIEW: false, NONE: false, OUTSIDER: false },
-    allowUpdate: { OWNER: true, ADMIN: true, EDIT: false, VIEW: false, NONE: false, OUTSIDER: false },
+    allowCreate: { OWNER: true, ADMIN: false, EDIT: false, VIEW: false, NONE: false, OUTSIDER: false },
+    allowUpdate: { OWNER: true, ADMIN: false, EDIT: false, VIEW: false, NONE: false, OUTSIDER: false },
     allowDelete: { OWNER: false, ADMIN: false, EDIT: false, VIEW: false, NONE: false, OUTSIDER: false },
   });
 
@@ -1318,7 +1321,7 @@ test("7. Class Diary, Birthdays, Student Remarks, PTM, Gate & Remote Config equi
     allowRead:   { OWNER: true, ADMIN: true, EDIT: true, VIEW: true, NONE: false, OUTSIDER: false },
     allowCreate: { OWNER: true, ADMIN: true, EDIT: true, VIEW: false, NONE: false, OUTSIDER: false },
     allowUpdate: { OWNER: true, ADMIN: true, EDIT: true, VIEW: false, NONE: false, OUTSIDER: false },
-    allowDelete: { OWNER: true, ADMIN: true, EDIT: false, VIEW: false, NONE: false, OUTSIDER: false },
+    allowDelete: { OWNER: true, ADMIN: false, EDIT: false, VIEW: false, NONE: false, OUTSIDER: false },
   });
 
   // studentAuthorizedPickups (studentRegister write; gate/students/studentRegister read)
@@ -1373,7 +1376,7 @@ test("7. Class Diary, Birthdays, Student Remarks, PTM, Gate & Remote Config equi
   await expectBool(appOwnerDb.doc("rewardedAdNonces/x").set({ a: 1 }), false, "server-only rewardedAdNonces deny");
   await expectBool(appOwnerDb.doc("rewardedAdTransactions/x").set({ a: 1 }), false, "server-only rewardedAdTransactions deny");
 
-  // Task N5: renameAliases on schools (Owner/Admin only) & student ARCHIVED status (Owner/Admin only)
+  // Task N5: renameAliases on schools (Owner only) & student ARCHIVED status (Owner only)
   const schoolPath = `organisations/${ORG_ID}/schools/${SCHOOL_1}`;
   const n5AliasesPayload = [
     { id: "cls_1", targetType: "CLASS", schoolId: SCHOOL_1, oldName: "1st", newName: "Class 1", classNameScope: "", renamedAtMs: 1000, renamedByUid: OWNER_UID, renamedByName: "Owner" },
@@ -1381,12 +1384,12 @@ test("7. Class Diary, Birthdays, Student Remarks, PTM, Gate & Remote Config equi
   await expectBool(
     actors.EDIT.db.doc(schoolPath).update({ renameAliases: n5AliasesPayload, updatedAt: ts }),
     false,
-    "N5 non-admin settings edit cannot write renameAliases"
+    "N5 non-owner settings edit cannot write renameAliases"
   );
   await expectBool(
     actors.ADMIN.db.doc(schoolPath).update({ renameAliases: n5AliasesPayload, updatedAt: ts }),
-    true,
-    "N5 Admin can write renameAliases"
+    false,
+    "N5 legacy Admin cannot write renameAliases"
   );
   await expectBool(
     actors.OWNER.db.doc(schoolPath).update({ renameAliases: n5AliasesPayload, updatedAt: ts }),
@@ -1406,17 +1409,22 @@ test("7. Class Diary, Birthdays, Student Remarks, PTM, Gate & Remote Config equi
   await expectBool(
     actors.EDIT.db.doc(n5StuPath).update({ status: "ARCHIVED", leftDate: todayIso, leftReason: "Test", updatedAt: ts }),
     false,
-    "N5 non-admin member cannot archive student"
+    "N5 non-owner member cannot archive student"
   );
   await expectBool(
     actors.ADMIN.db.doc(n5StuPath).update({ status: "ARCHIVED", leftDate: todayIso, leftReason: "Archived by admin", updatedAt: ts }),
+    false,
+    "N5 legacy Admin cannot archive student"
+  );
+  await expectBool(
+    actors.OWNER.db.doc(n5StuPath).update({ status: "ARCHIVED", leftDate: todayIso, leftReason: "Archived by owner", updatedAt: ts }),
     true,
-    "N5 Admin can archive student"
+    "N5 Owner can archive student"
   );
   await expectBool(
     actors.EDIT.db.doc(n5StuPath).update({ status: "ACTIVE", leftDate: "", leftReason: "", updatedAt: ts }),
     false,
-    "N5 non-admin member cannot restore archived student"
+    "N5 non-owner member cannot restore archived student"
   );
   await expectBool(
     actors.OWNER.db.doc(n5StuPath).update({ status: "ACTIVE", leftDate: "", leftReason: "", updatedAt: ts }),

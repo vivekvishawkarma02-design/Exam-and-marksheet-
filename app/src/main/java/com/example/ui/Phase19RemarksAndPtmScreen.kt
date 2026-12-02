@@ -168,8 +168,8 @@ fun Phase19RemarksAndPtmScreen(
                             Text(
                                 text = p10Label(
                                     hi,
-                                    "टिप्पणियाँ संवेदनशील होती हैं। केवल कक्षा शिक्षक (Class Teacher), स्कूल स्वामी (Owner) और एडमिन या जिन्हें अनुमति दी गई है वे ही इन्हें देख सकते हैं।",
-                                    "Remarks are sensitive: by default only the student's Class Teacher, Owner, and Admins can read remarks unless explicitly granted."
+                                    "टिप्पणियाँ संवेदनशील होती हैं। केवल कक्षा शिक्षक (Class Teacher), स्कूल स्वामी (Owner) या जिन्हें अनुमति दी गई है वे ही इन्हें देख सकते हैं।",
+                                    "Remarks are sensitive: by default only the student's Class Teacher and the Owner can read remarks unless explicitly granted."
                                 ),
                                 style = MaterialTheme.typography.bodyMedium,
                                 color = colors.textSecondary
@@ -559,8 +559,8 @@ fun Phase19RemarksAndPtmScreen(
                     Text(
                         text = p10Label(
                             hi,
-                            "गैर-एडमिन से A4 टिप्पणी सारांश PDF छुपाएँ",
-                            "Hide A4 Remark Summary PDF from non-admins"
+                            "केवल स्वामी (Owner) के लिए A4 टिप्पणी सारांश PDF रखें",
+                            "Restrict A4 Remark Summary PDF to Owner only"
                         ),
                         style = MaterialTheme.typography.bodyMedium,
                         fontWeight = FontWeight.SemiBold,
@@ -569,8 +569,8 @@ fun Phase19RemarksAndPtmScreen(
                     Text(
                         text = p10Label(
                             hi,
-                            "केवल स्कूल स्वामी (Owner) और एडमिन ही A4 सारांश PDF प्रिंट कर सकते हैं।",
-                            "Only Owner and Admins can print the A4 student remark summary."
+                            "केवल स्कूल स्वामी (Owner) ही A4 सारांश PDF प्रिंट कर सकते हैं।",
+                            "Only the Owner can print the A4 student remark summary."
                         ),
                         style = MaterialTheme.typography.labelSmall,
                         color = colors.textSecondary
@@ -746,8 +746,8 @@ private fun StudentRemarksMainTab(
                     Text(
                         text = p10Label(
                             hi,
-                            "गोपनीयता नियम: केवल उस छात्र के कक्षा शिक्षक (Class Teacher), स्कूल स्वामी (Owner) और एडमिन ही टिप्पणियाँ देख/लिख सकते हैं। कोई भी टिप्पणी चुपचाप हटाई नहीं जा सकती (कारण सहित रद्द होकर ऑडिट लॉग में रहती है)।",
-                            "Privacy Rule: By default only the student's Class Teacher, Owner, and Admins can read/write remarks. Remarks cannot be silently deleted — cancelling requires a reason and stays in the audit log."
+                            "गोपनीयता नियम: केवल उस छात्र के कक्षा शिक्षक (Class Teacher), स्कूल स्वामी (Owner) और अनुमति प्राप्त सदस्य ही टिप्पणियाँ देख/लिख सकते हैं। कोई भी टिप्पणी चुपचाप हटाई नहीं जा सकती (कारण सहित रद्द होकर ऑडिट लॉग में रहती है)।",
+                            "Privacy Rule: By default only the student's Class Teacher and the Owner can read/write remarks. Remarks cannot be silently deleted — cancelling requires a reason and stays in the audit log."
                         ),
                         style = MaterialTheme.typography.bodySmall,
                         color = colors.onSecondaryContainer
@@ -1021,7 +1021,7 @@ private fun StudentRemarksMainTab(
             ) {
                 if (uiState.canPrintStudentRemarkSummaryPdf) {
                     GlassButton(
-                        text = p10Label(hi, "A4 सारांश PDF (एडमिन)", "A4 Summary PDF (Admin)"),
+                        text = p10Label(hi, "A4 सारांश PDF (स्वामी)", "A4 Summary PDF (Owner)"),
                         onClick = {
                             viewModel.previewStudentRemarkSummaryPdf(
                                 schoolDocId = activeSchoolDocId,
@@ -1042,8 +1042,8 @@ private fun StudentRemarksMainTab(
                     Text(
                         text = p10Label(
                             hi,
-                            "A4 सारांश PDF केवल स्वामी/एडमिन के लिए",
-                            "A4 Summary PDF: Owner/Admin only"
+                            "A4 सारांश PDF केवल स्वामी (Owner) के लिए",
+                            "A4 Summary PDF: Owner only"
                         ),
                         style = MaterialTheme.typography.labelSmall,
                         color = colors.textSecondary

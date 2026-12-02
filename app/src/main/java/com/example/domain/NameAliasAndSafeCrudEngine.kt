@@ -67,7 +67,7 @@ data class RenameAliasRecord(
             newName = newName.trim(),
             renamedAtMs = renamedAtMs,
             renamedByUid = renamedByUid.trim(),
-            renamedByName = renamedByName.trim().ifBlank { "Admin" }
+            renamedByName = renamedByName.trim().ifBlank { "Owner" }
         )
 
         fun fromMap(raw: Any?): RenameAliasRecord? {

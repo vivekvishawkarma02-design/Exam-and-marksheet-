@@ -1207,7 +1207,7 @@ object Phase9AccessEvaluator {
         hasExplicitAdminApproval: Boolean = false
     ): Boolean {
         if (effectiveConcessionPercent <= 0.0) return true
-        if (OrgAccessEvaluator.isAdmin(member)) return true
+        if (OrgAccessEvaluator.isOwner(member)) return true
         if (hasExplicitAdminApproval) return true
         return effectiveConcessionPercent <= maxPercentWithoutAdmin.toDouble() + 0.0001
     }
@@ -1809,7 +1809,7 @@ object FeeCollectionEngine {
                 maxPercentWithoutAdmin = maxConcessionPercentWithoutAdmin,
                 hasExplicitAdminApproval = hasExplicitAdminApproval
             ) ->
-                "Concession of ${String.format(Locale.US, "%.1f", effectiveConcessionPercent)}% exceeds the ${maxConcessionPercentWithoutAdmin}% limit and requires Admin approval."
+                "Concession of ${String.format(Locale.US, "%.1f", effectiveConcessionPercent)}% exceeds the ${maxConcessionPercentWithoutAdmin}% limit and requires Owner approval."
             netPayable > 0 && resolvedAmountPaid <= 0 ->
                 "Amount paid must be greater than Rs. 0."
             amountPaidInput != null && amountPaidInput > netPayable ->

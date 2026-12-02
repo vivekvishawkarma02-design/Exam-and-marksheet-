@@ -144,12 +144,12 @@ fun SchoolViewModel.previewSubjectDeletion(subject: SubjectEntity): EntityLinked
 
 fun SchoolViewModel.archiveStudent(
     student: StudentEntity,
-    reason: String = "Archived by Admin",
+    reason: String = "Archived by Owner",
     onResult: (Boolean, String?) -> Unit = { _, _ -> }
 ) {
     val state = uiState.value
-    if (!state.isAdmin) {
-        val msg = "Only Owner or Admin can archive students."
+    if (!state.isOwner) {
+        val msg = "Only the Owner can archive students."
         emitMessage(msg)
         onResult(false, msg)
         return
@@ -191,8 +191,8 @@ fun SchoolViewModel.restoreStudent(
     onResult: (Boolean, String?) -> Unit = { _, _ -> }
 ) {
     val state = uiState.value
-    if (!state.isAdmin) {
-        val msg = "Only Owner or Admin can restore archived students."
+    if (!state.isOwner) {
+        val msg = "Only the Owner can restore archived students."
         emitMessage(msg)
         onResult(false, msg)
         return
@@ -229,8 +229,8 @@ fun SchoolViewModel.confirmHardDeleteStudent(
     onResult: (Boolean, String?) -> Unit = { _, _ -> }
 ) {
     val state = uiState.value
-    if (!state.isAdmin) {
-        val msg = "Only Owner or Admin can permanently delete students."
+    if (!state.isOwner) {
+        val msg = "Only the Owner can permanently delete students."
         emitMessage(msg)
         onResult(false, msg)
         return
@@ -273,8 +273,8 @@ fun SchoolViewModel.confirmHardDeleteTeacher(
     onResult: (Boolean, String?) -> Unit = { _, _ -> }
 ) {
     val state = uiState.value
-    if (!state.isAdmin) {
-        val msg = "Only Owner or Admin can permanently delete teachers."
+    if (!state.isOwner) {
+        val msg = "Only the Owner can permanently delete teachers."
         emitMessage(msg)
         onResult(false, msg)
         return
@@ -297,8 +297,8 @@ fun SchoolViewModel.confirmDeleteSchoolClass(
     onResult: (Boolean, String?) -> Unit = { _, _ -> }
 ) {
     val state = uiState.value
-    if (!state.isAdmin) {
-        val msg = "Only Owner or Admin can delete classes."
+    if (!state.isOwner) {
+        val msg = "Only the Owner can delete classes."
         emitMessage(msg)
         onResult(false, msg)
         return
@@ -336,8 +336,8 @@ fun SchoolViewModel.confirmDeleteSubject(
     onResult: (Boolean, String?) -> Unit = { _, _ -> }
 ) {
     val state = uiState.value
-    if (!state.isAdmin) {
-        val msg = "Only Owner or Admin can remove subjects."
+    if (!state.isOwner) {
+        val msg = "Only the Owner can remove subjects."
         emitMessage(msg)
         onResult(false, msg)
         return
@@ -379,8 +379,8 @@ fun SchoolViewModel.renameClassWithAlias(
     onResult: (Boolean, String?, RenameAliasRecord?) -> Unit = { _, _, _ -> }
 ) {
     val state = uiState.value
-    if (!state.isAdmin) {
-        val msg = "Only Owner or Admin can rename classes."
+    if (!state.isOwner) {
+        val msg = "Only the Owner can rename classes."
         emitMessage(msg)
         onResult(false, msg, null)
         return
@@ -463,8 +463,8 @@ fun SchoolViewModel.renameSectionWithAlias(
     onResult: (Boolean, String?, RenameAliasRecord?) -> Unit = { _, _, _ -> }
 ) {
     val state = uiState.value
-    if (!state.isAdmin) {
-        val msg = "Only Owner or Admin can rename sections."
+    if (!state.isOwner) {
+        val msg = "Only the Owner can rename sections."
         emitMessage(msg)
         onResult(false, msg, null)
         return
@@ -539,8 +539,8 @@ fun SchoolViewModel.renameSubjectWithAlias(
     onResult: (Boolean, String?, RenameAliasRecord?) -> Unit = { _, _, _ -> }
 ) {
     val state = uiState.value
-    if (!state.isAdmin) {
-        val msg = "Only Owner or Admin can rename subjects."
+    if (!state.isOwner) {
+        val msg = "Only the Owner can rename subjects."
         emitMessage(msg)
         onResult(false, msg, null)
         return
@@ -640,8 +640,8 @@ fun SchoolViewModel.runCurrentSessionPropagation(
     onFinished: (Result<Int>) -> Unit = {}
 ) {
     val state = uiState.value
-    if (!state.isAdmin) {
-        val err = IllegalStateException("Only Owner or Admin can propagate renames to current session records.")
+    if (!state.isOwner) {
+        val err = IllegalStateException("Only the Owner can propagate renames to current session records.")
         _propagationState.value = PropagationProgressState(
             isRunning = false,
             errorMessage = err.message

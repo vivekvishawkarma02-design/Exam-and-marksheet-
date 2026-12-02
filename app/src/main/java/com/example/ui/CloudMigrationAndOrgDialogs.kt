@@ -1084,7 +1084,7 @@ fun DeleteAccountDialog(
                         )
                     } else {
                         Text(
-                            text = "1. Transfer Ownership (Recommended): Open your organisation → Members → select an Admin → Make Owner.",
+                            text = "1. Transfer Ownership (Recommended): Open your organisation → Members → select an active member → Make Owner.",
                             style = MaterialTheme.typography.bodySmall,
                             fontWeight = FontWeight.SemiBold,
                             color = colors.textPrimary

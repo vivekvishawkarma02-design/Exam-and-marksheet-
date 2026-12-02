@@ -381,7 +381,7 @@ test("2. Outsider and pending applicant can read NOTHING of the organisation", a
 // -----------------------------------------------------------------------------
 test("3. Join request reject with reason, applicant re-apply clearing reason, cancel, and self-approve block", async () => {
   const applicantDb = testEnv.authenticatedContext(APPLICANT_UID).firestore();
-  const adminDb = testEnv.authenticatedContext(ADMIN_UID).firestore();
+  const ownerDb = testEnv.authenticatedContext(OWNER_UID).firestore();
   const teacherDb = testEnv.authenticatedContext(TEACHER_UID).firestore();
   const ts = pastTs(4000);
   const reqPath = `organisations/${ORG_ID}/joinRequests/${APPLICANT_UID}`;
@@ -409,7 +409,7 @@ test("3. Join request reject with reason, applicant re-apply clearing reason, ca
     })
   );
 
-  // Regular member (Teacher) CANNOT reject or approve join requests
+  // Regular member without members:edit (Teacher) CANNOT reject or approve join requests
   await assertFails(
     teacherDb.doc(reqPath).update({ status: "rejected", reviewedByUid: TEACHER_UID, rejectionReason: "No", updatedAt: pastTs(2000) })
   );
@@ -417,11 +417,11 @@ test("3. Join request reject with reason, applicant re-apply clearing reason, ca
     teacherDb.doc(reqPath).update({ status: "approved", reviewedByUid: TEACHER_UID, updatedAt: pastTs(2000) })
   );
 
-  // Admin CAN reject with an optional short reason
+  // Owner CAN reject with an optional short reason
   await assertSucceeds(
-    adminDb.doc(reqPath).update({
+    ownerDb.doc(reqPath).update({
       status: "rejected",
-      reviewedByUid: ADMIN_UID,
+      reviewedByUid: OWNER_UID,
       rejectionReason: "Please verify your mobile number with the office",
       updatedAt: pastTs(2000),
     })
@@ -457,18 +457,23 @@ test("3. Join request reject with reason, applicant re-apply clearing reason, ca
 });
 
 // -----------------------------------------------------------------------------
-// 4. OWNER-ONLY ADMIN CREATION/PROMOTION, CUSTOM ROLES ON MEMBERS, NO SELF-ESCALATION
+// 4. NO ADMIN ROLE CREATION/PROMOTION (EVEN BY OWNER), CUSTOM ROLES ON MEMBERS, NO SELF-ESCALATION
 // -----------------------------------------------------------------------------
-test("4. Owner-only Admin creation/promotion, customRoleName/savedRoleId on members, and zero self-escalation", async () => {
+test("4. ADMIN role creation/promotion is blocked for everyone (including Owner), customRoleName/savedRoleId on members, and zero self-escalation", async () => {
   const ownerDb = testEnv.authenticatedContext(OWNER_UID).firestore();
   const adminDb = testEnv.authenticatedContext(ADMIN_UID).firestore();
   const teacherDb = testEnv.authenticatedContext(TEACHER_UID).firestore();
   const ts = pastTs(3000);
 
-  // ADMIN CANNOT create a new ADMIN member or ADMIN invite code
+  // Neither legacy ADMIN nor OWNER can create a new ADMIN member or ADMIN invite code
   await assertFails(
     adminDb.collection("organisations").doc(ORG_ID).collection("members").doc("uid_new_admin").set(
       memberDoc("uid_new_admin", "ADMIN", allEditPerms(false))
+    )
+  );
+  await assertFails(
+    ownerDb.collection("organisations").doc(ORG_ID).collection("members").doc("uid_new_admin").set(
+      memberDoc("uid_new_admin", "ADMIN", allEditPerms(true))
     )
   );
   await assertFails(
@@ -478,16 +483,29 @@ test("4. Owner-only Admin creation/promotion, customRoleName/savedRoleId on memb
       expiresAt: Timestamp.fromMillis(Date.now() + 3600_000), usedByUid: "", createdAt: ts,
     })
   );
+  await assertFails(
+    ownerDb.collection("organisations").doc(ORG_ID).collection("inviteCodes").doc("INVADMIN").set({
+      code: "INVADMIN", orgId: ORG_ID, orgName: "Sunrise Academy", presetRole: "ADMIN",
+      allSchools: true, schools: [], permissions: allEditPerms(true), createdByUid: OWNER_UID,
+      expiresAt: Timestamp.fromMillis(Date.now() + 3600_000), usedByUid: "", createdAt: ts,
+    })
+  );
 
-  // ADMIN CANNOT promote existing TEACHER to ADMIN
+  // Neither legacy ADMIN nor OWNER can promote an existing TEACHER to ADMIN
   await assertFails(
     adminDb.collection("organisations").doc(ORG_ID).collection("members").doc(TEACHER_UID).update({
       role: "ADMIN",
       updatedAt: pastTs(1000),
     })
   );
+  await assertFails(
+    ownerDb.collection("organisations").doc(ORG_ID).collection("members").doc(TEACHER_UID).update({
+      role: "ADMIN",
+      updatedAt: pastTs(1000),
+    })
+  );
 
-  // ADMIN CAN approve/create a custom role member (e.g. Fee Clerk with customRoleName & savedRoleId) without salary
+  // Member with members:edit CAN approve/create a custom role member (e.g. Fee Clerk with customRoleName & savedRoleId) without salary
   await assertSucceeds(
     adminDb.collection("organisations").doc(ORG_ID).collection("members").doc("uid_fee_clerk").set(
       memberDoc("uid_fee_clerk", "OTHER", perms({ fees: "edit", cashBook: "view", students: "view" }), {
@@ -497,18 +515,27 @@ test("4. Owner-only Admin creation/promotion, customRoleName/savedRoleId on memb
     )
   );
 
-  // ADMIN CANNOT grant salary to a member
+  // Non-Owner CANNOT grant salary to a member
   await assertFails(
     adminDb.collection("organisations").doc(ORG_ID).collection("members").doc("uid_sal_bad").set(
       memberDoc("uid_sal_bad", "OTHER", perms({ salary: "view" }))
     )
   );
 
-  // OWNER CAN create a new ADMIN member and grant salary
+  // OWNER CAN create a custom role / OFFICE_OPERATOR member and grant salary
   await assertSucceeds(
-    ownerDb.collection("organisations").doc(ORG_ID).collection("members").doc("uid_new_admin").set(
-      memberDoc("uid_new_admin", "ADMIN", allEditPerms(true))
+    ownerDb.collection("organisations").doc(ORG_ID).collection("members").doc("uid_payroll_staff").set(
+      memberDoc("uid_payroll_staff", "OTHER", allEditPerms(true), { customRoleName: "Payroll Clerk" })
     )
+  );
+
+  // OWNER CAN migrate a legacy ADMIN member to role OTHER named "Admin (old)" keeping permissions
+  await assertSucceeds(
+    ownerDb.collection("organisations").doc(ORG_ID).collection("members").doc(ADMIN_UID).update({
+      role: "OTHER",
+      customRoleName: "Admin (old)",
+      updatedAt: pastTs(950),
+    })
   );
 
   // Member CAN legally update own non-privilege profile fields (name, lastActiveAt)
@@ -549,17 +576,17 @@ test("4. Owner-only Admin creation/promotion, customRoleName/savedRoleId on memb
 });
 
 // -----------------------------------------------------------------------------
-// 5. SAVED ROLES CRUD SECURITY & AUDIT LOG
+// 5. SAVED ROLES CRUD SECURITY & AUDIT LOG (OWNER-ONLY WRITE)
 // -----------------------------------------------------------------------------
-test("5. Saved Roles CRUD: OWNER/ADMIN manage, ADMIN blocked from salary, non-admins denied writes, audit log works", async () => {
+test("5. Saved Roles CRUD: OWNER-only create/update/delete, non-owners (including legacy ADMIN) denied writes, audit log works", async () => {
   const ownerDb = testEnv.authenticatedContext(OWNER_UID).firestore();
   const adminDb = testEnv.authenticatedContext(ADMIN_UID).firestore();
   const teacherDb = testEnv.authenticatedContext(TEACHER_UID).firestore();
   const outsiderDb = testEnv.authenticatedContext(OUTSIDER_UID).firestore();
   const ts = pastTs(2000);
 
-  // Admin can create & update saved role without salary
-  await assertSucceeds(
+  // Legacy ADMIN (non-Owner) CANNOT create, update, or delete saved roles
+  await assertFails(
     adminDb.collection("organisations").doc(ORG_ID).collection("savedRoles").doc("sr_exam").set({
       name: "Exam Coordinator",
       permissions: perms({ exams: "edit", marks: "view", students: "view" }),
@@ -569,25 +596,36 @@ test("5. Saved Roles CRUD: OWNER/ADMIN manage, ADMIN blocked from salary, non-ad
       updatedAt: ts,
     })
   );
-  await assertSucceeds(
-    adminDb.collection("organisations").doc(ORG_ID).collection("savedRoles").doc("sr_exam").update({
-      name: "Lead Exam Coordinator",
-      permissions: perms({ exams: "edit", marks: "edit", students: "view" }),
-      updatedByUid: ADMIN_UID,
-      updatedAt: pastTs(1000),
-    })
-  );
 
-  // Admin CANNOT include salary permission in a saved role
-  await assertFails(
-    adminDb.collection("organisations").doc(ORG_ID).collection("savedRoles").doc("sr_sal_bad").set({
-      name: "Payroll Admin",
-      permissions: perms({ salary: "edit" }),
-      createdByUid: ADMIN_UID,
-      updatedByUid: ADMIN_UID,
+  // OWNER can create & update saved roles (with or without salary)
+  await assertSucceeds(
+    ownerDb.collection("organisations").doc(ORG_ID).collection("savedRoles").doc("sr_exam").set({
+      name: "Exam Coordinator",
+      permissions: perms({ exams: "edit", marks: "view", students: "view" }),
+      createdByUid: OWNER_UID,
+      updatedByUid: OWNER_UID,
       createdAt: ts,
       updatedAt: ts,
     })
+  );
+  await assertSucceeds(
+    ownerDb.collection("organisations").doc(ORG_ID).collection("savedRoles").doc("sr_exam").update({
+      name: "Lead Exam Coordinator",
+      permissions: perms({ exams: "edit", marks: "edit", students: "view" }),
+      updatedByUid: OWNER_UID,
+      updatedAt: pastTs(1000),
+    })
+  );
+  await assertFails(
+    adminDb.collection("organisations").doc(ORG_ID).collection("savedRoles").doc("sr_exam").update({
+      name: "Tampered",
+      permissions: perms({ exams: "edit" }),
+      updatedByUid: ADMIN_UID,
+      updatedAt: pastTs(900),
+    })
+  );
+  await assertFails(
+    adminDb.collection("organisations").doc(ORG_ID).collection("savedRoles").doc("sr_exam").delete()
   );
 
   // Owner CAN include salary permission in a saved role
@@ -607,12 +645,12 @@ test("5. Saved Roles CRUD: OWNER/ADMIN manage, ADMIN blocked from salary, non-ad
   await assertFails(outsiderDb.collection("organisations").doc(ORG_ID).collection("savedRoles").doc("sr_exam").get());
   await assertFails(teacherDb.collection("organisations").doc(ORG_ID).collection("savedRoles").doc("sr_exam").delete());
 
-  // Admin can delete unused saved role & write savedRole auditLog
-  await assertSucceeds(adminDb.collection("organisations").doc(ORG_ID).collection("savedRoles").doc("sr_exam").delete());
+  // Owner can delete unused saved role & write savedRole auditLog
+  await assertSucceeds(ownerDb.collection("organisations").doc(ORG_ID).collection("savedRoles").doc("sr_exam").delete());
   await assertSucceeds(
-    adminDb.collection("organisations").doc(ORG_ID).collection("auditLog").doc("log_sr_1").set({
-      actorUid: ADMIN_UID,
-      actorName: "Admin",
+    ownerDb.collection("organisations").doc(ORG_ID).collection("auditLog").doc("log_sr_1").set({
+      actorUid: OWNER_UID,
+      actorName: "Owner",
       action: "SAVED_ROLE_DELETED",
       targetType: "savedRole",
       targetId: "sr_exam",
@@ -623,21 +661,25 @@ test("5. Saved Roles CRUD: OWNER/ADMIN manage, ADMIN blocked from salary, non-ad
 });
 
 // -----------------------------------------------------------------------------
-// 6. OWNER PROTECTION & IMMEDIATE REVOCATION UPON MEMBER REMOVAL
+// 6. OWNER-ONLY MEMBER REMOVAL & IMMEDIATE REVOCATION UPON MEMBER REMOVAL
 // -----------------------------------------------------------------------------
-test("6. Owner cannot be edited or removed by Admin, and removed member loses access immediately", async () => {
+test("6. Only Owner can remove members (legacy ADMIN denied), Owner cannot be edited or removed, and removed member loses access immediately", async () => {
+  const ownerDb = testEnv.authenticatedContext(OWNER_UID).firestore();
   const adminDb = testEnv.authenticatedContext(ADMIN_UID).firestore();
   const teacherDb = testEnv.authenticatedContext(TEACHER_UID).firestore();
 
-  // Admin CANNOT edit or delete Owner
+  // Legacy Admin CANNOT edit or delete Owner, and CANNOT delete Teacher
   await assertFails(
     adminDb.collection("organisations").doc(ORG_ID).collection("members").doc(OWNER_UID).update({
-      role: "ADMIN",
+      role: "OTHER",
       updatedAt: pastTs(1000),
     })
   );
   await assertFails(
     adminDb.collection("organisations").doc(ORG_ID).collection("members").doc(OWNER_UID).delete()
+  );
+  await assertFails(
+    adminDb.collection("organisations").doc(ORG_ID).collection("members").doc(TEACHER_UID).delete()
   );
 
   // Teacher currently CAN read students
@@ -645,9 +687,9 @@ test("6. Owner cannot be edited or removed by Admin, and removed member loses ac
     teacherDb.collection("organisations").doc(ORG_ID).collection("schools").doc(SCHOOL_1).collection("students").doc("stu_1").get()
   );
 
-  // Admin removes Teacher -> Teacher loses ALL access immediately
+  // Owner removes Teacher -> Teacher loses ALL access immediately
   await assertSucceeds(
-    adminDb.collection("organisations").doc(ORG_ID).collection("members").doc(TEACHER_UID).delete()
+    ownerDb.collection("organisations").doc(ORG_ID).collection("members").doc(TEACHER_UID).delete()
   );
   await assertFails(
     teacherDb.collection("organisations").doc(ORG_ID).collection("schools").doc(SCHOOL_1).collection("students").doc("stu_1").get()

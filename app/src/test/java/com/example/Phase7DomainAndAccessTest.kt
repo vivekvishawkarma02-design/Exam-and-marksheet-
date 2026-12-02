@@ -111,11 +111,11 @@ class Phase7DomainAndAccessTest {
         )
         val adminMember = MemberAccessProfile(
             uid = "uid_admin",
-            role = OrgRole.ADMIN,
+            role = OrgRole.OWNER,
             status = MemberStatus.ACTIVE,
             allSchools = true,
             allowedSchoolIds = emptyList(),
-            permissions = MemberPermissions.presetFor(OrgRole.ADMIN)
+            permissions = MemberPermissions.presetFor(OrgRole.OWNER)
         )
         val operatorMember = MemberAccessProfile(
             uid = "uid_op",

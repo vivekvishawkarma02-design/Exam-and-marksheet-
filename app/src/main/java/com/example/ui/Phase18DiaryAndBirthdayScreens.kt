@@ -167,8 +167,8 @@ fun Phase18ClassDiaryScreen(
                             Text(
                                 text = p10Label(
                                     hi,
-                                    "कृपया स्कूल एडमिन से 'Class Diary' अनुमति या अपनी कक्षा/विषय असाइनमेंट जाँचने के लिए कहें।",
-                                    "Please ask your school admin to grant Class Diary access or assign your class/subject."
+                                    "कृपया स्कूल स्वामी (Owner) से 'Class Diary' अनुमति या अपनी कक्षा/विषय असाइनमेंट जाँचने के लिए कहें।",
+                                    "Please ask your school Owner to grant Class Diary access or assign your class/subject."
                                 ),
                                 style = MaterialTheme.typography.bodyMedium,
                                 color = colors.textSecondary
@@ -608,7 +608,7 @@ fun Phase18ClassDiaryScreen(
                                             text = p10Label(
                                                 hi,
                                                 "आप केवल अपनी आवंटित कक्षा और विषय ($selectedClass-$selectedSection • $selectedSubject) के लिए डायरी लिख सकते हैं।",
-                                                "You have view-only access for $selectedClass-$selectedSection ($selectedSubject). Assigned teachers or admins can write entries."
+                                                "You have view-only access for $selectedClass-$selectedSection ($selectedSubject). Assigned teachers or the Owner can write entries."
                                             ),
                                             style = MaterialTheme.typography.bodySmall,
                                             color = colors.warningMoneyDue,
@@ -968,7 +968,7 @@ fun Phase18ClassDiaryScreen(
                                         )
                                         if (!canModify) {
                                             Text(
-                                                text = p10Label(hi, "केवल लेखक/एडमिन बदल सकते हैं", "Author/Admin only"),
+                                                text = p10Label(hi, "केवल लेखक/स्वामी बदल सकते हैं", "Author/Owner only"),
                                                 style = MaterialTheme.typography.labelSmall,
                                                 color = colors.textSecondary
                                             )
@@ -1176,8 +1176,8 @@ fun Phase18ClassDiaryScreen(
                                 Text(
                                     text = p10Label(
                                         hi,
-                                        "केवल स्कूल मालिक और एडमिन को यह सूची दिखाई देती है। किसी कक्षा पर टैप करके तुरंत डायरी खोलें।",
-                                        "Visible to school Owner and Admins. Tap any class below to open its diary for today."
+                                        "केवल स्कूल स्वामी (Owner) को यह सूची दिखाई देती है। किसी कक्षा पर टैप करके तुरंत डायरी खोलें।",
+                                        "Visible to the school Owner. Tap any class below to open its diary for today."
                                     ),
                                     style = MaterialTheme.typography.bodySmall,
                                     color = colors.textPrimary

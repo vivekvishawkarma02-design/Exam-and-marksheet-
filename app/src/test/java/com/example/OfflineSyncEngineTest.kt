@@ -177,11 +177,11 @@ class OfflineSyncEngineTest {
     fun detectAccessReduction_catchesRevocationDemotionRemovedSchoolsAndLoweredPermissions() {
         val admin = MemberAccessProfile(
             uid = "u1",
-            role = OrgRole.ADMIN,
+            role = OrgRole.OWNER,
             status = MemberStatus.ACTIVE,
             allSchools = true,
             allowedSchoolIds = emptyList(),
-            permissions = MemberPermissions.presetFor(OrgRole.ADMIN)
+            permissions = MemberPermissions.presetFor(OrgRole.OWNER)
         )
         val teacherTwoSchools = MemberAccessProfile(
             uid = "u1",

@@ -572,7 +572,7 @@ fun Phase8DailyAttendanceTab(
                                 }
                                 if (dayStatus.isExceptionOverride) {
                                     if (isNotEmpty()) append(" • ")
-                                    append("Admin Working-Day Exception")
+                                    append("Owner Working-Day Exception")
                                     if (dayStatus.exceptionNote.isNotBlank()) append(": ${dayStatus.exceptionNote}")
                                 }
                             },

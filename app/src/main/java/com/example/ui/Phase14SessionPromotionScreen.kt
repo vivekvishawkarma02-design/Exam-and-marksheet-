@@ -1050,7 +1050,7 @@ fun Phase14SessionPromotionScreen(
             confirmLabel = p10Label(hi, "स्वीकृत करें", "Approve"),
             confirmEnabled = remarkText.trim().isNotEmpty(),
             onConfirm = {
-                val approverName = uiState.currentMember?.name?.ifBlank { "Admin" } ?: "Admin"
+                val approverName = uiState.currentMember?.name?.ifBlank { "Owner" } ?: "Owner"
                 val approverUid = uiState.currentMember?.uid?.ifBlank { "owner" } ?: "owner"
                 drafts = PromotionEngine.assignSectionsAndRollNumbers(
                     drafts.map {
@@ -1085,7 +1085,7 @@ fun Phase14SessionPromotionScreen(
                 singleLine = false
             )
             Text(
-                text = "${p10Label(hi, "स्वीकृतकर्ता", "Approved by")}: ${uiState.currentMember?.name ?: "Admin"}",
+                text = "${p10Label(hi, "स्वीकृतकर्ता", "Approved by")}: ${uiState.currentMember?.name ?: "Owner"}",
                 style = MaterialTheme.typography.bodySmall,
                 color = colors.textSecondary
             )

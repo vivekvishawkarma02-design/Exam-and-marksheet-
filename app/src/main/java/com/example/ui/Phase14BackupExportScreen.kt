@@ -119,8 +119,8 @@ fun Phase14BackupExportScreen(
                 BoxNoAccessPhase14(
                     message = p10Label(
                         hi,
-                        "डेटा बैकअप और एक्सपोर्ट केवल संस्था के स्वामी (Owner) और एडमिन (Admin) के लिए उपलब्ध है।",
-                        "Data Backup & Export is available only to the Owner and Admins."
+                        "डेटा बैकअप और एक्सपोर्ट केवल संस्था के स्वामी (Owner) के लिए उपलब्ध है।",
+                        "Data Backup & Export is available only to the Owner."
                     )
                 )
                 return@GlassBackdropCanvas
@@ -212,7 +212,7 @@ fun Phase14BackupExportScreen(
                                 text = if (isOwner) {
                                     p10Label(hi, "Owner के रूप में staff_salary.csv भी शामिल होगी।", "Owner export: staff_salary.csv is included.")
                                 } else {
-                                    p10Label(hi, "Admin एक्सपोर्ट में staff_salary.csv शामिल नहीं होती (केवल Owner)।", "Admin export: staff_salary.csv is excluded (Owner only).")
+                                    p10Label(hi, "एक्सपोर्ट में staff_salary.csv शामिल नहीं होती (केवल Owner)।", "Staff salary CSV is excluded (Owner only).")
                                 },
                                 style = MaterialTheme.typography.labelMedium,
                                 color = colors.primaryAccent,

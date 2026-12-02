@@ -114,7 +114,7 @@ fun SchoolViewModel.exportResultAnalysisCsvToUri(
 ) {
     val state = uiState.value
     if (!ResultAnalysisAccessEvaluator.canExportCsv(state.accessProfile)) {
-        emitMessage("Only Owner and Admins can export Result Analysis CSV.")
+        emitMessage("Only the Owner can export Result Analysis CSV.")
         return
     }
     val schoolName = state.activeSchool.name.ifBlank { "School" }
@@ -135,7 +135,7 @@ fun SchoolViewModel.shareResultAnalysisCsv(
 ) {
     val state = uiState.value
     if (!ResultAnalysisAccessEvaluator.canExportCsv(state.accessProfile)) {
-        emitMessage("Only Owner and Admins can export Result Analysis CSV.")
+        emitMessage("Only the Owner can export Result Analysis CSV.")
         return
     }
     val schoolName = state.activeSchool.name.ifBlank { "School" }

@@ -1167,7 +1167,7 @@ private fun TeacherDetailEditDialog(
         if (canEdit && !isNew) {
             HorizontalDivider(color = colors.solidBorder.copy(alpha = 0.6f))
             GlassButton(
-                text = if (isAdmin) "Delete / Deactivate" else "Owner/Admin Only",
+                text = if (isAdmin) "Delete / Deactivate" else "Owner Only",
                 onClick = onDelete,
                 enabled = isAdmin,
                 isDestructive = true,

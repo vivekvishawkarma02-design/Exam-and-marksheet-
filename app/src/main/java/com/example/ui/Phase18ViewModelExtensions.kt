@@ -275,7 +275,7 @@ fun SchoolViewModel.saveSchoolBirthdayConfig(
         return
     }
     val actorUid = currentUserId.ifBlank { state.currentMember?.uid.orEmpty() }
-    val actorName = state.currentMember?.name?.ifBlank { "Admin" } ?: "Admin"
+    val actorName = state.currentMember?.name?.ifBlank { "Owner" } ?: "Owner"
     val actorProfile = state.effectiveActorProfile(actorUid, config.schoolId)
 
     phase18Repo.saveSchoolBirthdayConfig(

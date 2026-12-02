@@ -111,7 +111,7 @@ class Phase18Repository(
         docs: List<DocumentSnapshot>,
         member: MemberAccessProfile
     ): List<DocumentSnapshot> {
-        if (OrgAccessEvaluator.isAdmin(member) || member.allSchools) return docs
+        if (OrgAccessEvaluator.isOwner(member) || member.allSchools) return docs
         val allowed = member.allowedSchoolIds.toSet()
         return docs.filter { doc ->
             val schoolId = doc.getString("schoolId").orEmpty().ifBlank { doc.id }
@@ -128,11 +128,11 @@ class Phase18Repository(
             return flowOf(CloudPhase18Snapshot())
         }
 
-        val canReadDiary = OrgAccessEvaluator.isAdmin(member) ||
+        val canReadDiary = OrgAccessEvaluator.isOwner(member) ||
             OrgAccessEvaluator.canViewModule(member, AppModule.CLASS_DIARY) ||
             Phase18AccessEvaluator.hasAnyTeacherDiaryAssignment(member, teacherScope)
 
-        val canReadBirthdays = OrgAccessEvaluator.isAdmin(member) ||
+        val canReadBirthdays = OrgAccessEvaluator.isOwner(member) ||
             OrgAccessEvaluator.canViewModule(member, AppModule.STUDENTS) ||
             OrgAccessEvaluator.canViewModule(member, AppModule.STUDENT_REGISTER) ||
             OrgAccessEvaluator.canViewModule(member, AppModule.TEACHERS) ||
@@ -418,7 +418,7 @@ class Phase18Repository(
             val nowMs = System.currentTimeMillis()
             val cleanConfig = config.copy(
                 updatedByUid = uid,
-                updatedByName = actorName.trim().ifBlank { "Admin" },
+                updatedByName = actorName.trim().ifBlank { "Owner" },
                 updatedAtMs = nowMs
             )
             val ref = orgDoc(orgId).collection("schoolBirthdayConfigs").document(cleanConfig.schoolId)

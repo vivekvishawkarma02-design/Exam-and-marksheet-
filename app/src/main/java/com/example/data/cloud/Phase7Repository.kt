@@ -133,7 +133,7 @@ class Phase7Repository(
                 )
             }
 
-        val canListAllScopes = OrgAccessEvaluator.isAdmin(member) ||
+        val canListAllScopes = OrgAccessEvaluator.isOwner(member) ||
             OrgAccessEvaluator.canViewModule(member, AppModule.TEACHERS) ||
             (member.role != com.example.domain.OrgRole.TEACHER &&
                 (OrgAccessEvaluator.canViewModule(member, AppModule.MARKS) ||

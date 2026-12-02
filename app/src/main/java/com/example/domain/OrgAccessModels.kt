@@ -6,7 +6,6 @@ package com.example.domain
  */
 enum class OrgRole(val label: String, val shortLabel: String) {
     OWNER("Owner", "Owner"),
-    ADMIN("Admin", "Admin"),
     OFFICE_OPERATOR("Office Operator", "Office"),
     TEACHER("Teacher", "Teacher"),
     OTHER("Other Staff", "Staff");
@@ -15,7 +14,7 @@ enum class OrgRole(val label: String, val shortLabel: String) {
         fun fromRaw(raw: String?): OrgRole =
             entries.firstOrNull { it.name.equals(raw, ignoreCase = true) } ?: OTHER
 
-        val assignablePresets: List<OrgRole> = listOf(ADMIN, OFFICE_OPERATOR, TEACHER, OTHER)
+        val assignablePresets: List<OrgRole> = listOf(OFFICE_OPERATOR, TEACHER, OTHER)
         val joinRequestRoles: List<OrgRole> = listOf(TEACHER, OFFICE_OPERATOR, OTHER)
     }
 }
@@ -208,31 +207,6 @@ data class MemberPermissions(
                 settings = AccessLevel.EDIT,
                 members = AccessLevel.EDIT
             )
-            OrgRole.ADMIN -> MemberPermissions(
-                students = AccessLevel.EDIT,
-                marks = AccessLevel.EDIT,
-                coScholastic = AccessLevel.EDIT,
-                reports = AccessLevel.EDIT,
-                timetable = AccessLevel.EDIT,
-                teachers = AccessLevel.EDIT,
-                attendance = AccessLevel.EDIT,
-                fees = AccessLevel.EDIT,
-                studentRegister = AccessLevel.EDIT,
-                certificates = AccessLevel.EDIT,
-                cashBook = AccessLevel.EDIT,
-                enquiry = AccessLevel.EDIT,
-                exams = AccessLevel.EDIT,
-                stock = AccessLevel.EDIT,
-                transport = AccessLevel.EDIT,
-                salary = AccessLevel.NONE,
-                sessionPromotion = AccessLevel.EDIT,
-                resultAnalysis = AccessLevel.VIEW,
-                classDiary = AccessLevel.EDIT,
-                studentRemarks = AccessLevel.EDIT,
-                gate = AccessLevel.EDIT,
-                settings = AccessLevel.EDIT,
-                members = AccessLevel.EDIT
-            )
             OrgRole.OFFICE_OPERATOR -> MemberPermissions(
                 students = AccessLevel.EDIT,
                 marks = AccessLevel.EDIT,
@@ -394,9 +368,6 @@ object OrgAccessEvaluator {
     fun isOwner(member: MemberAccessProfile?): Boolean =
         isActive(member) && member!!.role == OrgRole.OWNER
 
-    fun isAdmin(member: MemberAccessProfile?): Boolean =
-        isActive(member) && (member!!.role == OrgRole.OWNER || member.role == OrgRole.ADMIN)
-
     fun canGrantSalaryAccess(actor: MemberAccessProfile?): Boolean =
         isOwner(actor)
 
@@ -404,7 +375,6 @@ object OrgAccessEvaluator {
         if (!isActive(member)) return false
         val m = member!!
         if (m.role == OrgRole.OWNER) return true
-        if (module != AppModule.SALARY && m.role == OrgRole.ADMIN) return true
         val lvl = m.permissions.levelFor(module)
         return lvl == AccessLevel.VIEW || lvl == AccessLevel.EDIT
     }
@@ -413,14 +383,13 @@ object OrgAccessEvaluator {
         if (!isActive(member)) return false
         val m = member!!
         if (m.role == OrgRole.OWNER) return true
-        if (module != AppModule.SALARY && m.role == OrgRole.ADMIN) return true
         return m.permissions.levelFor(module) == AccessLevel.EDIT
     }
 
     fun canAccessSchool(member: MemberAccessProfile?, schoolDocId: String): Boolean {
         if (!isActive(member) || schoolDocId.isBlank()) return false
         val m = member!!
-        if (m.role == OrgRole.OWNER || m.role == OrgRole.ADMIN || m.allSchools) return true
+        if (m.role == OrgRole.OWNER || m.allSchools) return true
         return schoolDocId in m.allowedSchoolIds
     }
 
@@ -433,7 +402,7 @@ object OrgAccessEvaluator {
         if (!canAccessSchool(member, schoolDocId)) return false
         if (!canEditModule(member, AppModule.MARKS)) return false
         val m = member!!
-        if (m.role == OrgRole.OWNER || m.role == OrgRole.ADMIN || m.role != OrgRole.TEACHER) {
+        if (m.role == OrgRole.OWNER || m.role != OrgRole.TEACHER) {
             return true
         }
         if (m.assignedClassSubjects.isEmpty()) return true
@@ -448,10 +417,10 @@ object OrgAccessEvaluator {
         isActive(member) && member!!.role == OrgRole.TEACHER && !member.teacherProfileCompleted
 
     fun canManageMembers(member: MemberAccessProfile?): Boolean =
-        isAdmin(member) || canEditModule(member, AppModule.MEMBERS)
+        isOwner(member)
 
     fun canEditTargetMember(actor: MemberAccessProfile?, target: MemberAccessProfile): Boolean {
-        if (!canManageMembers(actor)) return false
+        if (!isOwner(actor)) return false
         if (target.role == OrgRole.OWNER) return false
         return true
     }
@@ -459,26 +428,17 @@ object OrgAccessEvaluator {
     fun canRemoveMember(
         actor: MemberAccessProfile?,
         target: MemberAccessProfile,
-        allActiveMembers: List<MemberAccessProfile>
+        @Suppress("UNUSED_PARAMETER") allActiveMembers: List<MemberAccessProfile> = emptyList()
     ): String? {
-        if (!isAdmin(actor)) return "Only Owners and Admins can remove members."
+        if (!isOwner(actor)) return "Only the Owner can remove members."
         if (target.role == OrgRole.OWNER) return "The Owner cannot be removed."
         if (target.uid == actor!!.uid) return "Use 'Leave Organisation' to leave yourself."
-        val activeAdmins = allActiveMembers.count {
-            it.status == MemberStatus.ACTIVE && (it.role == OrgRole.OWNER || it.role == OrgRole.ADMIN)
-        }
-        if (target.role == OrgRole.ADMIN && activeAdmins <= 1) {
-            return "An organisation must keep at least one admin."
-        }
         return null
     }
 
     fun canAssignRole(actor: MemberAccessProfile?, targetRole: OrgRole): String? {
         if (!canManageMembers(actor)) return "You do not have permission to assign roles."
         if (targetRole == OrgRole.OWNER) return "Use Transfer Ownership to assign a new Owner."
-        if (targetRole == OrgRole.ADMIN && !isOwner(actor)) {
-            return "Only the Owner can assign the Admin role."
-        }
         return null
     }
 
@@ -486,43 +446,22 @@ object OrgAccessEvaluator {
         actor: MemberAccessProfile?,
         target: MemberAccessProfile,
         newRole: OrgRole,
-        allActiveMembers: List<MemberAccessProfile>
+        @Suppress("UNUSED_PARAMETER") allActiveMembers: List<MemberAccessProfile> = emptyList()
     ): String? {
         if (!canManageMembers(actor)) return "You do not have permission to change roles."
         if (target.role == OrgRole.OWNER) return "Cannot change the Owner's role directly. Use Transfer Ownership."
         if (newRole == OrgRole.OWNER) return "Use Transfer Ownership to assign a new Owner."
-        val wasAdmin = target.role == OrgRole.ADMIN
-        val willBeAdmin = newRole == OrgRole.ADMIN
-        if (!wasAdmin && willBeAdmin && !isOwner(actor)) {
-            return "Only the Owner can promote a member to Admin."
-        }
-        if (wasAdmin && !willBeAdmin) {
-            val activeAdmins = allActiveMembers.count {
-                it.status == MemberStatus.ACTIVE && (it.role == OrgRole.OWNER || it.role == OrgRole.ADMIN)
-            }
-            if (activeAdmins <= 1) {
-                return "An organisation must keep at least one admin."
-            }
-        }
         return null
     }
 
     fun canLeaveOrganisation(
         member: MemberAccessProfile?,
-        allActiveMembers: List<MemberAccessProfile>
+        @Suppress("UNUSED_PARAMETER") allActiveMembers: List<MemberAccessProfile> = emptyList()
     ): String? {
         if (!isActive(member)) return "You are not an active member of this organisation."
         val m = member!!
         if (m.role == OrgRole.OWNER) {
             return "Owners must transfer ownership or delete the organisation before leaving."
-        }
-        if (m.role == OrgRole.ADMIN) {
-            val activeAdmins = allActiveMembers.count {
-                it.status == MemberStatus.ACTIVE && (it.role == OrgRole.OWNER || it.role == OrgRole.ADMIN)
-            }
-            if (activeAdmins <= 1) {
-                return "An organisation must keep at least one admin."
-            }
         }
         return null
     }
@@ -533,6 +472,94 @@ object OrgAccessEvaluator {
         if (target.status != MemberStatus.ACTIVE) return "Target member must be active."
         return null
     }
+
+    data class OwnershipTransferChecklistState(
+        val isOwner: Boolean,
+        val targetValid: Boolean,
+        val codeMatches: Boolean,
+        val canConfirm: Boolean,
+        val guardMessage: String?,
+        val expectedOrgCode: String = ""
+    ) {
+        val canConfirmTransfer: Boolean get() = canConfirm
+        val errorMessage: String? get() = guardMessage
+    }
+
+    fun validateOwnershipTransferConfirmation(
+        actor: MemberAccessProfile?,
+        target: MemberAccessProfile,
+        typedCode: String,
+        expectedOrgCode: String
+    ): OwnershipTransferChecklistState {
+        val baseGuard = canTransferOwnership(actor, target)
+        val ownerOk = isOwner(actor)
+        val targetOk = baseGuard == null
+        val expectedNorm = normalizeOrgCode(expectedOrgCode)
+        val codeOk = expectedNorm.isNotBlank() && normalizeOrgCode(typedCode) == expectedNorm
+        val guard = when {
+            baseGuard != null -> baseGuard
+            !codeOk -> "Type the exact school code '$expectedOrgCode' to confirm ownership transfer."
+            else -> null
+        }
+        return OwnershipTransferChecklistState(
+            isOwner = ownerOk,
+            targetValid = targetOk,
+            codeMatches = codeOk,
+            canConfirm = ownerOk && targetOk && codeOk,
+            guardMessage = guard,
+            expectedOrgCode = expectedNorm
+        )
+    }
+
+    const val LEGACY_ADMIN_CUSTOM_ROLE_NAME = "Admin (old)"
+    const val FORMER_OWNER_CUSTOM_ROLE_NAME = "Former Owner"
+
+    data class LegacyAdminMigrationItem(
+        val uid: String,
+        val name: String,
+        val newRole: OrgRole,
+        val newCustomRoleName: String,
+        val preservedPermissions: MemberPermissions,
+        val preservedAllSchools: Boolean,
+        val preservedSchoolIds: List<String>
+    ) {
+        val auditSummary: String
+            get() = "Migrated legacy Admin member '$name' ($uid) to custom role '$newCustomRoleName'"
+    }
+
+    /**
+     * Pure idempotent planner for one-time migration of legacy Firestore member docs with raw `role == "ADMIN"`.
+     * Converts `role -> OTHER` and sets `customRoleName -> "Admin (old)"` (if blank) while preserving
+     * their existing `permissions`, `allSchools`, and `schools` list untouched.
+     * Members already migrated (`rawRole != "ADMIN"`) are skipped, making this strictly idempotent.
+     */
+    fun planLegacyAdminMigrations(
+        rawMembers: List<LegacyAdminCandidate>
+    ): List<LegacyAdminMigrationItem> = rawMembers.mapNotNull { candidate ->
+        if (!candidate.rawRole.trim().equals("ADMIN", ignoreCase = true)) {
+            null
+        } else {
+            LegacyAdminMigrationItem(
+                uid = candidate.uid,
+                name = candidate.name,
+                newRole = OrgRole.OTHER,
+                newCustomRoleName = candidate.customRoleName.trim().ifBlank { LEGACY_ADMIN_CUSTOM_ROLE_NAME },
+                preservedPermissions = candidate.permissions,
+                preservedAllSchools = candidate.allSchools,
+                preservedSchoolIds = candidate.schoolIds
+            )
+        }
+    }
+
+    data class LegacyAdminCandidate(
+        val uid: String,
+        val name: String,
+        val rawRole: String,
+        val customRoleName: String = "",
+        val permissions: MemberPermissions = MemberPermissions(),
+        val allSchools: Boolean = false,
+        val schoolIds: List<String> = emptyList()
+    )
 
     data class DeleteOrganisationChecklistState(
         val isOwner: Boolean,

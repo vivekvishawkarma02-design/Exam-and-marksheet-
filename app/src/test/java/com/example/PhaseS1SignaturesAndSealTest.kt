@@ -882,14 +882,14 @@ class PhaseS1SignaturesAndSealTest {
         }
 
         val ownerState = buildStateForRole(OrgRole.OWNER)
-        val adminState = buildStateForRole(OrgRole.ADMIN)
+        val adminState = buildStateForRole(OrgRole.fromRaw("ADMIN"))
         val teacherState = buildStateForRole(OrgRole.TEACHER)
         val clerkState = buildStateForRole(OrgRole.OFFICE_OPERATOR)
         val viewerState = buildStateForRole(OrgRole.OTHER)
 
-        // Only OWNER and ADMIN can add, replace, or deactivate signatures and seals
+        // Only OWNER can add, replace, or deactivate signatures and seals
         assertTrue(ownerState.canManageSignatures)
-        assertTrue(adminState.canManageSignatures)
+        assertFalse(adminState.canManageSignatures)
         assertFalse(teacherState.canManageSignatures)
         assertFalse(clerkState.canManageSignatures)
         assertFalse(viewerState.canManageSignatures)

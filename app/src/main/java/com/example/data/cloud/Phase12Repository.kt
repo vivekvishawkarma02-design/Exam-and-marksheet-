@@ -142,7 +142,7 @@ class Phase12Repository(
         docs: List<DocumentSnapshot>,
         member: MemberAccessProfile
     ): List<DocumentSnapshot> {
-        if (OrgAccessEvaluator.isAdmin(member) || member.allSchools) return docs
+        if (OrgAccessEvaluator.isOwner(member) || member.allSchools) return docs
         val allowed = member.allowedSchoolIds.toSet()
         return docs.filter { doc ->
             val schoolId = (doc.getString("schoolId") ?: doc.getString("primarySchoolId")).orEmpty()

@@ -192,8 +192,8 @@ fun Phase14BulkImportScreen(
                 BoxNoAccessPhase14(
                     message = p10Label(
                         hi,
-                        "बल्क छात्र इम्पोर्ट केवल संस्था के स्वामी (Owner) और एडमिन (Admin) के लिए उपलब्ध है।",
-                        "Bulk Student Import is available only to the Owner and Admins."
+                        "बल्क छात्र इम्पोर्ट केवल संस्था के स्वामी (Owner) के लिए उपलब्ध है।",
+                        "Bulk Student Import is available only to the Owner."
                     )
                 )
                 return@GlassBackdropCanvas

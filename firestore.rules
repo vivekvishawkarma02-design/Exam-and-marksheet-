@@ -95,51 +95,50 @@ service cloud.firestore {
     function memberData(orgId) { return get(memberPath(orgId, request.auth.uid)).data; }
     function isActiveMember(orgId) { return memberExists(orgId) && memberData(orgId).status == 'active'; }
     function isOrgOwner(orgId) { return memberExists(orgId) && memberData(orgId).status == 'active' && memberData(orgId).role == 'OWNER'; }
-    function isOrgAdmin(orgId) { return memberExists(orgId) && memberData(orgId).status == 'active' && memberData(orgId).role in ['OWNER', 'ADMIN']; }
     function isOrgTeardown(orgId) { return isSignedIn() && isOrgOwner(orgId) && !existsAfter(orgPath(orgId)); }
 
-    function mIsAdmin(m) { return m.role in ['OWNER', 'ADMIN']; }
-    function mInSchool(m, schoolId) { return mIsAdmin(m) || m.allSchools == true || schoolId in m.schools; }
+    function mIsOwner(m) { return m.role == 'OWNER'; }
+    function mInSchool(m, schoolId) { return mIsOwner(m) || m.allSchools == true || schoolId in m.schools; }
     function mActSch(m, schoolId) { return m.status == 'active' && mInSchool(m, schoolId); }
     function mView(m, k) { return k in m.permissions && m.permissions[k] in ['view', 'edit']; }
     function mEdit(m, k) { return k in m.permissions && m.permissions[k] == 'edit'; }
 
     function hasModuleView(orgId, k) {
       let m = memberData(orgId);
-      return memberExists(orgId) && m.status == 'active' && (mIsAdmin(m) || mView(m, k));
+      return memberExists(orgId) && m.status == 'active' && (mIsOwner(m) || mView(m, k));
     }
     function hasModuleEdit(orgId, k) {
       let m = memberData(orgId);
-      return memberExists(orgId) && m.status == 'active' && (mIsAdmin(m) || mEdit(m, k));
+      return memberExists(orgId) && m.status == 'active' && (mIsOwner(m) || mEdit(m, k));
     }
     function hasModuleView2(orgId, k1, k2) {
       let m = memberData(orgId);
-      return memberExists(orgId) && m.status == 'active' && (mIsAdmin(m) || mView(m, k1) || mView(m, k2));
+      return memberExists(orgId) && m.status == 'active' && (mIsOwner(m) || mView(m, k1) || mView(m, k2));
     }
     function hasModuleView3(orgId, k1, k2, k3) {
       let m = memberData(orgId);
-      return memberExists(orgId) && m.status == 'active' && (mIsAdmin(m) || mView(m, k1) || mView(m, k2) || mView(m, k3));
+      return memberExists(orgId) && m.status == 'active' && (mIsOwner(m) || mView(m, k1) || mView(m, k2) || mView(m, k3));
     }
     function hasModuleView5(orgId, k1, k2, k3, k4, k5) {
       let m = memberData(orgId);
-      return memberExists(orgId) && m.status == 'active' && (mIsAdmin(m) || mView(m, k1) || mView(m, k2) || mView(m, k3) || mView(m, k4) || mView(m, k5));
+      return memberExists(orgId) && m.status == 'active' && (mIsOwner(m) || mView(m, k1) || mView(m, k2) || mView(m, k3) || mView(m, k4) || mView(m, k5));
     }
     function hasModuleEdit2(orgId, k1, k2) {
       let m = memberData(orgId);
-      return memberExists(orgId) && m.status == 'active' && (mIsAdmin(m) || mEdit(m, k1) || mEdit(m, k2));
+      return memberExists(orgId) && m.status == 'active' && (mIsOwner(m) || mEdit(m, k1) || mEdit(m, k2));
     }
     function hasModuleEdit3(orgId, k1, k2, k3) {
       let m = memberData(orgId);
-      return memberExists(orgId) && m.status == 'active' && (mIsAdmin(m) || mEdit(m, k1) || mEdit(m, k2) || mEdit(m, k3));
+      return memberExists(orgId) && m.status == 'active' && (mIsOwner(m) || mEdit(m, k1) || mEdit(m, k2) || mEdit(m, k3));
     }
     function canAccessSchool(orgId, schoolId) {
       let m = memberData(orgId);
       return memberExists(orgId) && mActSch(m, schoolId);
     }
 
-    function isActiveAdminMember(orgId, uid) {
+    function isActiveOwnerMember(orgId, uid) {
       let p = memberPath(orgId, uid);
-      return uid != '' && exists(p) && get(p).data.status == 'active' && get(p).data.role in ['OWNER', 'ADMIN'];
+      return uid != '' && exists(p) && get(p).data.status == 'active' && get(p).data.role == 'OWNER';
     }
 
     function hasSalaryView(orgId) {
@@ -160,16 +159,16 @@ service cloud.firestore {
 
     function canUpdateStudent(orgId, schoolId) {
       let m = memberData(orgId);
-      let isAdmin = m.role in ['OWNER', 'ADMIN'];
+      let isOwner = m.role == 'OWNER';
       let changed = request.resource.data.diff(resource.data).affectedKeys();
-      let canFullEdit = isAdmin ||
+      let canFullEdit = isOwner ||
         ('students' in m.permissions && m.permissions.students == 'edit') ||
         ('studentRegister' in m.permissions && m.permissions.studentRegister == 'edit');
       let touchesArchive = ('status' in request.resource.data && request.resource.data.status == 'ARCHIVED') ||
         ('status' in resource.data && resource.data.status == 'ARCHIVED');
       return memberExists(orgId) && m.status == 'active' &&
-        (isAdmin || m.allSchools == true || schoolId in m.schools) && (
-        (canFullEdit && (!touchesArchive || isAdmin) && changed.hasOnly([
+        (isOwner || m.allSchools == true || schoolId in m.schools) && (
+        (canFullEdit && (!touchesArchive || isOwner) && changed.hasOnly([
           'classId', 'session', 'admNo', 'name', 'fatherName', 'motherName',
           'dob', 'mobile', 'secondMobile', 'address', 'photoBase64', 'className', 'section',
           'rollNo', 'admissionDate', 'previousSchool', 'siblingGroupId',
@@ -203,8 +202,8 @@ service cloud.firestore {
 
     function canEditMarkScope(orgId, schoolId, studentId, className, subjectName, componentKey) {
       let m = memberData(orgId);
-      let baseAllowed = memberExists(orgId) && mActSch(m, schoolId) && (mIsAdmin(m) || m.permissions.marks == 'edit');
-      let isUnrestricted = mIsAdmin(m) || m.role != 'TEACHER';
+      let baseAllowed = memberExists(orgId) && mActSch(m, schoolId) && (mIsOwner(m) || m.permissions.marks == 'edit');
+      let isUnrestricted = mIsOwner(m) || m.role != 'TEACHER';
       let tp = teacherScopePath(orgId, request.auth.uid);
       let stp = studentDocPath(orgId, schoolId, studentId);
       let hasScope = exists(tp);
@@ -238,7 +237,7 @@ service cloud.firestore {
 
     function canReadStudents(orgId, schoolId) {
       let m = memberData(orgId);
-      let hasStd = mIsAdmin(m) || mView(m, 'students') || mView(m, 'studentRegister') ||
+      let hasStd = mIsOwner(m) || mView(m, 'students') || mView(m, 'studentRegister') ||
         mView(m, 'fees') || mView(m, 'certificates') || mView(m, 'enquiry') ||
         mView(m, 'exams') || mView(m, 'transport') || mView(m, 'marks') ||
         mView(m, 'coScholastic') || mView(m, 'reports') || mView(m, 'attendance') ||
@@ -251,14 +250,14 @@ service cloud.firestore {
 
     function canGetMark(orgId, schoolId, data) {
       let m = memberData(orgId);
-      let hasFull = mIsAdmin(m) || mView(m, 'marks') || mView(m, 'reports') || mView(m, 'sessionPromotion');
+      let hasFull = mIsOwner(m) || mView(m, 'marks') || mView(m, 'reports') || mView(m, 'sessionPromotion');
       let hasScoped = mView(m, 'resultAnalysis') && canTeacherReadMarkByScope(orgId, schoolId, data);
       return memberExists(orgId) && mActSch(m, schoolId) && (hasFull || hasScoped);
     }
 
     function canListMarks(orgId, schoolId) {
       let m = memberData(orgId);
-      let hasFull = mIsAdmin(m) || mView(m, 'marks') || mView(m, 'reports') || mView(m, 'sessionPromotion');
+      let hasFull = mIsOwner(m) || mView(m, 'marks') || mView(m, 'reports') || mView(m, 'sessionPromotion');
       let hasScoped = mView(m, 'resultAnalysis') && (m.role != 'TEACHER' || hasAnyTeacherSubjectScope(orgId));
       return memberExists(orgId) && mActSch(m, schoolId) && (hasFull || hasScoped);
     }
@@ -272,8 +271,8 @@ service cloud.firestore {
 
     function canEditCoScholasticScope(orgId, schoolId, studentId) {
       let m = memberData(orgId);
-      return memberExists(orgId) && mActSch(m, schoolId) && (mIsAdmin(m) || m.permissions.coScholastic == 'edit') &&
-        (mIsAdmin(m) || m.role != 'TEACHER' || isClassTeacherOfStudent(orgId, schoolId, studentId));
+      return memberExists(orgId) && mActSch(m, schoolId) && (mIsOwner(m) || m.permissions.coScholastic == 'edit') &&
+        (mIsOwner(m) || m.role != 'TEACHER' || isClassTeacherOfStudent(orgId, schoolId, studentId));
     }
 
     function isClassTeacherOfSection(orgId, schoolId, className, section) {
@@ -289,13 +288,13 @@ service cloud.firestore {
     function canEditSchoolCalendar(orgId, schoolId) {
       let m = memberData(orgId);
       return memberExists(orgId) && mActSch(m, schoolId) && (
-        mIsAdmin(m) || mEdit(m, 'settings') || mEdit(m, 'sessionPromotion') || (m.role != 'TEACHER' && mEdit(m, 'attendance'))
+        mIsOwner(m) || mEdit(m, 'settings') || mEdit(m, 'sessionPromotion') || (m.role != 'TEACHER' && mEdit(m, 'attendance'))
       );
     }
 
     function canEditStudentAttendance(orgId, schoolId, className, section, dateEpochDay) {
       let m = memberData(orgId);
-      let isUnlimited = mIsAdmin(m) || (m.role != 'TEACHER' && mEdit(m, 'attendance'));
+      let isUnlimited = mIsOwner(m) || (m.role != 'TEACHER' && mEdit(m, 'attendance'));
       let isAllowedTeacher = mEdit(m, 'attendance') || isClassTeacherOfSection(orgId, schoolId, className, section);
       let sp = schoolDocPath(orgId, schoolId);
       let hasSchool = exists(sp);
@@ -309,7 +308,7 @@ service cloud.firestore {
     function canRecalculateTermAttendance(orgId, schoolId, studentId) {
       let m = memberData(orgId);
       return memberExists(orgId) && mActSch(m, schoolId) && (
-        mIsAdmin(m) || mEdit(m, 'attendance') || isClassTeacherOfStudent(orgId, schoolId, studentId)
+        mIsOwner(m) || mEdit(m, 'attendance') || isClassTeacherOfStudent(orgId, schoolId, studentId)
       );
     }
 
@@ -378,7 +377,7 @@ service cloud.firestore {
     function canInviteRedeemCreate(orgId, memberUid, inc) {
       let ip = invitePath(orgId, inc.inviteCodeUsed);
       let inv = get(ip).data;
-      return request.auth.uid == memberUid && inc.role != 'OWNER' && inc.status == 'active' &&
+      return request.auth.uid == memberUid && inc.role in ['OFFICE_OPERATOR', 'TEACHER', 'OTHER'] && inc.status == 'active' &&
         'inviteCodeUsed' in inc && isValidId(inc.inviteCodeUsed) &&
         exists(ip) && inv.usedByUid == '' && inv.expiresAt > request.time &&
         getAfter(ip).data.usedByUid == request.auth.uid &&
@@ -388,14 +387,15 @@ service cloud.firestore {
 
     function canActorUpdateMember(orgId, memberUid, inc, ex, diffKeys, actor) {
       return actor.status == 'active' && (
-        ((mIsAdmin(actor) || actor.permissions.members == 'edit') && ex.role != 'OWNER' && inc.role != 'OWNER' &&
-          (inc.role != 'ADMIN' || ex.role == 'ADMIN' || actor.role == 'OWNER') &&
+        ((mIsOwner(actor) || actor.permissions.members == 'edit') && ex.role != 'OWNER' &&
+          inc.role in ['OFFICE_OPERATOR', 'TEACHER', 'OTHER'] &&
           (actor.role == 'OWNER' || (('salary' in inc.permissions ? inc.permissions.salary : 'none') == ('salary' in ex.permissions ? ex.permissions.salary : 'none'))) &&
           diffKeys.hasOnly(['role', 'status', 'allSchools', 'schools', 'permissions', 'assignedClassSubjects', 'customRoleName', 'savedRoleId', 'updatedAt'])) ||
-        (actor.role == 'OWNER' && inc.status == 'active' && diffKeys.hasOnly(['role', 'allSchools', 'permissions', 'updatedAt']) &&
+        (actor.role == 'OWNER' && inc.status == 'active' &&
+          diffKeys.hasOnly(['role', 'allSchools', 'permissions', 'customRoleName', 'savedRoleId', 'updatedAt']) &&
           getAfter(orgPath(orgId)).data.ownerUid != request.auth.uid && (
             (memberUid == getAfter(orgPath(orgId)).data.ownerUid && inc.role == 'OWNER' && inc.allSchools == true) ||
-            (memberUid == request.auth.uid && ex.role == 'OWNER' && inc.role == 'ADMIN')
+            (memberUid == request.auth.uid && ex.role == 'OWNER' && inc.role == 'OTHER')
           ))
       );
     }
@@ -453,7 +453,8 @@ service cloud.firestore {
           'assignedClassSubjects', 'lastActiveAt', 'createdAt', 'updatedAt'
         ], ['inviteCodeUsed', 'adFreeUntil', 'adsWatchedWindow', 'customRoleName', 'savedRoleId']) &&
         data.uid == memberUid && strR(data.name, 1, 120) && strM(data.email, 160) && strM(data.mobile, 40) &&
-        data.role in ['OWNER', 'ADMIN', 'OFFICE_OPERATOR', 'TEACHER', 'OTHER'] &&
+        (data.role in ['OWNER', 'OFFICE_OPERATOR', 'TEACHER', 'OTHER'] ||
+          (resource != null && existing().role == 'ADMIN' && data.role == 'ADMIN')) &&
         data.status in ['active', 'removed'] && data.allSchools is bool &&
         isValidStringList(data.schools, 50) && isValidPermissionsMap(data.permissions) &&
         data.teacherProfileCompleted is bool && strM(data.teacherPhotoBase64, 220000) &&
@@ -484,7 +485,7 @@ service cloud.firestore {
           'code', 'orgId', 'orgName', 'presetRole', 'allSchools', 'schools', 'permissions', 'createdByUid', 'expiresAt', 'usedByUid', 'createdAt'
         ], ['usedAt']) &&
         data.code == codeId && data.orgId == orgId && strR(data.orgName, 2, 120) &&
-        data.presetRole in ['ADMIN', 'OFFICE_OPERATOR', 'TEACHER', 'OTHER'] && data.allSchools is bool &&
+        data.presetRole in ['OFFICE_OPERATOR', 'TEACHER', 'OTHER'] && data.allSchools is bool &&
         isValidStringList(data.schools, 50) && isValidPermissionsMap(data.permissions) &&
         strR(data.createdByUid, 1, 128) && data.expiresAt is timestamp && strM(data.usedByUid, 128) &&
         optTs(data, 'usedAt') && isValidTimestamp(data.createdAt);
@@ -815,7 +816,7 @@ service cloud.firestore {
     function canIssueReceiptWithConcession(orgId, data) {
       return data.concessionAmount == 0 ||
         (data.concessionAmount * 100) <= (data.totalBeforeConcession * 20) ||
-        isOrgAdmin(orgId) || isActiveAdminMember(orgId, data.concessionApprovedByAdminUid);
+        isOrgOwner(orgId) || isActiveOwnerMember(orgId, data.concessionApprovedByAdminUid);
     }
 
     function isValidFeeMessageSentLog(data) {
@@ -879,7 +880,7 @@ service cloud.firestore {
     function canRecordCashBookExpense(orgId, data) {
       let limit = cashBookApprovalLimit(orgId, data.schoolId);
       return data.entryType != 'EXPENSE' || limit <= 0 || data.amount <= limit ||
-        isOrgAdmin(orgId) || isActiveAdminMember(orgId, data.approvedByAdminUid);
+        isOrgOwner(orgId) || isActiveOwnerMember(orgId, data.approvedByAdminUid);
     }
 
     function isValidCashBookSettings(data) {
@@ -1233,7 +1234,7 @@ service cloud.firestore {
         ]) &&
         data.scope in ['SCHOOL', 'ORGANISATION'] && strM(data.schoolId, 128) && strM(data.fileName, 160) &&
         data.includedSalaryCsv is bool && int0(data.studentCount) && int0(data.receiptCount) &&
-        isActorSelf(data) && data.actorRole in ['OWNER', 'ADMIN'] && int0(data.exportedAtMs) && isValidTimestamp(data.createdAt);
+        isActorSelf(data) && data.actorRole == 'OWNER' && int0(data.exportedAtMs) && isValidTimestamp(data.createdAt);
     }
 
     // PHASE 18 & 19 HELPERS & VALIDATORS
@@ -1244,12 +1245,12 @@ service cloud.firestore {
       let ts = hasScope ? get(tp).data : {};
       let hasTeacherAssignment = (hasScope && (ts.classTeacherSections.size() > 0 || ts.assignedClassSectionSubjects.size() > 0)) ||
         m.assignedClassSubjects.size() > 0;
-      return memberExists(orgId) && mActSch(m, schoolId) && (mIsAdmin(m) || mView(m, 'classDiary') || hasTeacherAssignment);
+      return memberExists(orgId) && mActSch(m, schoolId) && (mIsOwner(m) || mView(m, 'classDiary') || hasTeacherAssignment);
     }
 
     function canWriteClassDiaryEntry(orgId, schoolId, className, section, subjectName) {
       let m = memberData(orgId);
-      let hasModuleEditPerm = mIsAdmin(m) || mEdit(m, 'classDiary');
+      let hasModuleEditPerm = mIsOwner(m) || mEdit(m, 'classDiary');
       let tp = teacherScopePath(orgId, request.auth.uid);
       let hasScope = exists(tp);
       let ts = hasScope ? get(tp).data : {};
@@ -1260,19 +1261,19 @@ service cloud.firestore {
           (schoolId + '|' + className + '|' + subjectName) in m.assignedClassSubjects
         ));
       return memberExists(orgId) && mActSch(m, schoolId) && (
-        mIsAdmin(m) || (m.role != 'TEACHER' && hasModuleEditPerm) || isAssignedTeacher ||
+        mIsOwner(m) || (m.role != 'TEACHER' && hasModuleEditPerm) || isAssignedTeacher ||
         (hasModuleEditPerm && !hasScope && m.assignedClassSubjects.size() == 0)
       );
     }
 
     function canReadBirthdaysForSchool(orgId, schoolId) {
       let m = memberData(orgId);
-      return memberExists(orgId) && mActSch(m, schoolId) && (mIsAdmin(m) || mView(m, 'students') || mView(m, 'studentRegister') || mView(m, 'teachers'));
+      return memberExists(orgId) && mActSch(m, schoolId) && (mIsOwner(m) || mView(m, 'students') || mView(m, 'studentRegister') || mView(m, 'teachers'));
     }
 
     function canManageBirthdayConfigForSchool(orgId, schoolId) {
       let m = memberData(orgId);
-      return memberExists(orgId) && mActSch(m, schoolId) && (mIsAdmin(m) || mEdit(m, 'students') || mEdit(m, 'studentRegister') || mEdit(m, 'teachers') || mEdit(m, 'settings'));
+      return memberExists(orgId) && mActSch(m, schoolId) && (mIsOwner(m) || mEdit(m, 'students') || mEdit(m, 'studentRegister') || mEdit(m, 'teachers') || mEdit(m, 'settings'));
     }
 
     function isValidClassDiaryEntry(data) {
@@ -1327,49 +1328,49 @@ service cloud.firestore {
 
     function canReadStudentRemarkForClass(orgId, schoolId, className, section) {
       let m = memberData(orgId);
-      return memberExists(orgId) && mActSch(m, schoolId) && (mIsAdmin(m) || mView(m, 'studentRemarks') || isClassTeacherOfSection(orgId, schoolId, className, section));
+      return memberExists(orgId) && mActSch(m, schoolId) && (mIsOwner(m) || mView(m, 'studentRemarks') || isClassTeacherOfSection(orgId, schoolId, className, section));
     }
 
     function canWriteStudentRemarkForClass(orgId, schoolId, className, section) {
       let m = memberData(orgId);
       let notViewOnly = !('studentRemarks' in m.permissions) || m.permissions.studentRemarks != 'view';
-      return memberExists(orgId) && mActSch(m, schoolId) && (mIsAdmin(m) || mEdit(m, 'studentRemarks') || (notViewOnly && isClassTeacherOfSection(orgId, schoolId, className, section)));
+      return memberExists(orgId) && mActSch(m, schoolId) && (mIsOwner(m) || mEdit(m, 'studentRemarks') || (notViewOnly && isClassTeacherOfSection(orgId, schoolId, className, section)));
     }
 
     function canReadAnyRemarksInSchool(orgId, schoolId) {
       let m = memberData(orgId);
-      return memberExists(orgId) && mActSch(m, schoolId) && (mIsAdmin(m) || mView(m, 'studentRemarks') || hasAnyClassTeacherSection(orgId));
+      return memberExists(orgId) && mActSch(m, schoolId) && (mIsOwner(m) || mView(m, 'studentRemarks') || hasAnyClassTeacherSection(orgId));
     }
 
     function canReadParentMeetingDoc(orgId, schoolId, className, section) {
-      return isOrgAdmin(orgId) || (className == 'ALL' ? canReadAnyRemarksInSchool(orgId, schoolId) : canReadStudentRemarkForClass(orgId, schoolId, className, section));
+      return isOrgOwner(orgId) || (className == 'ALL' ? canReadAnyRemarksInSchool(orgId, schoolId) : canReadStudentRemarkForClass(orgId, schoolId, className, section));
     }
 
     function canWriteParentMeetingDoc(orgId, schoolId, className, section) {
       let m = memberData(orgId);
       return className == 'ALL'
-        ? (memberExists(orgId) && mActSch(m, schoolId) && (mIsAdmin(m) || mEdit(m, 'studentRemarks')))
+        ? (memberExists(orgId) && mActSch(m, schoolId) && (mIsOwner(m) || mEdit(m, 'studentRemarks')))
         : canWriteStudentRemarkForClass(orgId, schoolId, className, section);
     }
 
     function canReadAuthorizedPickups(orgId, schoolId) {
       let m = memberData(orgId);
-      return memberExists(orgId) && mActSch(m, schoolId) && (mIsAdmin(m) || mView(m, 'studentRegister') || mView(m, 'students') || mView(m, 'gate'));
+      return memberExists(orgId) && mActSch(m, schoolId) && (mIsOwner(m) || mView(m, 'studentRegister') || mView(m, 'students') || mView(m, 'gate'));
     }
 
     function canWriteAuthorizedPickups(orgId, schoolId) {
       let m = memberData(orgId);
-      return memberExists(orgId) && mActSch(m, schoolId) && (mIsAdmin(m) || mEdit(m, 'studentRegister'));
+      return memberExists(orgId) && mActSch(m, schoolId) && (mIsOwner(m) || mEdit(m, 'studentRegister'));
     }
 
     function canReadGateForSchool(orgId, schoolId) {
       let m = memberData(orgId);
-      return memberExists(orgId) && mActSch(m, schoolId) && (mIsAdmin(m) || mView(m, 'gate'));
+      return memberExists(orgId) && mActSch(m, schoolId) && (mIsOwner(m) || mView(m, 'gate'));
     }
 
     function canWriteGateForSchool(orgId, schoolId) {
       let m = memberData(orgId);
-      return memberExists(orgId) && mActSch(m, schoolId) && (mIsAdmin(m) || mEdit(m, 'gate'));
+      return memberExists(orgId) && mActSch(m, schoolId) && (mIsOwner(m) || mEdit(m, 'gate'));
     }
 
     function isValidStudentRemarkCreate(data) {
@@ -1502,7 +1503,7 @@ service cloud.firestore {
       let m = memberData(orgId);
       let tp = teacherScopePath(orgId, request.auth.uid);
       return memberExists(orgId) && mActSch(m, schoolId) && (
-        mIsAdmin(m) ||
+        mIsOwner(m) ||
         mView(m, 'fees') || mView(m, 'reports') || mView(m, 'certificates') ||
         mView(m, 'exams') || mView(m, 'students') || mView(m, 'studentRegister') ||
         mView(m, 'settings') || mView(m, 'marks') || mView(m, 'salary') ||
@@ -1554,7 +1555,10 @@ service cloud.firestore {
               getAfter(orgPath(incoming().orgId)).data.ownerUid == request.auth.uid &&
               getAfter(orgPath(incoming().orgId)).data.code == code)
           : (existing().ownerUid == request.auth.uid && incoming().orgId == existing().orgId &&
-              sameCr() && diffOnly(['name', 'ownerUid']))
+              sameCr() && diffOnly(['name', 'ownerUid']) &&
+              (incoming().ownerUid == existing().ownerUid ||
+                (existsAfter(orgPath(existing().orgId)) &&
+                  getAfter(orgPath(existing().orgId)).data.ownerUid == incoming().ownerUid)))
       );
       allow delete: if isSignedIn() && isValidOrgCode(code) && existing().ownerUid == request.auth.uid;
     }
@@ -1575,7 +1579,7 @@ service cloud.firestore {
               getAfter(memberPath(orgId, request.auth.uid)).data.status == 'active')
           : (!incoming().diff(existing()).affectedKeys().hasAny(['subscription']) &&
               incoming().code == existing().code && sameCr() && (
-                ((isOrgAdmin(orgId) || hasModuleEdit(orgId, 'settings')) && incoming().ownerUid == existing().ownerUid &&
+                ((isOrgOwner(orgId) || hasModuleEdit(orgId, 'settings')) && incoming().ownerUid == existing().ownerUid &&
                   diffOnly(['name', 'contactMobile', 'contactEmail', 'settings', 'updatedAt'])) ||
                 (hasModuleEdit(orgId, 'sessionPromotion') && incoming().ownerUid == existing().ownerUid &&
                   diffOnly(['settings', 'updatedAt']) &&
@@ -1584,7 +1588,13 @@ service cloud.firestore {
                   incoming().settings.showClassRank == existing().settings.showClassRank &&
                   incoming().settings.lastBackupEpochMs == existing().settings.lastBackupEpochMs) ||
                 (existing().ownerUid == request.auth.uid && isOrgOwner(orgId) &&
-                  exists(memberPath(orgId, incoming().ownerUid)) && get(memberPath(orgId, incoming().ownerUid)).data.status == 'active' &&
+                  incoming().ownerUid != existing().ownerUid &&
+                  exists(memberPath(orgId, incoming().ownerUid)) &&
+                  get(memberPath(orgId, incoming().ownerUid)).data.status == 'active' &&
+                  getAfter(memberPath(orgId, incoming().ownerUid)).data.role == 'OWNER' &&
+                  getAfter(memberPath(orgId, request.auth.uid)).data.role == 'OTHER' &&
+                  existsAfter(/databases/$(database)/documents/orgCodes/$(existing().code)) &&
+                  getAfter(/databases/$(database)/documents/orgCodes/$(existing().code)).data.ownerUid == incoming().ownerUid &&
                   diffOnly(['ownerUid', 'updatedAt']))
               ))
       );
@@ -1598,8 +1608,8 @@ service cloud.firestore {
           !('adFreeUntil' in incoming()) && !('adsWatchedWindow' in incoming()) && (
             (request.auth.uid == memberUid && incoming().role == 'OWNER' && incoming().status == 'active' &&
               incoming().allSchools == true && existsAfter(orgPath(orgId)) && getAfter(orgPath(orgId)).data.ownerUid == request.auth.uid) ||
-            (hasModuleEdit(orgId, 'members') && incoming().role != 'OWNER' && incoming().status == 'active' &&
-              (incoming().role != 'ADMIN' || isOrgOwner(orgId)) &&
+            (hasModuleEdit(orgId, 'members') && incoming().role in ['OFFICE_OPERATOR', 'TEACHER', 'OTHER'] &&
+              incoming().status == 'active' &&
               salaryPrivilegeNoneOrOwner(orgId, incoming().permissions)) ||
             canInviteRedeemCreate(orgId, memberUid, incoming())
           );
@@ -1607,7 +1617,7 @@ service cloud.firestore {
         allow delete: if okId(memberUid) && (
           (existing().role == 'OWNER' && isOrgOwner(orgId) && !existsAfter(orgPath(orgId))) ||
           (request.auth.uid == memberUid && existing().role != 'OWNER') ||
-          (isOrgAdmin(orgId) && existing().role != 'OWNER')
+          (isOrgOwner(orgId) && existing().role != 'OWNER')
         );
       }
 
@@ -1636,26 +1646,26 @@ service cloud.firestore {
         allow list: if isSignedIn() && hasModuleView(orgId, 'members');
         allow create, update: if okId(inviteCode) && isValidInviteCode(incoming(), orgId, inviteCode) && (
           resource == null
-            ? (isOrgAdmin(orgId) && (incoming().presetRole != 'ADMIN' || isOrgOwner(orgId)) &&
+            ? (isOrgOwner(orgId) &&
                 salaryPrivilegeNoneOrOwner(orgId, incoming().permissions) &&
                 incoming().createdByUid == request.auth.uid && incoming().usedByUid == '' && incoming().expiresAt > request.time)
             : (existing().usedByUid == '' && existing().expiresAt > request.time &&
                 incoming().usedByUid == request.auth.uid && sameCr() &&
                 diffOnly(['usedByUid', 'usedAt']) && existsAfter(memberPath(orgId, request.auth.uid)))
         );
-        allow delete: if okId(inviteCode) && isOrgAdmin(orgId);
+        allow delete: if okId(inviteCode) && isOrgOwner(orgId);
       }
 
       match /savedRoles/{roleId} {
         allow get, list: if isSignedIn() && hasModuleView(orgId, 'members');
-        allow create, update: if okId(roleId) && isOrgAdmin(orgId) && isValidSavedRole(incoming()) &&
+        allow create, update: if okId(roleId) && isOrgOwner(orgId) && isValidSavedRole(incoming()) &&
           incoming().updatedByUid == request.auth.uid && salaryPrivilegeNoneOrOwner(orgId, incoming().permissions) &&
           (resource == null ? incoming().createdByUid == request.auth.uid : (incoming().createdByUid == existing().createdByUid && sameCr()));
-        allow delete: if okId(roleId) && (isOrgAdmin(orgId) || isOrgTeardown(orgId));
+        allow delete: if okId(roleId) && (isOrgOwner(orgId) || isOrgTeardown(orgId));
       }
 
       match /auditLog/{entryId} {
-        allow get, list: if isSignedIn() && isOrgAdmin(orgId);
+        allow get, list: if isSignedIn() && isOrgOwner(orgId);
         allow create: if okId(entryId) && isValidAuditEntry(incoming()) &&
           (isActiveMember(orgId) || (existsAfter(orgPath(orgId)) && getAfter(orgPath(orgId)).data.ownerUid == request.auth.uid));
         allow update: if false;
@@ -1672,13 +1682,13 @@ service cloud.firestore {
 
       match /schools/{schoolId} {
         allow get: if okId(schoolId) && canAccessSchool(orgId, schoolId);
-        allow list: if isSignedIn() && (isOrgAdmin(orgId) || (isActiveMember(orgId) && memberData(orgId).allSchools == true));
+        allow list: if isSignedIn() && (isOrgOwner(orgId) || (isActiveMember(orgId) && memberData(orgId).allSchools == true));
         allow create, update: if okId(schoolId) && isValidSchool(incoming(), schoolId) && (
           resource == null
             ? ((existsAfter(orgPath(orgId)) && getAfter(orgPath(orgId)).data.ownerUid == request.auth.uid) || hasModuleEdit(orgId, 'settings'))
             : (incoming().schoolKey == existing().schoolKey && sameCr() &&
                 canAccessSchool(orgId, schoolId) && (
-                  (isOrgAdmin(orgId) && diffOnly(['classGroups', 'classes', 'renameAliases', 'updatedAt'])) ||
+                  (isOrgOwner(orgId) && diffOnly(['classGroups', 'classes', 'renameAliases', 'updatedAt'])) ||
                   (hasModuleEdit(orgId, 'settings') && diffOnly([
                     'name', 'address', 'mobile', 'email', 'logoBase64', 'active', 'classGroups', 'classes',
                     'printClassTeacherNameOnReports', 'checkReportCardsReadyBeforeBatch', 'openExamsForTeachers',
@@ -1687,7 +1697,7 @@ service cloud.firestore {
                   (hasModuleEdit(orgId, 'teachers') && diffOnly(['classTeacherNamesBySection', 'updatedAt']))
                 ))
         );
-        allow delete: if okId(schoolId) && isOrgAdmin(orgId);
+        allow delete: if okId(schoolId) && isOrgOwner(orgId);
 
         match /students/{studentId} {
           allow get, list: if isSignedIn() && canReadStudents(orgId, schoolId);
@@ -1867,7 +1877,7 @@ service cloud.firestore {
         );
         allow create, update: if okId(calId) && isValidSchoolCalendar(incoming()) && canEditSchoolCalendar(orgId, incoming().schoolId) &&
           (resource == null || sameSchSesCr());
-        allow delete: if okId(calId) && isOrgAdmin(orgId);
+        allow delete: if okId(calId) && isOrgOwner(orgId);
       }
 
       match /studentAttendance/{attId} {
@@ -1889,7 +1899,7 @@ service cloud.firestore {
                 'updatedByUid', 'updatedByName', 'clientEditedAtMs', 'updatedAt'
               ]))
           );
-        allow delete: if okId(attId) && isOrgAdmin(orgId);
+        allow delete: if okId(attId) && isOrgOwner(orgId);
       }
 
       match /studentAttendanceEditLogs/{logId} {
@@ -1902,7 +1912,7 @@ service cloud.firestore {
           (canAccessSchool(orgId, resource.data.schoolId) && isClassTeacherOfSection(orgId, resource.data.schoolId, resource.data.className, resource.data.section))
         );
         allow create: if okId(logId) && isValidStudentAttendanceEditLog(incoming()) && (
-          isOrgAdmin(orgId) || (canAccessSchool(orgId, incoming().schoolId) && (
+          isOrgOwner(orgId) || (canAccessSchool(orgId, incoming().schoolId) && (
             hasModuleEdit(orgId, 'attendance') || isClassTeacherOfSection(orgId, incoming().schoolId, incoming().className, incoming().section)
           ))
         );
@@ -1918,7 +1928,7 @@ service cloud.firestore {
             : (sameSchSesCr() && (hasModuleEdit(orgId, 'fees') || (hasModuleEdit(orgId, 'stock') &&
                 diffOnly(['optionalCatalogue', 'updatedByUid', 'updatedByName', 'clientEditedAtMs', 'updatedAt']))))
         );
-        allow delete: if okId(structureId) && isOrgAdmin(orgId);
+        allow delete: if okId(structureId) && isOrgOwner(orgId);
       }
 
       match /studentFeeOverrides/{overrideId} {
@@ -1941,7 +1951,7 @@ service cloud.firestore {
         allow get, list: if isSignedIn() && hasModuleView(orgId, 'fees');
         allow create, update: if okId(logId) && isValidFeeMessageSentLog(incoming()) && canModSchoolWrite(orgId, 'fees', incoming().schoolId) &&
           (resource == null || (sameSchSesCr() && sameStu()));
-        allow delete: if okId(logId) && isOrgAdmin(orgId);
+        allow delete: if okId(logId) && isOrgOwner(orgId);
       }
 
       match /schoolNotices/{noticeId} {
@@ -1962,8 +1972,8 @@ service cloud.firestore {
         allow get, list: if isSignedIn() && hasModuleView(orgId, 'cashBook');
         allow create, update: if okId(settingId) && isValidCashBookSettings(incoming()) && canModSchoolWrite(orgId, 'cashBook', incoming().schoolId) && (
           resource == null
-            ? (isOrgAdmin(orgId) || incoming().expenseApprovalLimitRs == 5000)
-            : (sameSchCr() && (isOrgAdmin(orgId) || incoming().expenseApprovalLimitRs == existing().expenseApprovalLimitRs))
+            ? (isOrgOwner(orgId) || incoming().expenseApprovalLimitRs == 5000)
+            : (sameSchCr() && (isOrgOwner(orgId) || incoming().expenseApprovalLimitRs == existing().expenseApprovalLimitRs))
         );
         allow delete: if isOrgTeardown(orgId);
       }
@@ -2008,7 +2018,7 @@ service cloud.firestore {
             ? (incoming().createdByUid == request.auth.uid)
             : (sameSchCr() && incoming().createdByUid == existing().createdByUid)
         );
-        allow delete: if okId(enquiryId) && isOrgAdmin(orgId);
+        allow delete: if okId(enquiryId) && isOrgOwner(orgId);
       }
 
       match /examSchedules/{examId} {
@@ -2115,7 +2125,7 @@ service cloud.firestore {
       match /schoolClassOrders/{schoolId} {
         allow get, list: if isSignedIn() && hasModuleView(orgId, 'sessionPromotion');
         allow create, update: if okId(schoolId) && isValidSchoolClassOrder(incoming(), schoolId) && canModSchoolWrite(orgId, 'sessionPromotion', schoolId);
-        allow delete: if okId(schoolId) && isOrgAdmin(orgId);
+        allow delete: if okId(schoolId) && isOrgOwner(orgId);
       }
 
       match /sessionTransitions/{transitionId} {
@@ -2139,10 +2149,10 @@ service cloud.firestore {
       }
 
       match /{col}/{logId} {
-        allow get, list: if col in ['bulkImportLogs', 'backupExportLogs'] && isSignedIn() && isOrgAdmin(orgId);
-        allow create: if col in ['bulkImportLogs', 'backupExportLogs'] && okId(logId) && isOrgAdmin(orgId) && (
+        allow get, list: if col in ['bulkImportLogs', 'backupExportLogs'] && isSignedIn() && isOrgOwner(orgId);
+        allow create: if col in ['bulkImportLogs', 'backupExportLogs'] && okId(logId) && isOrgOwner(orgId) && (
           (col == 'bulkImportLogs' && isValidBulkImportLog(incoming())) ||
-          (col == 'backupExportLogs' && isValidBackupExportLog(incoming()) && (incoming().includedSalaryCsv == false || isOrgOwner(orgId)))
+          (col == 'backupExportLogs' && isValidBackupExportLog(incoming()))
         );
         allow update: if col in ['bulkImportLogs', 'backupExportLogs'] && false;
         allow delete: if col in ['bulkImportLogs', 'backupExportLogs'] && okId(logId) && isOrgOwner(orgId);
@@ -2159,12 +2169,12 @@ service cloud.firestore {
                 incoming().section == existing().section && incoming().subjectName == existing().subjectName &&
                 incoming().authorUid == existing().authorUid && incoming().authorName == existing().authorName &&
                 incoming().createdAtMs == existing().createdAtMs && incoming().editHistory.size() >= existing().editHistory.size() && (
-                  isOrgAdmin(orgId) || (existing().authorUid == request.auth.uid &&
+                  isOrgOwner(orgId) || (existing().authorUid == request.auth.uid &&
                     canWriteClassDiaryEntry(orgId, existing().schoolId, existing().className, existing().section, existing().subjectName))
                 ))
         );
         allow delete: if okId(entryId) && (
-          isOrgAdmin(orgId) || (existing().authorUid == request.auth.uid &&
+          isOrgOwner(orgId) || (existing().authorUid == request.auth.uid &&
             canWriteClassDiaryEntry(orgId, existing().schoolId, existing().className, existing().section, existing().subjectName))
         );
       }
@@ -2211,7 +2221,7 @@ service cloud.firestore {
       match /studentRemarkCategories/{schoolId} {
         allow get, list: if isSignedIn() && canReadAnyRemarksInSchool(orgId, schoolId);
         allow create, update: if okId(schoolId) && isValidSchoolRemarkCategoryConfig(incoming(), schoolId) &&
-          isOrgAdmin(orgId) && canAccessSchool(orgId, schoolId);
+          isOrgOwner(orgId) && canAccessSchool(orgId, schoolId);
         allow delete: if isOrgTeardown(orgId);
       }
 
@@ -2225,7 +2235,7 @@ service cloud.firestore {
                   incoming().className == existing().className && incoming().section == existing().section &&
                   incoming().createdByUid == existing().createdByUid)
           );
-        allow delete: if okId(meetingId) && isOrgAdmin(orgId) && canAccessSchool(orgId, existing().schoolId);
+        allow delete: if okId(meetingId) && isOrgOwner(orgId) && canAccessSchool(orgId, existing().schoolId);
       }
 
       match /studentAuthorizedPickups/{pickupId} {
@@ -2255,8 +2265,8 @@ service cloud.firestore {
 
       match /schoolSignatures/{sigId} {
         allow get, list: if isSignedIn() && canReadSignaturesForSchool(orgId, resource.data.schoolId);
-        allow create: if okId(sigId) && isOrgAdmin(orgId) && isValidSchoolSignatureCreate(incoming());
-        allow update: if okId(sigId) && isOrgAdmin(orgId) && diffOnly(['active']) &&
+        allow create: if okId(sigId) && isOrgOwner(orgId) && isValidSchoolSignatureCreate(incoming());
+        allow update: if okId(sigId) && isOrgOwner(orgId) && diffOnly(['active']) &&
           existing().active == true && incoming().active == false;
         allow delete: if isOrgTeardown(orgId);
       }
@@ -2264,7 +2274,7 @@ service cloud.firestore {
       match /schoolSignaturePrintConfigs/{schoolId} {
         allow get: if isSignedIn() && canReadSignaturesForSchool(orgId, schoolId);
         allow list: if isSignedIn() && canReadSignaturesForSchool(orgId, resource.data.schoolId);
-        allow create, update: if okId(schoolId) && isOrgAdmin(orgId) && isValidSignaturePrintConfig(incoming(), schoolId);
+        allow create, update: if okId(schoolId) && isOrgOwner(orgId) && isValidSignaturePrintConfig(incoming(), schoolId);
         allow delete: if isOrgTeardown(orgId);
       }
     }

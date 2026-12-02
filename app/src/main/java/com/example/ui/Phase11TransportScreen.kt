@@ -245,8 +245,8 @@ fun Phase11TransportScreen(
                     title = p10Label(isHindi, "ट्रांसपोर्ट अनुमति आवश्यक", "Transport Access Needed"),
                     message = p10Label(
                         isHindi,
-                        "आपको ट्रांसपोर्ट मॉड्यूल की अनुमति नहीं है। एडमिन से Transport अनुमति लें।",
-                        "You do not have access to the Transport module. Ask your Admin for Transport access."
+                        "आपको ट्रांसपोर्ट मॉड्यूल की अनुमति नहीं है। स्कूल स्वामी (Owner) से Transport अनुमति लें।",
+                        "You do not have access to the Transport module. Ask your school Owner for Transport access."
                     ),
                     icon = Icons.Default.Lock,
                     actionLabel = p10Label(isHindi, "वापस", "Go Back"),

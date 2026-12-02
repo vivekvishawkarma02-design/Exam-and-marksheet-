@@ -142,7 +142,7 @@ fun SafeRenameAliasDialog(
                         modifier = Modifier.size(18.dp)
                     )
                     Text(
-                        text = "Owner or Admin permission required to rename $entityLabel.",
+                        text = "Owner permission required to rename $entityLabel.",
                         style = MaterialTheme.typography.bodySmall,
                         color = MaterialTheme.colorScheme.onErrorContainer
                     )
@@ -268,7 +268,7 @@ fun SectionRenamePickerDialog(
                 modifier = Modifier.fillMaxWidth()
             ) {
                 Text(
-                    text = "Owner or Admin permission required.",
+                    text = "Owner permission required.",
                     style = MaterialTheme.typography.bodySmall,
                     color = MaterialTheme.colorScheme.onErrorContainer,
                     modifier = Modifier.padding(10.dp)
@@ -554,7 +554,7 @@ fun PropagationOfferAndRunDialog(
                     modifier = Modifier.fillMaxWidth()
                 ) {
                     Text(
-                        text = "Only Owner or Admin can propagate renames.",
+                        text = "Only the Owner can propagate renames.",
                         style = MaterialTheme.typography.bodySmall,
                         color = MaterialTheme.colorScheme.onErrorContainer,
                         modifier = Modifier.padding(10.dp)
@@ -728,7 +728,7 @@ fun EntitySafeDeleteDialog(
                 ) {
                     Icon(Icons.Default.Lock, contentDescription = null, tint = MaterialTheme.colorScheme.error, modifier = Modifier.size(18.dp))
                     Text(
-                        text = "Only Owner or Admin can archive or delete records.",
+                        text = "Only the Owner can archive or delete records.",
                         style = MaterialTheme.typography.bodySmall,
                         color = MaterialTheme.colorScheme.onErrorContainer
                     )

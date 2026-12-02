@@ -106,7 +106,7 @@ class SignatureRepository(
         docs: List<DocumentSnapshot>,
         member: MemberAccessProfile
     ): List<DocumentSnapshot> {
-        if (OrgAccessEvaluator.isAdmin(member) || member.allSchools) return docs
+        if (OrgAccessEvaluator.isOwner(member) || member.allSchools) return docs
         val allowed = member.allowedSchoolIds.toSet()
         return docs.filter { doc ->
             val schoolId = doc.getString("schoolId").orEmpty().ifBlank { doc.id }
@@ -119,7 +119,7 @@ class SignatureRepository(
         teacherScope: TeacherAccessScope?
     ): Boolean {
         if (member == null || !OrgAccessEvaluator.isActive(member)) return false
-        return OrgAccessEvaluator.isAdmin(member) ||
+        return OrgAccessEvaluator.isOwner(member) ||
             OrgAccessEvaluator.canViewModule(member, AppModule.FEES) ||
             OrgAccessEvaluator.canViewModule(member, AppModule.REPORTS) ||
             OrgAccessEvaluator.canViewModule(member, AppModule.CERTIFICATES) ||
@@ -260,8 +260,8 @@ class SignatureRepository(
     ): Result<SchoolSignatureVersion> {
         return try {
             val uid = requireUid()
-            if (!OrgAccessEvaluator.isAdmin(actor) || !OrgAccessEvaluator.canAccessSchool(actor, schoolId)) {
-                return Result.failure(IllegalAccessException("Only Owner and Admin can upload or replace signatures and seals."))
+            if (!OrgAccessEvaluator.isOwner(actor) || !OrgAccessEvaluator.canAccessSchool(actor, schoolId)) {
+                return Result.failure(IllegalAccessException("Only the Owner can upload or replace signatures and seals."))
             }
             val cleanSchoolId = schoolId.trim()
             val cleanTeacherId = if (slot == SignatureSlot.CLASS_TEACHER) teacherId.trim() else ""
@@ -343,7 +343,7 @@ class SignatureRepository(
                 auditRef,
                 mapOf(
                     "actorUid" to uid,
-                    "actorName" to actorName.trim().ifBlank { "Admin" }.take(120),
+                    "actorName" to actorName.trim().ifBlank { "Owner" }.take(120),
                     "action" to actionType,
                     "targetType" to "schoolSignature",
                     "targetId" to newDocId,
@@ -375,8 +375,8 @@ class SignatureRepository(
     ): Result<Unit> {
         return try {
             val uid = requireUid()
-            if (!OrgAccessEvaluator.isAdmin(actor) || !OrgAccessEvaluator.canAccessSchool(actor, version.schoolId)) {
-                return Result.failure(IllegalAccessException("Only Owner and Admin can deactivate signatures and seals."))
+            if (!OrgAccessEvaluator.isOwner(actor) || !OrgAccessEvaluator.canAccessSchool(actor, version.schoolId)) {
+                return Result.failure(IllegalAccessException("Only the Owner can deactivate signatures and seals."))
             }
             if (!version.active) {
                 return Result.success(Unit)
@@ -393,7 +393,7 @@ class SignatureRepository(
                 auditRef,
                 mapOf(
                     "actorUid" to uid,
-                    "actorName" to actorName.trim().ifBlank { "Admin" }.take(120),
+                    "actorName" to actorName.trim().ifBlank { "Owner" }.take(120),
                     "action" to "SIGNATURE_DEACTIVATED",
                     "targetType" to "schoolSignature",
                     "targetId" to version.id,
@@ -424,8 +424,8 @@ class SignatureRepository(
     ): Result<SchoolSignaturePrintConfig> {
         return try {
             val uid = requireUid()
-            if (!OrgAccessEvaluator.isAdmin(actor) || !OrgAccessEvaluator.canAccessSchool(actor, config.schoolId)) {
-                return Result.failure(IllegalAccessException("Only Owner and Admin can modify signature print rules."))
+            if (!OrgAccessEvaluator.isOwner(actor) || !OrgAccessEvaluator.canAccessSchool(actor, config.schoolId)) {
+                return Result.failure(IllegalAccessException("Only the Owner can modify signature print rules."))
             }
             val nowMs = System.currentTimeMillis()
             val shortRand = UUID.randomUUID().toString().replace("-", "").take(8)
@@ -450,7 +450,7 @@ class SignatureRepository(
                 auditRef,
                 mapOf(
                     "actorUid" to uid,
-                    "actorName" to actorName.trim().ifBlank { "Admin" }.take(120),
+                    "actorName" to actorName.trim().ifBlank { "Owner" }.take(120),
                     "action" to "SIGNATURE_PRINT_RULES_UPDATED",
                     "targetType" to "schoolSignaturePrintConfig",
                     "targetId" to config.schoolId,

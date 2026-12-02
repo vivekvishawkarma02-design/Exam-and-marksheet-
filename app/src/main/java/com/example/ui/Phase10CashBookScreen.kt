@@ -151,7 +151,7 @@ fun Phase10CashBookScreen(
 
     val activeAdmins = remember(uiState.orgMembers) {
         uiState.orgMembers.filter {
-            it.memberStatus == MemberStatus.ACTIVE && (it.orgRole == OrgRole.OWNER || it.orgRole == OrgRole.ADMIN)
+            it.memberStatus == MemberStatus.ACTIVE && it.orgRole == OrgRole.OWNER
         }
     }
 
@@ -1114,7 +1114,7 @@ private fun CashBookEntryCard(
                     modifier = Modifier.size(14.dp)
                 )
                 Text(
-                    text = "${p10Label(isHindi, "एडमिन स्वीकृति", "Approved by Admin")}: ${entry.approvedByAdminName}" +
+                    text = "${p10Label(isHindi, "स्वामी स्वीकृति", "Approved by Owner")}: ${entry.approvedByAdminName}" +
                         if (entry.approvalNote.isNotBlank()) " (${entry.approvalNote})" else "",
                     style = MaterialTheme.typography.labelSmall,
                     color = colors.primaryAccent
@@ -1539,8 +1539,8 @@ private fun CashBookReportsAndSettingsTab(
                 onValueChange = { limitText = it.filter(Char::isDigit) },
                 label = p10Label(
                     isHindi,
-                    "बड़े खर्च की एडमिन स्वीकृति सीमा (₹) — केवल Admin बदल सकते हैं",
-                    "Large Expense Admin Approval Limit (₹) — Admin/Owner only"
+                    "बड़े खर्च की स्वामी स्वीकृति सीमा (₹) — केवल Owner बदल सकते हैं",
+                    "Large Expense Owner Approval Limit (₹) — Owner only"
                 ),
                 enabled = isAdmin,
                 keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number),
@@ -1832,8 +1832,8 @@ private fun CashBookAddEditEntryDialog(
                         Text(
                             text = p10Label(
                                 isHindi,
-                                "₹${settings.expenseApprovalLimitRs} से अधिक खर्च के लिए एडमिन स्वीकृति आवश्यक है।",
-                                "Expenses above ₹${settings.expenseApprovalLimitRs} require Admin approval."
+                                "₹${settings.expenseApprovalLimitRs} से अधिक खर्च के लिए स्वामी स्वीकृति आवश्यक है।",
+                                "Expenses above ₹${settings.expenseApprovalLimitRs} require Owner approval."
                             ),
                             style = MaterialTheme.typography.bodySmall,
                             fontWeight = FontWeight.Bold,

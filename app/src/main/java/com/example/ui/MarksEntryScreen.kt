@@ -359,7 +359,7 @@ fun MarksEntryScreen(
                                         .testTag("marks_exam_closed_banner")
                                 ) {
                                     Text(
-                                        text = "${selectedExam.label} is currently closed for teacher marks entry by the school admin (view-only).",
+                                        text = "${selectedExam.label} is currently closed for teacher marks entry by the school Owner (view-only).",
                                         style = MaterialTheme.typography.bodySmall,
                                         color = colors.textPrimary,
                                         modifier = Modifier.padding(horizontal = spacing.sm, vertical = spacing.xs)
@@ -436,7 +436,7 @@ fun MarksEntryScreen(
                         EmptyState(
                             icon = Icons.Default.Lock,
                             title = "No assigned subjects in ${uiState.activeSchool.name}",
-                            message = "You can only enter marks for class-section-subject combinations assigned to you in Teachers & Assignments. Ask your school admin to link your teacher profile and assign your subjects."
+                            message = "You can only enter marks for class-section-subject combinations assigned to you in Teachers & Assignments. Ask your school Owner to link your teacher profile and assign your subjects."
                         )
                     }
                 } else if (students.isEmpty()) {

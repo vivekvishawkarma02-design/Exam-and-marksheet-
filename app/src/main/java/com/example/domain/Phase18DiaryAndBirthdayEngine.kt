@@ -621,7 +621,7 @@ object Phase18AccessEvaluator {
         schoolId: String
     ): Boolean {
         if (!OrgAccessEvaluator.canAccessSchool(member, schoolId)) return false
-        if (OrgAccessEvaluator.isAdmin(member)) return true
+        if (OrgAccessEvaluator.isOwner(member)) return true
         if (OrgAccessEvaluator.canViewModule(member, AppModule.CLASS_DIARY)) return true
         return hasTeacherDiaryAssignmentInSchool(member, teacherScope, schoolId)
     }
@@ -643,7 +643,7 @@ object Phase18AccessEvaluator {
     ): Boolean {
         if (!canViewClassDiary(member, teacherScope, schoolId)) return false
         val m = member ?: return false
-        if (OrgAccessEvaluator.isAdmin(m)) return true
+        if (OrgAccessEvaluator.isOwner(m)) return true
         if (m.role != OrgRole.TEACHER && OrgAccessEvaluator.canViewModule(m, AppModule.CLASS_DIARY)) return true
         if (isClassTeacherOfSection(teacherScope, schoolId, className, section)) return true
         val sec = section.trim().ifBlank { "A" }
@@ -679,7 +679,7 @@ object Phase18AccessEvaluator {
     ): Boolean {
         if (!OrgAccessEvaluator.canAccessSchool(member, schoolId)) return false
         val m = member ?: return false
-        if (OrgAccessEvaluator.isAdmin(m)) return true
+        if (OrgAccessEvaluator.isOwner(m)) return true
         if (m.role != OrgRole.TEACHER && OrgAccessEvaluator.canEditModule(m, AppModule.CLASS_DIARY)) return true
         if (isClassTeacherOfSection(teacherScope, schoolId, className, section)) return true
         if (isSubjectTeacherOf(m, teacherScope, schoolId, className, section, subjectName)) return true
@@ -698,7 +698,7 @@ object Phase18AccessEvaluator {
     ): Boolean {
         if (!OrgAccessEvaluator.canAccessSchool(member, entry.schoolId)) return false
         val m = member ?: return false
-        if (OrgAccessEvaluator.isAdmin(m)) return true
+        if (OrgAccessEvaluator.isOwner(m)) return true
         if (m.uid.isBlank() || entry.authorUid != m.uid) return false
         return canWriteDiaryEntryFor(
             member = m,
@@ -714,7 +714,7 @@ object Phase18AccessEvaluator {
      * "Diary not written today" list is exclusively for Owner and Admins.
      */
     fun canViewDiaryNotWrittenTodayList(member: MemberAccessProfile?): Boolean =
-        OrgAccessEvaluator.isAdmin(member)
+        OrgAccessEvaluator.isOwner(member)
 
     /**
      * "Birthdays use the Student Register and teacher data, and are visible to anyone with access to those."
@@ -725,7 +725,7 @@ object Phase18AccessEvaluator {
         schoolId: String
     ): Boolean {
         if (!OrgAccessEvaluator.canAccessSchool(member, schoolId)) return false
-        if (OrgAccessEvaluator.isAdmin(member)) return true
+        if (OrgAccessEvaluator.isOwner(member)) return true
         if (OrgAccessEvaluator.canViewModule(member, AppModule.STUDENTS)) return true
         if (OrgAccessEvaluator.canViewModule(member, AppModule.STUDENT_REGISTER)) return true
         val prefix = "${schoolId.trim()}|"
@@ -737,7 +737,7 @@ object Phase18AccessEvaluator {
         schoolId: String
     ): Boolean {
         if (!OrgAccessEvaluator.canAccessSchool(member, schoolId)) return false
-        if (OrgAccessEvaluator.isAdmin(member)) return true
+        if (OrgAccessEvaluator.isOwner(member)) return true
         return OrgAccessEvaluator.canViewModule(member, AppModule.TEACHERS)
     }
 
@@ -753,7 +753,7 @@ object Phase18AccessEvaluator {
         schoolId: String
     ): Boolean {
         if (!OrgAccessEvaluator.canAccessSchool(member, schoolId)) return false
-        if (OrgAccessEvaluator.isAdmin(member)) return true
+        if (OrgAccessEvaluator.isOwner(member)) return true
         return OrgAccessEvaluator.canEditModule(member, AppModule.SETTINGS) ||
             OrgAccessEvaluator.canEditModule(member, AppModule.STUDENT_REGISTER) ||
             OrgAccessEvaluator.canEditModule(member, AppModule.STUDENTS)
@@ -962,7 +962,7 @@ object Phase18DiaryAndBirthdayEngine {
         nowMs: Long = System.currentTimeMillis()
     ): Result<Pair<ClassDiaryEntry, ClassDiaryHistoryRecord>> {
         if (!Phase18AccessEvaluator.canEditOrDeleteDiaryEntry(actor, teacherScope, existing)) {
-            return Result.failure(IllegalAccessException("Only the original author (${existing.authorName}) or an Admin can edit this diary entry."))
+            return Result.failure(IllegalAccessException("Only the original author (${existing.authorName}) or the Owner can edit this diary entry."))
         }
         val cleanClasswork = newClasswork.trim()
         val cleanHomework = newHomework.trim()
@@ -1026,9 +1026,9 @@ object Phase18DiaryAndBirthdayEngine {
         nowMs: Long = System.currentTimeMillis()
     ): Result<ClassDiaryHistoryRecord> {
         if (!Phase18AccessEvaluator.canEditOrDeleteDiaryEntry(actor, teacherScope, existing)) {
-            return Result.failure(IllegalAccessException("Only the original author (${existing.authorName}) or an Admin can delete this diary entry."))
+            return Result.failure(IllegalAccessException("Only the original author (${existing.authorName}) or the Owner can delete this diary entry."))
         }
-        val cleanActorName = actorName.trim().ifBlank { "Admin" }
+        val cleanActorName = actorName.trim().ifBlank { "Owner" }
         val historyRecord = ClassDiaryHistoryRecord(
             id = "${existing.id}_hist_delete_$nowMs",
             schoolId = existing.schoolId,

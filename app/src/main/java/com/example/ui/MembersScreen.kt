@@ -71,7 +71,9 @@ import com.example.data.cloud.CloudJoinRequest
 import com.example.data.cloud.CloudMember
 import com.example.domain.AccessLevel
 import com.example.domain.AppModule
+import com.example.domain.MemberAccessProfile
 import com.example.domain.MemberPermissions
+import com.example.domain.MemberStatus
 import com.example.domain.OrgAccessEvaluator
 import com.example.domain.OrgRole
 import com.example.ui.designsystem.AdaptiveLabel
@@ -86,6 +88,7 @@ import com.example.ui.designsystem.GlassDialog
 import com.example.ui.designsystem.GlassIntensity
 import com.example.ui.designsystem.GlassScrollableTabStrip
 import com.example.ui.designsystem.GlassSurface
+import com.example.ui.designsystem.GlassTextField
 import com.example.ui.theme.AbsentAmber
 import com.example.ui.theme.AbsentAmberContainer
 import com.example.ui.theme.AppTheme
@@ -527,14 +530,14 @@ fun MembersScreen(
         )
     }
 
-    // Dialog: Confirm Transfer Ownership
+    // Dialog: Confirm Transfer Ownership (with typed school code)
     transferTarget?.let { target ->
-        ConfirmDangerDialog(
-            title = "Transfer Ownership to ${target.name}?",
-            message = "${target.name} will become the sole Owner of '${uiState.activeOrg?.name.orEmpty()}' and you will become an Admin. Only the new Owner will be able to delete the organisation or transfer ownership again.",
-            confirmLabel = "Transfer Ownership",
-            onConfirm = {
-                viewModel.transferOwnership(target) {
+        TransferOwnershipDialog(
+            orgName = uiState.activeOrg?.name.orEmpty(),
+            orgCode = uiState.activeOrg?.code.orEmpty(),
+            targetMember = target,
+            onConfirmTransfer = { typedCode ->
+                viewModel.transferOwnership(target, typedCode) {
                     transferTarget = null
                 }
             },
@@ -566,7 +569,7 @@ private fun MemberCard(
         lastActiveMs > 0L -> "Last active ${SimpleDateFormat("dd MMM, hh:mm a", Locale.US).format(Date(lastActiveMs))}"
         else -> "Joined recently"
     }
-    val schoolsLabel = if (member.orgRole == OrgRole.OWNER || member.orgRole == OrgRole.ADMIN || member.allSchools) {
+    val schoolsLabel = if (member.orgRole == OrgRole.OWNER || member.allSchools) {
         "All schools"
     } else if (member.schools.isEmpty()) {
         "No schools assigned"
@@ -960,9 +963,7 @@ private fun CreateInviteDialog(
         }
     }
     var hours by remember { mutableIntStateOf(48) }
-    val assignableRoles = remember(actorIsOwner) {
-        if (actorIsOwner) OrgRole.assignablePresets else OrgRole.assignablePresets.filterNot { it == OrgRole.ADMIN }
-    }
+    val assignableRoles = remember { OrgRole.assignablePresets }
 
     GlassDialog(
         onDismissRequest = onDismiss,
@@ -971,7 +972,7 @@ private fun CreateInviteDialog(
         onConfirm = {
             onCreate(
                 role,
-                allSchools || role == OrgRole.ADMIN,
+                allSchools,
                 selectedSchools.toList(),
                 com.example.domain.SavedRoleValidator.sanitizePermissions(permissions, actorIsOwner),
                 hours
@@ -994,7 +995,6 @@ private fun CreateInviteDialog(
                         selectedSavedRoleId = ""
                         role = preset
                         permissions = MemberPermissions.presetFor(preset)
-                        if (preset == OrgRole.ADMIN) allSchools = true
                     }
                 )
             }
@@ -1042,13 +1042,12 @@ private fun CreateInviteDialog(
         ) {
             Text("All Schools", style = MaterialTheme.typography.titleSmall, color = colors.textPrimary)
             Switch(
-                checked = allSchools || role == OrgRole.ADMIN,
-                enabled = role != OrgRole.ADMIN,
+                checked = allSchools,
                 onCheckedChange = { allSchools = it }
             )
         }
 
-        if (!allSchools && role != OrgRole.ADMIN) {
+        if (!allSchools) {
             availableSchools.forEach { (docId, name) ->
                 val checked = docId in selectedSchools
                 Row(
@@ -1076,3 +1075,77 @@ private fun CreateInviteDialog(
         }
     }
 }
+
+@Composable
+fun TransferOwnershipDialog(
+    orgName: String,
+    orgCode: String,
+    targetMember: CloudMember,
+    onConfirmTransfer: (typedOrgCode: String) -> Unit,
+    onDismiss: () -> Unit
+) {
+    val colors = AppTheme.colors
+    var typedCode by remember { mutableStateOf("") }
+    val checklist = remember(orgCode, typedCode, targetMember.uid, targetMember.status) {
+        val ownerActor = MemberAccessProfile(
+            uid = "__current_owner__",
+            role = OrgRole.OWNER,
+            status = MemberStatus.ACTIVE,
+            allSchools = true,
+            allowedSchoolIds = emptyList(),
+            permissions = MemberPermissions.presetFor(OrgRole.OWNER)
+        )
+        OrgAccessEvaluator.validateOwnershipTransferConfirmation(
+            actor = ownerActor,
+            target = targetMember.toAccessProfile(),
+            typedCode = typedCode,
+            expectedOrgCode = orgCode
+        )
+    }
+
+    GlassDialog(
+        onDismissRequest = onDismiss,
+        title = "Transfer Ownership to ${targetMember.name.ifBlank { targetMember.email }}?",
+        confirmLabel = "Transfer Ownership",
+        onConfirm = {
+            if (checklist.canConfirmTransfer) {
+                onConfirmTransfer(typedCode)
+            }
+        },
+        confirmEnabled = checklist.canConfirmTransfer,
+        dismissLabel = "Cancel",
+        onDismiss = onDismiss,
+        confirmTestTag = "transfer_ownership_confirm_button"
+    ) {
+        Text(
+            text = "${targetMember.name.ifBlank { targetMember.email }} will become the sole Owner of '$orgName' with full control over members, roles, signatures, settings, backups, and deleting the organisation.",
+            style = MaterialTheme.typography.bodyMedium,
+            color = colors.textPrimary,
+            modifier = Modifier.testTag("transfer_ownership_summary_new_owner")
+        )
+        Text(
+            text = "Your account will be changed to '${OrgAccessEvaluator.FORMER_OWNER_CUSTOM_ROLE_NAME}' (standard staff role without Owner management powers). Only the new Owner will be able to change your permissions or transfer ownership back.",
+            style = MaterialTheme.typography.bodySmall,
+            color = FailRed,
+            modifier = Modifier.testTag("transfer_ownership_summary_former_owner")
+        )
+        Text(
+            text = "To confirm, type the exact school code: ${checklist.expectedOrgCode}",
+            style = MaterialTheme.typography.labelLarge,
+            color = colors.primaryAccent,
+            fontWeight = FontWeight.SemiBold
+        )
+        GlassTextField(
+            value = typedCode,
+            onValueChange = { typedCode = it },
+            label = "Type School Code (${checklist.expectedOrgCode})",
+            placeholder = checklist.expectedOrgCode,
+            singleLine = true,
+            modifier = Modifier
+                .fillMaxWidth()
+                .testTag("transfer_ownership_code_input")
+        )
+    }
+}
+
+

@@ -60,7 +60,7 @@ fun SchoolViewModel.saveClassOrderForActiveSchool(
         onResult(false, "Permission denied")
         return
     }
-    val actorName = state.currentMember?.name?.ifBlank { "Admin" } ?: "Admin"
+    val actorName = state.currentMember?.name?.ifBlank { "Owner" } ?: "Owner"
     val res = phase14Repo.saveSchoolClassOrder(
         orgId = orgId,
         schoolId = schoolDocId,
@@ -162,7 +162,7 @@ fun SchoolViewModel.applyNewSessionAndPromotion(
     }
 
     val actorUid = currentUserId
-    val actorName = state.currentMember?.name?.ifBlank { "Admin" } ?: "Admin"
+    val actorName = state.currentMember?.name?.ifBlank { "Owner" } ?: "Owner"
     val nowMs = System.currentTimeMillis()
     val classIdByName = state.schoolClasses
         .filter { it.schoolId == state.activeSchool.id }
@@ -323,7 +323,7 @@ fun SchoolViewModel.rollbackIncompleteTransition(
         return
     }
     val currentSettings = state.activeOrg?.settings ?: CloudOrgSettings.fromEntity(state.settings)
-    val actorName = state.currentMember?.name?.ifBlank { "Admin" } ?: "Admin"
+    val actorName = state.currentMember?.name?.ifBlank { "Owner" } ?: "Owner"
     val res = phase14Repo.undoOrRollbackTransition(
         orgId = orgId,
         transition = transition,
@@ -386,7 +386,7 @@ fun SchoolViewModel.parseStudentImportFileUri(
 ) {
     val state = uiState.value
     if (!Phase14AccessEvaluator.canUseBulkStudentImport(state.accessProfile)) {
-        val err = SecurityException("Only the Owner or Admins can use Bulk Student Import.")
+        val err = SecurityException("Only the Owner can use Bulk Student Import.")
         emitMessage(err.message!!)
         onResult(Result.failure(err))
         return
@@ -428,7 +428,7 @@ fun SchoolViewModel.commitBulkStudentImportRows(
         return
     }
     if (!Phase14AccessEvaluator.canUseBulkStudentImport(state.accessProfile)) {
-        val err = SecurityException("Only the Owner or Admins can import students in bulk.")
+        val err = SecurityException("Only the Owner can import students in bulk.")
         emitMessage(err.message!!)
         onResult(Result.failure(err))
         return
@@ -437,7 +437,7 @@ fun SchoolViewModel.commitBulkStudentImportRows(
         .filter { it.schoolId == state.activeSchool.id }
         .associateBy { state.studentDocIdByLongId[it.id] ?: "stu_${it.id}" }
     val classDocIdByName = schoolRecord.classes.associate { it.name to it.id }
-    val actorName = state.currentMember?.name?.ifBlank { "Admin" } ?: "Admin"
+    val actorName = state.currentMember?.name?.ifBlank { "Owner" } ?: "Owner"
 
     val res = phase14Repo.commitBulkStudentImport(
         orgId = orgId,
@@ -483,7 +483,7 @@ fun SchoolViewModel.buildBackupExportZip(
 ) {
     val state = uiState.value
     if (!Phase14AccessEvaluator.canUseBackupExport(state.accessProfile)) {
-        val err = SecurityException("Only the Owner or Admins can export a data backup.")
+        val err = SecurityException("Only the Owner can export a data backup.")
         emitMessage(err.message!!)
         onResult(Result.failure(err))
         return
@@ -540,8 +540,8 @@ fun SchoolViewModel.buildBackupExportZip(
         }
         res.onSuccess { zipRes ->
             val currentSettings = state.activeOrg?.settings ?: CloudOrgSettings.fromEntity(state.settings)
-            val actorName = state.currentMember?.name?.ifBlank { "Admin" } ?: "Admin"
-            val actorRole = if (OrgAccessEvaluator.isOwner(state.accessProfile)) "OWNER" else "ADMIN"
+            val actorName = state.currentMember?.name?.ifBlank { "Owner" } ?: "Owner"
+            val actorRole = "OWNER"
             phase14Repo.recordBackupExport(
                 orgId = orgId,
                 scope = scope,

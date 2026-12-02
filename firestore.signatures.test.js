@@ -179,11 +179,9 @@ beforeEach(async () => {
   });
 });
 
-test("Task S1: OWNER and ADMIN can create, replace (append-only), deactivate, save print rules, and write auditLog", async () => {
+test("Task S1: Only OWNER can create, replace (append-only), deactivate, save print rules, and write auditLog", async () => {
   const ownerDb = testEnv.authenticatedContext(OWNER_UID).firestore();
-  const adminDb = testEnv.authenticatedContext(ADMIN_UID).firestore();
   const ownerOrg = ownerDb.doc(`organisations/${ORG_ID}`);
-  const adminOrg = adminDb.doc(`organisations/${ORG_ID}`);
 
   // 1. OWNER creates Principal v1 + auditLog
   await assertSucceeds(
@@ -204,27 +202,27 @@ test("Task S1: OWNER and ADMIN can create, replace (append-only), deactivate, sa
     })
   );
 
-  // 2. ADMIN creates School Seal + replaces Principal v1 (v1 active -> false, creates v2 active -> true)
+  // 2. OWNER creates School Seal + replaces Principal v1 (v1 active -> false, creates v2 active -> true)
   await assertSucceeds(
-    adminOrg.collection("schoolSignatures").doc("sig_seal_v1").set(
+    ownerOrg.collection("schoolSignatures").doc("sig_seal_v1").set(
       validSignaturePayload({
         slot: "SCHOOL_SEAL",
         label: "School Seal",
         widthPx: 480,
         heightPx: 480,
-        createdBy: ADMIN_UID,
+        createdBy: OWNER_UID,
       })
     )
   );
   await assertSucceeds(
-    adminOrg.collection("schoolSignatures").doc("sig_prin_v1").update({ active: false })
+    ownerOrg.collection("schoolSignatures").doc("sig_prin_v1").update({ active: false })
   );
   await assertSucceeds(
-    adminOrg.collection("schoolSignatures").doc("sig_prin_v2").set(
+    ownerOrg.collection("schoolSignatures").doc("sig_prin_v2").set(
       validSignaturePayload({
         label: "Principal (New)",
         effectiveFrom: "2026-05-01",
-        createdBy: ADMIN_UID,
+        createdBy: OWNER_UID,
       })
     )
   );
@@ -241,23 +239,23 @@ test("Task S1: OWNER and ADMIN can create, replace (append-only), deactivate, sa
     )
   );
 
-  // 4. Print config create & update by OWNER and ADMIN + auditLog
+  // 4. Print config create & update by OWNER + auditLog
   await assertSucceeds(
     ownerOrg.collection("schoolSignaturePrintConfigs").doc(SCHOOL_1).set(
       validPrintConfigPayload(OWNER_UID)
     )
   );
   await assertSucceeds(
-    adminOrg.collection("schoolSignaturePrintConfigs").doc(SCHOOL_1).set(
-      validPrintConfigPayload(ADMIN_UID, {
+    ownerOrg.collection("schoolSignaturePrintConfigs").doc(SCHOOL_1).set(
+      validPrintConfigPayload(OWNER_UID, {
         configJson: JSON.stringify({ TRANSFER_CERTIFICATE: { enabled: true, tcSealPosition: "RIGHT" } }),
       })
     )
   );
   await assertSucceeds(
-    adminOrg.collection("auditLog").doc("audit_sig_cfg_1").set({
-      actorUid: ADMIN_UID,
-      actorName: "Admin",
+    ownerOrg.collection("auditLog").doc("audit_sig_cfg_1").set({
+      actorUid: OWNER_UID,
+      actorName: "Owner",
       action: "SIGNATURE_PRINT_RULES_UPDATED",
       targetType: "schoolSignaturePrintConfig",
       targetId: SCHOOL_1,
@@ -268,7 +266,7 @@ test("Task S1: OWNER and ADMIN can create, replace (append-only), deactivate, sa
   );
 });
 
-test("Task S1: Teacher, Clerk, View-only, and Outsider are DENIED all writes; read restricted to members who can print", async () => {
+test("Task S1: Legacy ADMIN, Teacher, Clerk, View-only, and Outsider are DENIED all writes; read restricted to members who can print", async () => {
   const ownerOrg = testEnv.authenticatedContext(OWNER_UID).firestore().doc(`organisations/${ORG_ID}`);
   await assertSucceeds(
     ownerOrg.collection("schoolSignatures").doc("sig_prin_v1").set(validSignaturePayload({ createdBy: OWNER_UID }))
@@ -277,8 +275,8 @@ test("Task S1: Teacher, Clerk, View-only, and Outsider are DENIED all writes; re
     ownerOrg.collection("schoolSignaturePrintConfigs").doc(SCHOOL_1).set(validPrintConfigPayload(OWNER_UID))
   );
 
-  const nonAdminUids = [TEACHER_UID, CLERK_UID, VIEW_ONLY_UID, NO_ACCESS_UID, OTHER_SCHOOL_UID, OUTSIDER_UID];
-  for (const uid of nonAdminUids) {
+  const nonOwnerUids = [ADMIN_UID, TEACHER_UID, CLERK_UID, VIEW_ONLY_UID, NO_ACCESS_UID, OTHER_SCHOOL_UID, OUTSIDER_UID];
+  for (const uid of nonOwnerUids) {
     const org = testEnv.authenticatedContext(uid).firestore().doc(`organisations/${ORG_ID}`);
     // Create denied
     await assertFails(
@@ -298,8 +296,8 @@ test("Task S1: Teacher, Clerk, View-only, and Outsider are DENIED all writes; re
     );
   }
 
-  // Read allowed for Teacher (reports/marks), Clerk (fees/certificates), View-only (reports) in SCHOOL_1
-  for (const uid of [TEACHER_UID, CLERK_UID, VIEW_ONLY_UID]) {
+  // Read allowed for Teacher (reports/marks), Clerk (fees/certificates), View-only (reports), and legacy ADMIN (has fees/reports in SCHOOL_1)
+  for (const uid of [ADMIN_UID, TEACHER_UID, CLERK_UID, VIEW_ONLY_UID]) {
     const org = testEnv.authenticatedContext(uid).firestore().doc(`organisations/${ORG_ID}`);
     await assertSucceeds(org.collection("schoolSignatures").doc("sig_prin_v1").get());
     await assertSucceeds(org.collection("schoolSignaturePrintConfigs").doc(SCHOOL_1).get());

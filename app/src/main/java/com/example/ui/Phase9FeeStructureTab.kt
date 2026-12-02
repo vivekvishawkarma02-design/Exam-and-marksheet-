@@ -724,7 +724,7 @@ fun Phase9FeeStructureTab(
                     GlassTextField(
                         value = concessionLimitText,
                         onValueChange = { concessionLimitText = it.filter { ch -> ch.isDigit() } },
-                        label = "Max Concession % without Admin Approval (default 20%)",
+                        label = "Max Concession % without Owner Approval (default 20%)",
                         keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number),
                         enabled = canEditFees && uiState.isAdmin,
                         modifier = Modifier.testTag("fee_concession_limit_input")

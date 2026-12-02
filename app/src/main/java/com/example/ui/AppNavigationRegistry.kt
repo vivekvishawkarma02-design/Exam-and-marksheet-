@@ -698,6 +698,25 @@ object AppNavigationRegistry {
             canAccess = { it.canViewFees }
         ),
         RouteInfo(
+            route = AppRoutes.ROUTE_FEE_REGISTER,
+            parentSection = NavSection.FINANCE_OPS,
+            isTopLevelDestination = false,
+            titleEn = "Fee Register",
+            titleHi = "शुल्क रजिस्टर",
+            controllingModule = AppModule.FEES,
+            needsSchool = true,
+            group = SectionCardGroup.FINANCE_ACCOUNTS,
+            sortOrder = 15,
+            icon = Icons.Default.Description,
+            testTag = "section_card_fee_register",
+            viewOnlyDescriptionEn = "Search all fee receipts, filters, totals & PDF reprint",
+            editDescriptionEn = "Search all fee receipts, filters, totals & PDF reprint",
+            viewOnlyDescriptionHi = "सभी शुल्क रसीदें खोजें, फ़िल्टर, कुल योग व PDF प्रिंट",
+            editDescriptionHi = "सभी शुल्क रसीदें खोजें, फ़िल्टर, कुल योग व PDF प्रिंट",
+            canEditResolver = { it.canEditFees },
+            canAccess = { it.canViewFees }
+        ),
+        RouteInfo(
             route = AppRoutes.ROUTE_CASH_BOOK,
             parentSection = NavSection.FINANCE_OPS,
             isTopLevelDestination = false,
@@ -1050,6 +1069,29 @@ object AppNavigationRegistry {
                     it.canAccess(uiState)
             }
             .sortedBy { it.sortOrder }
+
+    fun searchRoutes(query: String, uiState: SchoolUiState): List<RouteInfo> {
+        val trimmed = query.trim()
+        if (trimmed.isEmpty()) return emptyList()
+        val tokens = trimmed.lowercase().split(Regex("\\s+")).filter { it.isNotBlank() }
+        return allRoutes
+            .filter { !it.isTopLevelDestination && it.canAccess(uiState) }
+            .filter { info ->
+                val haystack = buildString {
+                    append(info.route).append(' ')
+                    append(info.titleEn).append(' ')
+                    append(info.titleHi).append(' ')
+                    append(info.viewOnlyDescriptionEn).append(' ')
+                    append(info.editDescriptionEn).append(' ')
+                    append(info.viewOnlyDescriptionHi).append(' ')
+                    append(info.editDescriptionHi).append(' ')
+                    append(info.parentSection.titleEn).append(' ')
+                    append(info.parentSection.titleHi)
+                }.lowercase()
+                tokens.all { token -> haystack.contains(token) }
+            }
+            .sortedBy { it.sortOrder }
+    }
 
     fun visibleSections(uiState: SchoolUiState): List<NavSection> =
         NavSection.entries.filter { section ->

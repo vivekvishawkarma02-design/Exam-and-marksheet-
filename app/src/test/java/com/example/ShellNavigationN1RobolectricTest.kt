@@ -140,14 +140,14 @@ class ShellNavigationN1RobolectricTest {
         }
         assertFalse("Removed Design Preview route must not exist in AppRoutes", "debug_design_preview" in declaredRouteStrings)
         assertEquals(
-            "Expected 46 total routes (32 original + 4 section homes + my_exam_duties + 8 settings group routes + student_profile)",
-            46,
+            "Expected 47 total routes (32 original + 4 section homes + my_exam_duties + 8 settings group routes + student_profile + fee_register)",
+            47,
             declaredRouteStrings.size
         )
 
         val registeredRoutes = AppNavigationRegistry.allRoutes.map { it.route }.toSet()
         assertEquals("Every AppRoutes constant must have a RouteInfo entry", declaredRouteStrings, registeredRoutes)
-        assertEquals("No duplicate RouteInfo entries allowed", 46, AppNavigationRegistry.allRoutes.size)
+        assertEquals("No duplicate RouteInfo entries allowed", 47, AppNavigationRegistry.allRoutes.size)
         assertFalse(
             "Developer Tools group must be removed once empty",
             com.example.ui.SectionCardGroup.entries.any { it.titleEn.contains("Developer Tools", ignoreCase = true) }
@@ -198,8 +198,9 @@ class ShellNavigationN1RobolectricTest {
             }
         }
         composeRule.waitForIdle()
-        composeRule.onNodeWithText("View only").assertIsDisplayed()
+        composeRule.onAllNodesWithText("View only")[0].assertIsDisplayed()
         composeRule.onNodeWithText("View fee accounts, dues & receipt reports").assertIsDisplayed()
+        composeRule.onNodeWithText("Search all fee receipts, filters, totals & PDF reprint").assertIsDisplayed()
 
         // 5. ZERO-ACCESS OTHER: ONLY Home & Manage tabs; restricted sub-screens blocked
         val zeroState = makeState(OrgRole.OTHER, MemberPermissions())
@@ -235,7 +236,7 @@ class ShellNavigationN1RobolectricTest {
         }
 
         val allSubScreens = AppNavigationRegistry.allRoutes.filter { !it.isTopLevelDestination }
-        assertEquals(41, allSubScreens.size)
+        assertEquals(42, allSubScreens.size)
         allSubScreens.forEach { info ->
             assertTrue("Sub-screen '${info.route}' must hide bottom bar", AppNavigationRegistry.isSubScreenRoute(info.route))
         }

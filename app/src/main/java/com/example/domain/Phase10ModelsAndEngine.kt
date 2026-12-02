@@ -232,6 +232,16 @@ data class SchoolCertificateRecord(
     }
 }
 
+enum class CertificateRegisterStatusFilter(
+    val wireValue: String,
+    val labelEn: String,
+    val labelHi: String
+) {
+    ALL("ALL", "All Statuses", "सभी स्थिति"),
+    ISSUED_ONLY("ISSUED_ONLY", "Issued Only", "केवल जारी"),
+    CANCELLED_ONLY("CANCELLED_ONLY", "Cancelled Only", "केवल रद्द")
+}
+
 object CertificateEngine {
 
     val DEFAULT_CONDUCT_OPTIONS: List<String> = listOf(
@@ -293,27 +303,120 @@ object CertificateEngine {
         return "${certificateType.numberPrefix}-$sessionShort-$cleanNode-$padded" to nextSeq
     }
 
+    /**
+     * Resolves the live student's phone numbers by joining `cert.studentId` to the CURRENT active
+     * student record via [EntityLookup] (Task N4/R1).
+     * - If the student is removed or archived, returns empty list so phone search does not match,
+     *   while search by name / admission number / father name continues to work.
+     */
+    fun resolveLiveStudentPhonesForCertificate(
+        cert: SchoolCertificateRecord,
+        entityLookup: EntityLookup
+    ): List<String> {
+        if (cert.studentId.isBlank()) return emptyList()
+        val resolved = entityLookup.resolveStudent(
+            studentIdOrKey = cert.studentId,
+            storedName = cert.studentName,
+            storedClassName = cert.className,
+            storedSection = cert.section,
+            storedRollNo = cert.rollNo,
+            storedAdmNo = cert.studentAdmNo,
+            storedGuardianName = cert.fatherName,
+            schoolDocId = cert.schoolId,
+            session = cert.session
+        )
+        val liveStudent = resolved.student ?: return emptyList()
+        if (resolved.isRemoved || liveStudent.isArchived) return emptyList()
+        return listOf(liveStudent.mobile.trim(), liveStudent.secondMobile.trim())
+            .filter { it.isNotEmpty() }
+            .distinct()
+    }
+
+    fun matchesPhoneQuery(query: String, candidatePhones: List<String>): Boolean {
+        if (candidatePhones.isEmpty()) return false
+        val qLower = query.trim().lowercase(Locale.US)
+        val qDigits = query.filter { it.isDigit() }
+        return candidatePhones.any { rawPhone ->
+            val pLower = rawPhone.lowercase(Locale.US)
+            val pDigits = rawPhone.filter { it.isDigit() }
+            pLower.contains(qLower) || (qDigits.length >= 3 && pDigits.contains(qDigits))
+        }
+    }
+
     fun filterRegister(
         certificates: List<SchoolCertificateRecord>,
         schoolId: String,
         session: String? = null,
+        allSessions: Boolean = false,
         typeFilter: CertificateType? = null,
         includeCancelled: Boolean = true,
+        statusFilter: CertificateRegisterStatusFilter? = null,
+        fromDateIso: String? = null,
+        toDateIso: String? = null,
+        studentIdFilter: String? = null,
+        entityLookup: EntityLookup = EntityLookup.EMPTY,
         searchQuery: String = ""
     ): List<SchoolCertificateRecord> {
         val q = searchQuery.trim().lowercase(Locale.US)
+        val cleanFrom = fromDateIso?.trim().orEmpty()
+        val cleanTo = toDateIso?.trim().orEmpty()
+        val hasValidFrom = cleanFrom.isNotEmpty() && Phase6DateUtils.isValidIsoDate(cleanFrom)
+        val hasValidTo = cleanTo.isNotEmpty() && Phase6DateUtils.isValidIsoDate(cleanTo)
+        val cleanStudentId = studentIdFilter?.trim().orEmpty()
+
         return certificates
             .filter { cert ->
-                cert.schoolId == schoolId &&
-                    (session.isNullOrBlank() || cert.session.equals(session, ignoreCase = true)) &&
-                    (typeFilter == null || cert.certificateType == typeFilter) &&
-                    (includeCancelled || !cert.isCancelled) &&
-                    (q.isEmpty() ||
-                        cert.certificateNumber.lowercase(Locale.US).contains(q) ||
-                        cert.studentName.lowercase(Locale.US).contains(q) ||
-                        cert.studentAdmNo.lowercase(Locale.US).contains(q) ||
-                        cert.className.lowercase(Locale.US).contains(q) ||
-                        cert.issuedByName.lowercase(Locale.US).contains(q))
+                val matchesSchool = cert.schoolId == schoolId
+                val matchesSession = allSessions || session.isNullOrBlank() || cert.session.equals(session, ignoreCase = true)
+                val matchesType = typeFilter == null || cert.certificateType == typeFilter
+                val matchesStatus = when (statusFilter) {
+                    CertificateRegisterStatusFilter.ALL -> true
+                    CertificateRegisterStatusFilter.ISSUED_ONLY -> !cert.isCancelled
+                    CertificateRegisterStatusFilter.CANCELLED_ONLY -> cert.isCancelled
+                    null -> includeCancelled || !cert.isCancelled
+                }
+                val matchesFromDate = !hasValidFrom || (cert.issueDateIso.isNotBlank() && cert.issueDateIso >= cleanFrom)
+                val matchesToDate = !hasValidTo || (cert.issueDateIso.isNotBlank() && cert.issueDateIso <= cleanTo)
+                val matchesStudentFilter = cleanStudentId.isEmpty() || cert.studentId == cleanStudentId
+
+                if (!matchesSchool || !matchesSession || !matchesType || !matchesStatus || !matchesFromDate || !matchesToDate || !matchesStudentFilter) {
+                    return@filter false
+                }
+
+                if (q.isEmpty()) return@filter true
+
+                val resolved = if (cert.studentId.isNotBlank()) {
+                    entityLookup.resolveStudent(
+                        studentIdOrKey = cert.studentId,
+                        storedName = cert.studentName,
+                        storedClassName = cert.className,
+                        storedSection = cert.section,
+                        storedRollNo = cert.rollNo,
+                        storedAdmNo = cert.studentAdmNo,
+                        storedGuardianName = cert.fatherName,
+                        schoolDocId = cert.schoolId,
+                        session = cert.session
+                    )
+                } else null
+
+                val liveStudent = resolved?.student?.takeIf { !resolved.isRemoved && !it.isArchived }
+                val livePhones = if (liveStudent != null) {
+                    listOf(liveStudent.mobile.trim(), liveStudent.secondMobile.trim()).filter { it.isNotEmpty() }
+                } else {
+                    emptyList()
+                }
+                val liveFatherName = liveStudent?.fatherName?.trim().orEmpty()
+                val liveStudentName = resolved?.name?.trim().orEmpty()
+
+                cert.certificateNumber.lowercase(Locale.US).contains(q) ||
+                    cert.studentName.lowercase(Locale.US).contains(q) ||
+                    (liveStudentName.isNotEmpty() && liveStudentName.lowercase(Locale.US).contains(q)) ||
+                    cert.studentAdmNo.lowercase(Locale.US).contains(q) ||
+                    cert.fatherName.lowercase(Locale.US).contains(q) ||
+                    (liveFatherName.isNotEmpty() && liveFatherName.lowercase(Locale.US).contains(q)) ||
+                    cert.className.lowercase(Locale.US).contains(q) ||
+                    cert.issuedByName.lowercase(Locale.US).contains(q) ||
+                    matchesPhoneQuery(q, livePhones)
             }
             .sortedWith(compareByDescending<SchoolCertificateRecord> { it.issuedAtMs }.thenByDescending { it.sequenceNo })
     }

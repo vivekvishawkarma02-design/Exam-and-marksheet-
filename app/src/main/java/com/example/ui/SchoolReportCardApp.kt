@@ -132,6 +132,7 @@ object AppRoutes {
     const val ROUTE_SETTINGS_APPEARANCE = "settings_appearance"
     const val ROUTE_SETTINGS_DATA_ACCOUNT = "settings_data_account"
     const val ROUTE_STUDENT_PROFILE = "student_profile"
+    const val ROUTE_FEE_REGISTER = "fee_register"
 }
 
 private enum class OnboardingSubScreen {
@@ -556,6 +557,10 @@ private fun OrganisationWorkspace(
     var remarksOpenCategoriesJump by remember { mutableStateOf(false) }
     var schoolProfileOpenSignaturesJump by remember { mutableStateOf(false) }
     var profileStudentId by remember { mutableStateOf<Long?>(null) }
+    var feeRegisterJumpDatePreset by remember { mutableStateOf<com.example.domain.FeeRegisterDatePreset?>(null) }
+    var feeRegisterJumpStudentId by remember { mutableStateOf<String?>(null) }
+    var feeRegisterJumpStudentLabel by remember { mutableStateOf<String?>(null) }
+    var feeRegisterJumpSearchQuery by remember { mutableStateOf<String?>(null) }
     val homePdfState by viewModel.timetablePdfState.collectAsStateWithLifecycle()
     val workspaceAdsUiState by viewModel.adsUiState.collectAsStateWithLifecycle()
     val workspaceBillingState by viewModel.billingUiState.collectAsStateWithLifecycle()
@@ -712,6 +717,12 @@ private fun OrganisationWorkspace(
             AppRoutes.ROUTE_STUDENT_REMARKS -> remarksOpenCategoriesJump = false
             AppRoutes.ROUTE_SETTINGS_SCHOOL_PROFILE -> schoolProfileOpenSignaturesJump = false
             AppRoutes.ROUTE_SETTINGS -> focusBackupSection = false
+            AppRoutes.ROUTE_FEE_REGISTER -> {
+                feeRegisterJumpDatePreset = null
+                feeRegisterJumpStudentId = null
+                feeRegisterJumpStudentLabel = null
+                feeRegisterJumpSearchQuery = null
+            }
         }
     }
 
@@ -1215,6 +1226,24 @@ private fun OrganisationWorkspace(
                                     },
                                     onOpenFeeReceipt = { receipt ->
                                         viewModel.generateFeeReceiptPdfPreview(receipt)
+                                    },
+                                    onOpenFeeRegisterToday = {
+                                        if (uiState.canViewFees) {
+                                            feeRegisterJumpDatePreset = com.example.domain.FeeRegisterDatePreset.TODAY
+                                            feeRegisterJumpStudentId = null
+                                            feeRegisterJumpStudentLabel = null
+                                            feeRegisterJumpSearchQuery = null
+                                            navController.navigate(AppRoutes.ROUTE_FEE_REGISTER) { launchSingleTop = true }
+                                        }
+                                    },
+                                    onOpenFeeRegister = {
+                                        if (uiState.canViewFees) {
+                                            feeRegisterJumpDatePreset = com.example.domain.FeeRegisterDatePreset.ALL_DATES
+                                            feeRegisterJumpStudentId = null
+                                            feeRegisterJumpStudentLabel = null
+                                            feeRegisterJumpSearchQuery = null
+                                            navController.navigate(AppRoutes.ROUTE_FEE_REGISTER) { launchSingleTop = true }
+                                        }
                                     }
                                 )
                                 if (homePdfState.isGenerating || homePdfState.generatedFile != null || homePdfState.error != null) {
@@ -1713,6 +1742,30 @@ private fun OrganisationWorkspace(
                                 }
                             }
 
+                            composable(AppRoutes.ROUTE_FEE_REGISTER) {
+                                if (uiState.canViewFees) {
+                                    FeeRegisterScreen(
+                                        uiState = uiState,
+                                        viewModel = viewModel,
+                                        initialDatePreset = feeRegisterJumpDatePreset,
+                                        initialStudentIdFilter = feeRegisterJumpStudentId,
+                                        initialStudentLabel = feeRegisterJumpStudentLabel,
+                                        initialSearchQuery = feeRegisterJumpSearchQuery,
+                                        onInitialFilterConsumed = {
+                                            feeRegisterJumpDatePreset = null
+                                            feeRegisterJumpStudentId = null
+                                            feeRegisterJumpStudentLabel = null
+                                            feeRegisterJumpSearchQuery = null
+                                        },
+                                        onBack = { navController.popBackStack() }
+                                    )
+                                } else {
+                                    LaunchedEffect(Unit) {
+                                        navController.popBackStack()
+                                    }
+                                }
+                            }
+
                             composable(AppRoutes.ROUTE_CERTIFICATES) {
                                 if (uiState.canViewCertificates) {
                                     Phase10CertificatesScreen(
@@ -2040,6 +2093,16 @@ private fun OrganisationWorkspace(
                                         onOpenSessionPromotionForStudent = { _ ->
                                             if (uiState.canViewSessionPromotion) {
                                                 navController.navigate(AppRoutes.ROUTE_SESSION_PROMOTION) { launchSingleTop = true }
+                                            }
+                                        },
+                                        onOpenFeeRegisterForStudent = { student ->
+                                            if (uiState.canViewFees) {
+                                                val docKey = uiState.studentDocIdFor(student.id).ifBlank { student.id.toString() }
+                                                feeRegisterJumpDatePreset = com.example.domain.FeeRegisterDatePreset.ALL_DATES
+                                                feeRegisterJumpStudentId = docKey
+                                                feeRegisterJumpStudentLabel = "${student.name} (${student.className})"
+                                                feeRegisterJumpSearchQuery = null
+                                                navController.navigate(AppRoutes.ROUTE_FEE_REGISTER) { launchSingleTop = true }
                                             }
                                         }
                                     )

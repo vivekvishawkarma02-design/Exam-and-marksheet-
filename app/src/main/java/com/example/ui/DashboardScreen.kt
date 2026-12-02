@@ -115,6 +115,8 @@ fun DashboardScreen(
     onOpenCashBookDate: (String) -> Unit = { onNavigateToCashBook() },
     onOpenPtmTab: () -> Unit = onNavigateToStudentRemarks,
     onOpenFeeReceipt: (FeeReceiptRecord) -> Unit = {},
+    onOpenFeeRegisterToday: (() -> Unit)? = null,
+    onOpenFeeRegister: (() -> Unit)? = null,
     isLoadingOverride: Boolean? = null,
     modifier: Modifier = Modifier
 ) {
@@ -430,7 +432,13 @@ fun DashboardScreen(
                                         onOpenAttendanceToday = {
                                             onNavigateToStudentAttendance(uiState.activeSchoolDocId.ifBlank { null }, todayIso)
                                         },
-                                        onOpenTodayCollection = { onOpenFeeReportsSubView(0) },
+                                        onOpenTodayCollection = {
+                                            if (onOpenFeeRegisterToday != null) {
+                                                onOpenFeeRegisterToday()
+                                            } else {
+                                                onOpenFeeReportsSubView(0)
+                                            }
+                                        },
                                         onOpenDuesList = { onOpenFeeReportsSubView(1) },
                                         onOpenCashBookToday = { onOpenCashBookDate(todayIso) }
                                     )
@@ -475,7 +483,8 @@ fun DashboardScreen(
                                             recentStudents = snapshot.recentStudents,
                                             isHindi = isHindi,
                                             onOpenReceipt = onOpenFeeReceipt,
-                                            onOpenStudentProfile = handleOpenStudent
+                                            onOpenStudentProfile = handleOpenStudent,
+                                            onOpenFeeRegister = onOpenFeeRegister ?: onOpenFeeRegisterToday
                                         )
                                     }
                                 }
@@ -545,7 +554,13 @@ fun DashboardScreen(
                                     isLoading = isKpiLoading,
                                     isHindi = isHindi,
                                     onCollectFee = { onOpenFeeManagementTab(0, null) },
-                                    onOpenTodayCollection = { onOpenFeeReportsSubView(0) },
+                                    onOpenTodayCollection = {
+                                        if (onOpenFeeRegisterToday != null) {
+                                            onOpenFeeRegisterToday()
+                                        } else {
+                                            onOpenFeeReportsSubView(0)
+                                        }
+                                    },
                                     onOpenDuesList = { onOpenFeeReportsSubView(1) },
                                     onOpenSendQueue = { onOpenFeeManagementTab(3, null) }
                                 )
@@ -578,7 +593,8 @@ fun DashboardScreen(
                                         recentStudents = emptyList(),
                                         isHindi = isHindi,
                                         onOpenReceipt = onOpenFeeReceipt,
-                                        onOpenStudentProfile = handleOpenStudent
+                                        onOpenStudentProfile = handleOpenStudent,
+                                        onOpenFeeRegister = onOpenFeeRegister ?: onOpenFeeRegisterToday
                                     )
                                 }
                             }
@@ -593,7 +609,13 @@ fun DashboardScreen(
                                     onOpenAttendanceToday = {
                                         onNavigateToStudentAttendance(uiState.activeSchoolDocId.ifBlank { null }, todayIso)
                                     },
-                                    onOpenTodayCollection = { onOpenFeeReportsSubView(0) },
+                                    onOpenTodayCollection = {
+                                        if (onOpenFeeRegisterToday != null) {
+                                            onOpenFeeRegisterToday()
+                                        } else {
+                                            onOpenFeeReportsSubView(0)
+                                        }
+                                    },
                                     onOpenDuesList = { onOpenFeeReportsSubView(1) },
                                     onOpenCashBookToday = { onOpenCashBookDate(todayIso) }
                                 )
@@ -636,7 +658,8 @@ fun DashboardScreen(
                                         recentStudents = snapshot.recentStudents,
                                         isHindi = isHindi,
                                         onOpenReceipt = onOpenFeeReceipt,
-                                        onOpenStudentProfile = handleOpenStudent
+                                        onOpenStudentProfile = handleOpenStudent,
+                                        onOpenFeeRegister = onOpenFeeRegister ?: onOpenFeeRegisterToday
                                     )
                                 }
                             }

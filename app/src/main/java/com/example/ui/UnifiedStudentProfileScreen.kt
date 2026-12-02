@@ -72,6 +72,7 @@ import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
+import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.example.data.StudentEntity
 import com.example.domain.AppModule
 import com.example.domain.BirthdayPersonType
@@ -220,12 +221,27 @@ fun UnifiedStudentProfileScreen(
     onOpenBirthdaysForStudent: (StudentEntity) -> Unit = {},
     onOpenEnquiryForStudent: (StudentEntity) -> Unit = {},
     onOpenSessionPromotionForStudent: (StudentEntity) -> Unit = {},
+    onOpenFeeRegisterForStudent: (StudentEntity) -> Unit = {},
+    onOpenReceiptPdf: ((com.example.domain.FeeReceiptRecord) -> Unit)? = null,
+    onOpenCertificatePdf: ((com.example.domain.SchoolCertificateRecord) -> Unit)? = null,
     onEditStudentClick: ((StudentEntity, Boolean) -> Unit)? = null,
     initialTab: StudentProfileTab? = null
 ) {
     val context = LocalContext.current
     val scope = rememberCoroutineScope()
     val isHindi = uiState.phase10HindiLabels
+
+    if (viewModel != null) {
+        val pdfState by viewModel.timetablePdfState.collectAsStateWithLifecycle()
+        if (pdfState.isGenerating || pdfState.generatedFile != null || pdfState.error != null) {
+            TimetablePdfPreviewDialog(
+                pdfState = pdfState,
+                onSavePdfToUri = viewModel::saveTimetablePdfToUri,
+                onSaveZipToUri = viewModel::saveTimetableZipToUri,
+                onDismiss = viewModel::clearTimetablePdfPreview
+            )
+        }
+    }
 
     // Live single-source-of-truth lookup by studentId
     val student = remember(studentId, uiState.allStudents, uiState.selectedStudent) {
@@ -511,7 +527,15 @@ fun UnifiedStudentProfileScreen(
                                 feeAccountSummary = feeAccountSummary,
                                 uiState = uiState,
                                 isHindi = isHindi,
-                                onOpenFeeManagement = { onOpenFeeManagementForStudent(student) }
+                                onOpenFeeManagement = { onOpenFeeManagementForStudent(student) },
+                                onOpenFeeRegister = { onOpenFeeRegisterForStudent(student) },
+                                onOpenReceiptPdf = { receipt ->
+                                    if (onOpenReceiptPdf != null) {
+                                        onOpenReceiptPdf(receipt)
+                                    } else {
+                                        viewModel?.generateFeeReceiptPdfPreview(receipt)
+                                    }
+                                }
                             )
 
                             StudentProfileTab.ATTENDANCE -> StudentProfileAttendanceTab(
@@ -552,6 +576,13 @@ fun UnifiedStudentProfileScreen(
                                 uiState = uiState,
                                 isHindi = isHindi,
                                 onOpenCertificates = { onOpenCertificatesForStudent(student) },
+                                onOpenCertificatePdf = { cert ->
+                                    if (onOpenCertificatePdf != null) {
+                                        onOpenCertificatePdf(cert)
+                                    } else {
+                                        viewModel?.generateCertificateA4Pdf(cert)
+                                    }
+                                },
                                 onOpenRemarks = { onOpenRemarksForStudent(student) },
                                 onOpenGatePass = { onOpenGatePassForStudent(student) },
                                 onOpenExams = { onOpenExamsForStudent(student) },
@@ -1146,7 +1177,9 @@ private fun StudentProfileFeesViewOnlyTab(
     feeAccountSummary: StudentFeeAccountSummary?,
     uiState: SchoolUiState,
     isHindi: Boolean,
-    onOpenFeeManagement: () -> Unit
+    onOpenFeeManagement: () -> Unit,
+    onOpenFeeRegister: () -> Unit = {},
+    onOpenReceiptPdf: (com.example.domain.FeeReceiptRecord) -> Unit = {}
 ) {
     val account = feeAccountSummary ?: remember(student, uiState.feeStructures, uiState.studentFeeOverrides, uiState.feeReceipts) {
         uiState.computeStudentFeeAccount(student)
@@ -1178,11 +1211,10 @@ private fun StudentProfileFeesViewOnlyTab(
             .testTag("profile_fees_tab_content"),
         verticalArrangement = Arrangement.spacedBy(12.dp)
     ) {
-        // Primary action: jump to Fee Management preselected to this student
-        Row(
+        // Primary actions: jump to Fee Management or Fee Register preselected to this student
+        Column(
             modifier = Modifier.fillMaxWidth(),
-            horizontalArrangement = Arrangement.SpaceBetween,
-            verticalAlignment = Alignment.CenterVertically
+            verticalArrangement = Arrangement.spacedBy(8.dp)
         ) {
             GlassButton(
                 text = if (uiState.canEditFees) {
@@ -1196,6 +1228,15 @@ private fun StudentProfileFeesViewOnlyTab(
                 modifier = Modifier
                     .fillMaxWidth()
                     .testTag("profile_collect_fee_btn")
+            )
+            GlassButton(
+                text = if (isHindi) "शुल्क रजिस्टर में रसीदें देखें" else "Open in Fee Register",
+                onClick = onOpenFeeRegister,
+                leadingIcon = Icons.Default.Description,
+                variant = GlassButtonVariant.Secondary,
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .testTag("profile_open_fee_register_btn")
             )
         }
 
@@ -1356,7 +1397,11 @@ private fun StudentProfileFeesViewOnlyTab(
                     Row(
                         modifier = Modifier
                             .fillMaxWidth()
-                            .padding(vertical = 4.dp),
+                            .defaultMinSize(minHeight = 48.dp)
+                            .clip(RoundedCornerShape(8.dp))
+                            .clickable { onOpenReceiptPdf(receipt) }
+                            .padding(vertical = 6.dp, horizontal = 4.dp)
+                            .testTag("profile_fee_receipt_row_${receipt.receiptNumber}"),
                         horizontalArrangement = Arrangement.SpaceBetween,
                         verticalAlignment = Alignment.CenterVertically
                     ) {
@@ -1373,12 +1418,23 @@ private fun StudentProfileFeesViewOnlyTab(
                                 color = if (receipt.isCancelled) MaterialTheme.colorScheme.error else MaterialTheme.colorScheme.onSurfaceVariant
                             )
                         }
-                        Text(
-                            text = "₹${receipt.amountPaid}",
-                            style = MaterialTheme.typography.bodyMedium,
-                            fontWeight = FontWeight.Bold,
-                            color = if (receipt.isCancelled) MaterialTheme.colorScheme.error else MaterialTheme.colorScheme.onSurface
-                        )
+                        Row(
+                            verticalAlignment = Alignment.CenterVertically,
+                            horizontalArrangement = Arrangement.spacedBy(8.dp)
+                        ) {
+                            Text(
+                                text = "₹${receipt.amountPaid}",
+                                style = MaterialTheme.typography.bodyMedium,
+                                fontWeight = FontWeight.Bold,
+                                color = if (receipt.isCancelled) MaterialTheme.colorScheme.error else MaterialTheme.colorScheme.onSurface
+                            )
+                            Icon(
+                                imageVector = Icons.Default.Description,
+                                contentDescription = if (isHindi) "रसीद PDF" else "Receipt PDF",
+                                tint = MaterialTheme.colorScheme.primary,
+                                modifier = Modifier.size(18.dp)
+                            )
+                        }
                     }
                 }
                 if (studentReceipts.size > 5) {
@@ -1957,6 +2013,7 @@ private fun StudentProfileRecordsTab(
     uiState: SchoolUiState,
     isHindi: Boolean,
     onOpenCertificates: () -> Unit,
+    onOpenCertificatePdf: (com.example.domain.SchoolCertificateRecord) -> Unit = {},
     onOpenRemarks: () -> Unit,
     onOpenGatePass: () -> Unit,
     onOpenExams: () -> Unit,
@@ -2124,10 +2181,36 @@ private fun StudentProfileRecordsTab(
                 } else {
                     val visible = if (showAllCerts) certificates else certificates.take(5)
                     visible.forEach { cert ->
-                        ProfileKeyValueRow(
-                            label = "${cert.certificateType.englishTitle} (${cert.certificateNumber})",
-                            value = "${cert.issueDateIso} • ${cert.status.name}"
-                        )
+                        Row(
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .defaultMinSize(minHeight = 48.dp)
+                                .clip(RoundedCornerShape(8.dp))
+                                .clickable { onOpenCertificatePdf(cert) }
+                                .padding(vertical = 4.dp, horizontal = 4.dp)
+                                .testTag("profile_records_cert_row_${cert.certificateNumber}"),
+                            horizontalArrangement = Arrangement.SpaceBetween,
+                            verticalAlignment = Alignment.CenterVertically
+                        ) {
+                            Column(modifier = Modifier.weight(1f)) {
+                                ProfileKeyValueRow(
+                                    label = "${cert.certificateType.englishTitle} (${cert.certificateNumber})",
+                                    value = "${cert.issueDateIso} • ${cert.status.name}"
+                                )
+                            }
+                            IconButton(
+                                onClick = { onOpenCertificatePdf(cert) },
+                                modifier = Modifier
+                                    .defaultMinSize(minWidth = 48.dp, minHeight = 48.dp)
+                                    .testTag("profile_records_cert_pdf_btn_${cert.certificateNumber}")
+                            ) {
+                                Icon(
+                                    imageVector = Icons.Default.Description,
+                                    contentDescription = if (isHindi) "प्रमाणपत्र PDF प्रिंट करें" else "Open / Reprint Certificate PDF",
+                                    tint = MaterialTheme.colorScheme.primary
+                                )
+                            }
+                        }
                     }
                     if (certificates.size > 5) {
                         GlassButton(

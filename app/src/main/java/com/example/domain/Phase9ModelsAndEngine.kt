@@ -2264,4 +2264,296 @@ object FeeReportsAndQueueEngine {
             )
         }
     }
+
+    // =========================================================================
+    // TASK R1: SCHOOL-WIDE FEE REGISTER (FILTERING, LIVE PHONE JOIN & TOTALS)
+    // =========================================================================
+
+    fun classifyFeeType(lineItem: FeeReceiptLineItem): FeeRegisterTypeFilter {
+        val headUpper = lineItem.headKey.trim().uppercase(Locale.US)
+        return when {
+            headUpper == FeeHeadType.TUITION.key -> FeeRegisterTypeFilter.TUITION
+            headUpper == FeeHeadType.TRANSPORT.key -> FeeRegisterTypeFilter.TRANSPORT
+            else -> FeeRegisterTypeFilter.OTHER
+        }
+    }
+
+    fun receiptFeeTypes(receipt: FeeReceiptRecord): Set<FeeRegisterTypeFilter> {
+        if (receipt.lineItems.isEmpty()) return setOf(FeeRegisterTypeFilter.OTHER)
+        return receipt.lineItems.mapTo(linkedSetOf()) { classifyFeeType(it) }
+    }
+
+    fun matchesFeeTypeFilter(receipt: FeeReceiptRecord, filter: FeeRegisterTypeFilter): Boolean {
+        if (filter == FeeRegisterTypeFilter.ALL) return true
+        return filter in receiptFeeTypes(receipt)
+    }
+
+    fun resolveDatePresetBounds(
+        preset: FeeRegisterDatePreset,
+        todayIso: String,
+        customFromDateIso: String? = null,
+        customToDateIso: String? = null
+    ): Pair<String?, String?> {
+        val cleanToday = todayIso.trim().takeIf { Phase6DateUtils.isValidIsoDate(it) }
+            ?: Phase6DateUtils.todayIso()
+        return when (preset) {
+            FeeRegisterDatePreset.ALL_DATES -> null to null
+            FeeRegisterDatePreset.TODAY -> cleanToday to cleanToday
+            FeeRegisterDatePreset.THIS_WEEK -> {
+                val (mon, sun) = Phase6DateUtils.weekDateRangeFor(cleanToday)
+                mon to sun
+            }
+            FeeRegisterDatePreset.THIS_MONTH -> {
+                val ym = Phase6DateUtils.monthPrefix(cleanToday)
+                val firstDay = "$ym-01"
+                val year = ym.substringBefore("-").toIntOrNull() ?: 2026
+                val month = ym.substringAfter("-").toIntOrNull() ?: 4
+                val cal = java.util.GregorianCalendar(year, (month - 1).coerceIn(0, 11), 1)
+                val maxDay = cal.getActualMaximum(java.util.Calendar.DAY_OF_MONTH)
+                val lastDay = String.format(Locale.US, "%s-%02d", ym, maxDay)
+                firstDay to lastDay
+            }
+            FeeRegisterDatePreset.CUSTOM_RANGE -> {
+                val f = customFromDateIso?.trim()?.takeIf { Phase6DateUtils.isValidIsoDate(it) }
+                val t = customToDateIso?.trim()?.takeIf { Phase6DateUtils.isValidIsoDate(it) }
+                f to t
+            }
+        }
+    }
+
+    /**
+     * Builds the school-wide Fee Register list and footer totals from already-loaded [receipts]
+     * and [entityLookup] (zero new Firestore reads).
+     *
+     * Phone search joins `receipt.studentId` to the CURRENT active student record via [EntityLookup]:
+     * - If the student is removed or archived, phone search does not match, while search by
+     *   receipt number, student name, admission no, father name, or amount continues to work.
+     * - Footer totals (`activeCount`, `totalNetCollected`, `cancelledCount`, `totalCancelledAmount`,
+     *   `totalByMode`, `totalGrossBeforeConcession`, `totalConcessionGiven`) use the exact same
+     *   active-only summation rules as [buildDayCollectionRegister] and `CashBookEngine.computeDaySummary`
+     *   (cancelled receipts are excluded from `totalNetCollected`).
+     */
+    fun buildFeeRegister(
+        receipts: List<FeeReceiptRecord>,
+        schoolId: String,
+        session: String? = null,
+        allSessions: Boolean = false,
+        datePreset: FeeRegisterDatePreset = FeeRegisterDatePreset.ALL_DATES,
+        fromDateIso: String? = null,
+        toDateIso: String? = null,
+        todayIso: String = Phase6DateUtils.todayIso(),
+        classNameFilter: String? = null,
+        paymentModeFilter: PaymentMode? = null,
+        statusFilter: FeeRegisterStatusFilter = FeeRegisterStatusFilter.ALL,
+        feeTypeFilter: FeeRegisterTypeFilter = FeeRegisterTypeFilter.ALL,
+        studentIdFilter: String? = null,
+        searchQuery: String = "",
+        entityLookup: EntityLookup = EntityLookup.EMPTY
+    ): FeeRegisterSummary {
+        val (effectiveFrom, effectiveTo) = resolveDatePresetBounds(
+            preset = datePreset,
+            todayIso = todayIso,
+            customFromDateIso = fromDateIso,
+            customToDateIso = toDateIso
+        )
+        val cleanClass = classNameFilter?.trim().orEmpty()
+        val cleanStudentId = studentIdFilter?.trim().orEmpty()
+        val qRaw = searchQuery.trim()
+        val qLower = qRaw.lowercase(Locale.US)
+        val qDigits = qRaw.filter { it.isDigit() }
+        val aliasSet = entityLookup.aliasSet
+
+        val matchedRows = receipts
+            .asSequence()
+            .filter { rcp ->
+                if (rcp.schoolId != schoolId) return@filter false
+                if (!allSessions && !session.isNullOrBlank() && !rcp.session.equals(session, ignoreCase = true)) {
+                    return@filter false
+                }
+                if (effectiveFrom != null && rcp.receiptDateIso < effectiveFrom) return@filter false
+                if (effectiveTo != null && rcp.receiptDateIso > effectiveTo) return@filter false
+                if (paymentModeFilter != null && rcp.paymentMode != paymentModeFilter) return@filter false
+                val matchesStatus = when (statusFilter) {
+                    FeeRegisterStatusFilter.ALL -> true
+                    FeeRegisterStatusFilter.ACTIVE_ONLY -> !rcp.isCancelled
+                    FeeRegisterStatusFilter.CANCELLED_ONLY -> rcp.isCancelled
+                }
+                if (!matchesStatus) return@filter false
+                if (!matchesFeeTypeFilter(rcp, feeTypeFilter)) return@filter false
+                if (cleanStudentId.isNotEmpty() && rcp.studentId != cleanStudentId) return@filter false
+                true
+            }
+            .mapNotNull { rcp ->
+                val resolved = if (rcp.studentId.isNotBlank()) {
+                    entityLookup.resolveStudent(
+                        studentIdOrKey = rcp.studentId,
+                        storedName = rcp.studentName,
+                        storedClassName = rcp.className,
+                        storedSection = rcp.section,
+                        storedRollNo = rcp.rollNo,
+                        storedAdmNo = rcp.studentAdmNo,
+                        storedGuardianName = rcp.fatherName,
+                        schoolDocId = rcp.schoolId,
+                        session = rcp.session
+                    )
+                } else null
+
+                val liveStudent = resolved?.student?.takeIf { !resolved.isRemoved && !it.isArchived }
+                val effectiveClassName = resolved?.className?.ifBlank { rcp.className } ?: rcp.className
+                val effectiveSection = resolved?.section?.ifBlank { rcp.section } ?: rcp.section
+
+                if (cleanClass.isNotEmpty()) {
+                    val classMatches = rcp.className.equals(cleanClass, ignoreCase = true) ||
+                        effectiveClassName.equals(cleanClass, ignoreCase = true) ||
+                        aliasSet.classesMatch(rcp.className, cleanClass) ||
+                        aliasSet.classesMatch(effectiveClassName, cleanClass)
+                    if (!classMatches) return@mapNotNull null
+                }
+
+                val livePhones = if (liveStudent != null) {
+                    listOf(liveStudent.mobile.trim(), liveStudent.secondMobile.trim())
+                        .filter { it.isNotEmpty() }
+                        .distinct()
+                } else {
+                    emptyList()
+                }
+                val liveFather = liveStudent?.fatherName?.trim().orEmpty()
+                val displayStudentName = resolved?.displayNameWithStatus?.ifBlank { rcp.studentName } ?: rcp.studentName
+                val displayFatherName = liveFather.ifBlank { rcp.fatherName }
+                val displayClassSection = resolved?.classSectionLabel?.ifBlank {
+                    if (effectiveSection.isNotBlank()) "$effectiveClassName - $effectiveSection" else effectiveClassName
+                } ?: if (rcp.section.isNotBlank()) "${rcp.className} - ${rcp.section}" else rcp.className
+
+                if (qLower.isNotEmpty()) {
+                    val numberMatch = rcp.receiptNumber.lowercase(Locale.US).contains(qLower)
+                    val nameMatch = rcp.studentName.lowercase(Locale.US).contains(qLower) ||
+                        (resolved?.name?.lowercase(Locale.US)?.contains(qLower) == true)
+                    val admMatch = rcp.studentAdmNo.lowercase(Locale.US).contains(qLower) ||
+                        (resolved?.admNo?.lowercase(Locale.US)?.contains(qLower) == true)
+                    val fatherMatch = rcp.fatherName.lowercase(Locale.US).contains(qLower) ||
+                        (liveFather.isNotEmpty() && liveFather.lowercase(Locale.US).contains(qLower))
+                    val phoneMatch = livePhones.any { rawPhone ->
+                        val pLower = rawPhone.lowercase(Locale.US)
+                        val pDigits = rawPhone.filter { it.isDigit() }
+                        pLower.contains(qLower) || (qDigits.length >= 3 && pDigits.contains(qDigits))
+                    }
+                    val amountPaidStr = rcp.amountPaid.toString()
+                    val netAmountStr = rcp.netPayableAmount.toString()
+                    val grossAmountStr = rcp.totalBeforeConcession.toString()
+                    val cleanAmountToken = qLower
+                        .removePrefix("rs.")
+                        .removePrefix("rs")
+                        .removePrefix("₹")
+                        .replace(",", "")
+                        .trim()
+                    val amountMatch = cleanAmountToken.isNotEmpty() &&
+                        cleanAmountToken.all { it.isDigit() } && (
+                            amountPaidStr.contains(cleanAmountToken) ||
+                                netAmountStr == cleanAmountToken ||
+                                grossAmountStr == cleanAmountToken
+                        )
+
+                    if (!numberMatch && !nameMatch && !admMatch && !fatherMatch && !phoneMatch && !amountMatch) {
+                        return@mapNotNull null
+                    }
+                }
+
+                FeeRegisterRow(
+                    receipt = rcp,
+                    resolvedStudentName = displayStudentName,
+                    resolvedClassSection = displayClassSection,
+                    resolvedFatherName = displayFatherName,
+                    resolvedLivePhone = livePhones.firstOrNull().orEmpty(),
+                    feeTypes = receiptFeeTypes(rcp)
+                )
+            }
+            .sortedWith(
+                compareByDescending<FeeRegisterRow> { it.receipt.receiptDateIso }
+                    .thenByDescending { it.receipt.issuedAtMs }
+                    .thenByDescending { it.receipt.sequenceNo }
+            )
+            .toList()
+
+        val activeRows = matchedRows.filter { !it.receipt.isCancelled }
+        val cancelledRows = matchedRows.filter { it.receipt.isCancelled }
+
+        val byMode = PaymentMode.entries.associateWith { mode ->
+            activeRows.filter { it.receipt.paymentMode == mode }.sumOf { it.receipt.amountPaid }
+        }
+
+        return FeeRegisterSummary(
+            rows = matchedRows,
+            activeReceipts = activeRows.map { it.receipt },
+            cancelledReceipts = cancelledRows.map { it.receipt },
+            totalRowCount = matchedRows.size,
+            activeCount = activeRows.size,
+            cancelledCount = cancelledRows.size,
+            totalGrossBeforeConcession = activeRows.sumOf { it.receipt.totalBeforeConcession },
+            totalConcessionGiven = activeRows.sumOf { it.receipt.concessionAmount },
+            totalNetCollected = activeRows.sumOf { it.receipt.amountPaid },
+            totalCancelledAmount = cancelledRows.sumOf { it.receipt.amountPaid },
+            totalByMode = byMode,
+            effectiveFromDateIso = effectiveFrom,
+            effectiveToDateIso = effectiveTo
+        )
+    }
 }
+
+enum class FeeRegisterStatusFilter(
+    val wireValue: String,
+    val labelEn: String,
+    val labelHi: String
+) {
+    ALL("ALL", "All Statuses", "सभी"),
+    ACTIVE_ONLY("ACTIVE_ONLY", "Active Only", "सक्रिय"),
+    CANCELLED_ONLY("CANCELLED_ONLY", "Cancelled Only", "रद्द")
+}
+
+enum class FeeRegisterTypeFilter(
+    val wireValue: String,
+    val labelEn: String,
+    val labelHi: String
+) {
+    ALL("ALL", "All Types", "सभी मद"),
+    TUITION("TUITION", "Tuition", "ट्यूशन"),
+    TRANSPORT("TRANSPORT", "Transport", "परिवहन"),
+    OTHER("OTHER", "Other / Exam", "अन्य / परीक्षा")
+}
+
+enum class FeeRegisterDatePreset(
+    val wireValue: String,
+    val labelEn: String,
+    val labelHi: String
+) {
+    ALL_DATES("ALL_DATES", "All Dates", "सभी तिथियाँ"),
+    TODAY("TODAY", "Today", "आज"),
+    THIS_WEEK("THIS_WEEK", "This Week", "इस सप्ताह"),
+    THIS_MONTH("THIS_MONTH", "This Month", "इस माह"),
+    CUSTOM_RANGE("CUSTOM_RANGE", "Date Range", "तिथि सीमा")
+}
+
+data class FeeRegisterRow(
+    val receipt: FeeReceiptRecord,
+    val resolvedStudentName: String,
+    val resolvedClassSection: String,
+    val resolvedFatherName: String,
+    val resolvedLivePhone: String,
+    val feeTypes: Set<FeeRegisterTypeFilter>
+)
+
+data class FeeRegisterSummary(
+    val rows: List<FeeRegisterRow>,
+    val activeReceipts: List<FeeReceiptRecord>,
+    val cancelledReceipts: List<FeeReceiptRecord>,
+    val totalRowCount: Int,
+    val activeCount: Int,
+    val cancelledCount: Int,
+    val totalGrossBeforeConcession: Int,
+    val totalConcessionGiven: Int,
+    val totalNetCollected: Int,
+    val totalCancelledAmount: Int,
+    val totalByMode: Map<PaymentMode, Int>,
+    val effectiveFromDateIso: String? = null,
+    val effectiveToDateIso: String? = null
+)
+

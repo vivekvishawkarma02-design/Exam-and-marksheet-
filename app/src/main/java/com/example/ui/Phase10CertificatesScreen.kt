@@ -55,15 +55,20 @@ import androidx.compose.ui.text.style.TextDecoration
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import androidx.compose.foundation.clickable
+import androidx.compose.foundation.layout.BoxWithConstraints
+import androidx.compose.ui.platform.LocalDensity
 import com.example.data.StudentEntity
 import com.example.domain.AuthorDisplayHelper
 import com.example.domain.CertificateEngine
+import com.example.domain.CertificateRegisterStatusFilter
 import com.example.domain.CertificateType
 import com.example.domain.Phase10AccessEvaluator
 import com.example.domain.Phase6DateUtils
 import com.example.domain.SchoolCertificateRecord
 import com.example.ui.designsystem.AdaptiveActionItem
 import com.example.ui.designsystem.AdaptiveActionRow
+import com.example.ui.designsystem.AdaptiveLayoutRules
 import com.example.ui.designsystem.AdaptiveTitleText
 import com.example.ui.designsystem.AppIcons
 import com.example.ui.designsystem.CollapsibleGlassSection
@@ -89,14 +94,15 @@ import com.example.ui.theme.calmEnterOnce
 @Composable
 fun Phase10CertificatesScreen(
     uiState: SchoolUiState,
-    viewModel: SchoolViewModel,
+    viewModel: SchoolViewModel? = null,
     initialStudentId: Long? = null,
+    initialTabIndex: Int? = null,
     onInitialStudentConsumed: () -> Unit = {},
+    onOpenCertificatePdf: ((SchoolCertificateRecord) -> Unit)? = null,
     onBack: () -> Unit
 ) {
     BackHandler(onBack = onBack)
 
-    val pdfState by viewModel.timetablePdfState.collectAsStateWithLifecycle()
     val isHindi = uiState.phase10HindiLabels
     val activeSchool = uiState.activeSchool
     val activeSchoolDocId = uiState.activeSchoolDocId
@@ -115,7 +121,9 @@ fun Phase10CertificatesScreen(
             .sortedWith(compareBy<StudentEntity>({ !it.isActiveStatus }, { it.className }, { it.section }, { it.rollNo }, { it.name }))
     }
 
-    var selectedTab by remember(canEdit) { mutableIntStateOf(if (canEdit) 0 else 1) }
+    var selectedTab by remember(canEdit, initialTabIndex) {
+        mutableIntStateOf(initialTabIndex ?: if (canEdit) 0 else 1)
+    }
 
     var selectedStudent by remember { mutableStateOf<StudentEntity?>(null) }
     var studentSearchQuery by remember { mutableStateOf("") }
@@ -137,10 +145,25 @@ fun Phase10CertificatesScreen(
 
     var registerSearch by remember { mutableStateOf("") }
     var registerTypeFilter by remember { mutableStateOf<CertificateType?>(null) }
-    var includeCancelled by remember { mutableStateOf(true) }
+    var registerAllSessions by remember { mutableStateOf(false) }
+    var registerStatusFilter by remember { mutableStateOf(CertificateRegisterStatusFilter.ALL) }
+    var registerFromDateIso by remember { mutableStateOf("") }
+    var registerToDateIso by remember { mutableStateOf("") }
+    var showDateRangeInputs by remember { mutableStateOf(false) }
     var cancelTargetCert by remember { mutableStateOf<SchoolCertificateRecord?>(null) }
     var cancelReasonText by remember { mutableStateOf("") }
     var cancelError by remember { mutableStateOf<String?>(null) }
+
+    val entityLookup = remember(
+        uiState.allStudents,
+        uiState.studentDocIdByLongId,
+        uiState.schoolDocIdByLongId,
+        uiState.schoolClasses,
+        activeSchoolDocId,
+        session
+    ) {
+        uiState.entityLookup(activeSchoolDocId, session)
+    }
 
     LaunchedEffect(initialStudentId, schoolStudents) {
         if (initialStudentId != null) {
@@ -157,16 +180,25 @@ fun Phase10CertificatesScreen(
         uiState.schoolCertificates,
         activeSchoolDocId,
         session,
+        registerAllSessions,
         registerTypeFilter,
-        includeCancelled,
+        registerStatusFilter,
+        registerFromDateIso,
+        registerToDateIso,
+        entityLookup,
         registerSearch
     ) {
         CertificateEngine.filterRegister(
             certificates = uiState.schoolCertificates,
             schoolId = activeSchoolDocId,
             session = session,
+            allSessions = registerAllSessions,
             typeFilter = registerTypeFilter,
-            includeCancelled = includeCancelled,
+            includeCancelled = registerStatusFilter != CertificateRegisterStatusFilter.ISSUED_ONLY,
+            statusFilter = registerStatusFilter,
+            fromDateIso = registerFromDateIso,
+            toDateIso = registerToDateIso,
+            entityLookup = entityLookup,
             searchQuery = registerSearch
         )
     }
@@ -187,13 +219,16 @@ fun Phase10CertificatesScreen(
         ).first
     }
 
-    if (pdfState.isGenerating || pdfState.generatedFile != null || pdfState.error != null) {
-        TimetablePdfPreviewDialog(
-            pdfState = pdfState,
-            onSavePdfToUri = viewModel::saveTimetablePdfToUri,
-            onSaveZipToUri = viewModel::saveTimetableZipToUri,
-            onDismiss = viewModel::clearTimetablePdfPreview
-        )
+    if (viewModel != null) {
+        val pdfState by viewModel.timetablePdfState.collectAsStateWithLifecycle()
+        if (pdfState.isGenerating || pdfState.generatedFile != null || pdfState.error != null) {
+            TimetablePdfPreviewDialog(
+                pdfState = pdfState,
+                onSavePdfToUri = viewModel::saveTimetablePdfToUri,
+                onSaveZipToUri = viewModel::saveTimetableZipToUri,
+                onDismiss = viewModel::clearTimetablePdfPreview
+            )
+        }
     }
 
     GlassBackdropCanvas(
@@ -208,10 +243,12 @@ fun Phase10CertificatesScreen(
                 onNavigationClick = onBack,
                 backTestTag = "cert_back_button",
                 actions = {
-                    Phase10LanguageToggleChip(
-                        isHindi = isHindi,
-                        onToggle = viewModel::togglePhase10HindiLabels
-                    )
+                    if (viewModel != null) {
+                        Phase10LanguageToggleChip(
+                            isHindi = isHindi,
+                            onToggle = viewModel::togglePhase10HindiLabels
+                        )
+                    }
                 }
             )
 
@@ -609,7 +646,12 @@ fun Phase10CertificatesScreen(
                                 }
                                 isIssuing = true
                                 formError = null
-                                viewModel.issueSchoolCertificate(
+                                val vm = viewModel
+                                if (vm == null) {
+                                    isIssuing = false
+                                    return@GlassButton
+                                }
+                                vm.issueSchoolCertificate(
                                     student = stu,
                                     certificateType = selectedCertType,
                                     issueDateIso = issueDateIso,
@@ -624,7 +666,11 @@ fun Phase10CertificatesScreen(
                                     isIssuing = false
                                     if (ok && savedCert != null) {
                                         reissuingFromCert = null
-                                        viewModel.generateCertificateA4Pdf(savedCert)
+                                        if (onOpenCertificatePdf != null) {
+                                            onOpenCertificatePdf(savedCert)
+                                        } else {
+                                            vm.generateCertificateA4Pdf(savedCert)
+                                        }
                                         if (savedCert.certificateType == CertificateType.TC && stu.isActiveStatus) {
                                             markLeftDateIso = savedCert.issueDateIso.ifBlank { Phase6DateUtils.todayIso() }
                                             markLeftReason = savedCert.reasonForLeaving.ifBlank { "TC ${savedCert.certificateNumber} issued" }
@@ -653,7 +699,11 @@ fun Phase10CertificatesScreen(
                     GlassTextField(
                         value = registerSearch,
                         onValueChange = { registerSearch = it },
-                        label = p10Label(isHindi, "नंबर, छात्र या जारीकर्ता खोजें", "Search number, student, or issuer"),
+                        label = p10Label(
+                            isHindi,
+                            "नंबर, छात्र, प्रवेश क्र., पिता, फ़ोन या जारीकर्ता खोजें",
+                            "Search number, student, adm no, father, phone, or issuer"
+                        ),
                         leadingIcon = Icons.Default.Search,
                         singleLine = true,
                         modifier = Modifier.testTag("cert_register_search_input")
@@ -661,30 +711,155 @@ fun Phase10CertificatesScreen(
 
                     Spacer(modifier = Modifier.height(spacing.sm))
 
+                    // Session filter: Current session (default) vs All sessions + Date range toggle
                     FlowRow(
                         horizontalArrangement = Arrangement.spacedBy(spacing.sm),
                         verticalArrangement = Arrangement.spacedBy(spacing.xs)
                     ) {
                         GlassChip(
-                            label = p10Label(isHindi, "सभी", "All"),
+                            label = p10Label(isHindi, "सत्र $session", "Session $session"),
+                            selected = !registerAllSessions,
+                            onClick = { registerAllSessions = false },
+                            modifier = Modifier.testTag("cert_filter_current_session")
+                        )
+                        GlassChip(
+                            label = p10Label(isHindi, "सभी सत्र", "All sessions"),
+                            selected = registerAllSessions,
+                            onClick = { registerAllSessions = true },
+                            modifier = Modifier.testTag("cert_filter_all_sessions")
+                        )
+                        GlassChip(
+                            label = if (registerFromDateIso.isNotBlank() || registerToDateIso.isNotBlank()) {
+                                "${registerFromDateIso.ifBlank { "…" }} → ${registerToDateIso.ifBlank { "…" }}"
+                            } else {
+                                p10Label(isHindi, "तिथि सीमा", "Date Range")
+                            },
+                            selected = showDateRangeInputs || registerFromDateIso.isNotBlank() || registerToDateIso.isNotBlank(),
+                            onClick = { showDateRangeInputs = !showDateRangeInputs },
+                            modifier = Modifier.testTag("cert_filter_date_range_toggle")
+                        )
+                    }
+
+                    if (showDateRangeInputs || registerFromDateIso.isNotBlank() || registerToDateIso.isNotBlank()) {
+                        Spacer(modifier = Modifier.height(spacing.xs))
+                        BoxWithConstraints(modifier = Modifier.fillMaxWidth()) {
+                            val tight = AdaptiveLayoutRules.isTightLayout(maxWidth, LocalDensity.current.fontScale)
+                            if (tight) {
+                                Column(verticalArrangement = Arrangement.spacedBy(spacing.xs)) {
+                                    GlassTextField(
+                                        value = registerFromDateIso,
+                                        onValueChange = { registerFromDateIso = it },
+                                        label = p10Label(isHindi, "तिथि से (YYYY-MM-DD)", "From Date (YYYY-MM-DD)"),
+                                        singleLine = true,
+                                        modifier = Modifier.testTag("cert_filter_from_date_input")
+                                    )
+                                    GlassTextField(
+                                        value = registerToDateIso,
+                                        onValueChange = { registerToDateIso = it },
+                                        label = p10Label(isHindi, "तिथि तक (YYYY-MM-DD)", "To Date (YYYY-MM-DD)"),
+                                        singleLine = true,
+                                        modifier = Modifier.testTag("cert_filter_to_date_input")
+                                    )
+                                }
+                            } else {
+                                Row(horizontalArrangement = Arrangement.spacedBy(spacing.sm)) {
+                                    Box(modifier = Modifier.weight(1f)) {
+                                        GlassTextField(
+                                            value = registerFromDateIso,
+                                            onValueChange = { registerFromDateIso = it },
+                                            label = p10Label(isHindi, "तिथि से (YYYY-MM-DD)", "From Date (YYYY-MM-DD)"),
+                                            singleLine = true,
+                                            modifier = Modifier.testTag("cert_filter_from_date_input")
+                                        )
+                                    }
+                                    Box(modifier = Modifier.weight(1f)) {
+                                        GlassTextField(
+                                            value = registerToDateIso,
+                                            onValueChange = { registerToDateIso = it },
+                                            label = p10Label(isHindi, "तिथि तक (YYYY-MM-DD)", "To Date (YYYY-MM-DD)"),
+                                            singleLine = true,
+                                            modifier = Modifier.testTag("cert_filter_to_date_input")
+                                        )
+                                    }
+                                }
+                            }
+                        }
+                    }
+
+                    Spacer(modifier = Modifier.height(spacing.xs))
+
+                    // Type & Status filters
+                    FlowRow(
+                        horizontalArrangement = Arrangement.spacedBy(spacing.sm),
+                        verticalArrangement = Arrangement.spacedBy(spacing.xs)
+                    ) {
+                        GlassChip(
+                            label = p10Label(isHindi, "सभी प्रकार", "All Types"),
                             selected = registerTypeFilter == null,
-                            onClick = { registerTypeFilter = null }
+                            onClick = { registerTypeFilter = null },
+                            modifier = Modifier.testTag("cert_filter_type_all")
                         )
                         CertificateType.entries.forEach { t ->
                             GlassChip(
                                 label = t.shortLabel,
                                 selected = registerTypeFilter == t,
-                                onClick = { registerTypeFilter = if (registerTypeFilter == t) null else t }
+                                onClick = { registerTypeFilter = if (registerTypeFilter == t) null else t },
+                                modifier = Modifier.testTag("cert_filter_type_${t.wireValue.lowercase()}")
                             )
                         }
-                        GlassChip(
-                            label = p10Label(isHindi, "रद्द दिखाएँ", "Show Cancelled"),
-                            selected = includeCancelled,
-                            onClick = { includeCancelled = !includeCancelled }
-                        )
+                        CertificateRegisterStatusFilter.entries.forEach { st ->
+                            GlassChip(
+                                label = if (isHindi) st.labelHi else st.labelEn,
+                                selected = registerStatusFilter == st,
+                                onClick = { registerStatusFilter = st },
+                                modifier = Modifier.testTag("cert_filter_status_${st.wireValue.lowercase()}")
+                            )
+                        }
                     }
 
-                    Spacer(modifier = Modifier.height(spacing.md))
+                    Spacer(modifier = Modifier.height(spacing.xs))
+
+                    // Result count summary line
+                    Row(
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .testTag("cert_register_result_count_row"),
+                        horizontalArrangement = Arrangement.SpaceBetween,
+                        verticalAlignment = Alignment.CenterVertically
+                    ) {
+                        Text(
+                            text = if (isHindi) {
+                                "${registerList.size} प्रमाण पत्र मिले"
+                            } else {
+                                "${registerList.size} certificate(s) found"
+                            },
+                            style = MaterialTheme.typography.labelMedium,
+                            fontWeight = FontWeight.SemiBold,
+                            color = colors.textSecondary,
+                            modifier = Modifier.testTag("cert_register_result_count_text")
+                        )
+                        if (registerSearch.isNotBlank() || registerAllSessions || registerTypeFilter != null ||
+                            registerStatusFilter != CertificateRegisterStatusFilter.ALL ||
+                            registerFromDateIso.isNotBlank() || registerToDateIso.isNotBlank()
+                        ) {
+                            GlassChip(
+                                label = p10Label(isHindi, "फ़िल्टर साफ़ करें", "Clear Filters"),
+                                selected = false,
+                                onClick = {
+                                    registerSearch = ""
+                                    registerAllSessions = false
+                                    registerTypeFilter = null
+                                    registerStatusFilter = CertificateRegisterStatusFilter.ALL
+                                    registerFromDateIso = ""
+                                    registerToDateIso = ""
+                                    showDateRangeInputs = false
+                                },
+                                modifier = Modifier.testTag("cert_register_clear_filters")
+                            )
+                        }
+                    }
+
+                    Spacer(modifier = Modifier.height(spacing.sm))
 
                     if (registerList.isEmpty()) {
                         Box(
@@ -694,8 +869,12 @@ fun Phase10CertificatesScreen(
                             contentAlignment = Alignment.Center
                         ) {
                             EmptyState(
-                                title = p10Label(isHindi, "कोई प्रमाण पत्र नहीं", "No certificates issued yet"),
-                                message = p10Label(isHindi, "अभी कोई प्रमाण पत्र जारी नहीं हुआ है।", "Issue a certificate from the Prepare tab."),
+                                title = p10Label(isHindi, "कोई प्रमाण पत्र नहीं", "No certificates found"),
+                                message = p10Label(
+                                    isHindi,
+                                    "चयनित फ़िल्टर या खोज के लिए कोई प्रमाण पत्र नहीं मिला।",
+                                    "No certificates match the current search or filters."
+                                ),
                                 icon = Icons.Default.Description
                             )
                         }
@@ -703,17 +882,28 @@ fun Phase10CertificatesScreen(
                         LazyColumn(
                             modifier = Modifier
                                 .fillMaxSize()
-                                .windowInsetsPadding(WindowInsets.navigationBars),
+                                .windowInsetsPadding(WindowInsets.navigationBars)
+                                .testTag("cert_register_list"),
                             verticalArrangement = Arrangement.spacedBy(spacing.md),
                             contentPadding = PaddingValues(bottom = 80.dp)
                         ) {
                             items(registerList, key = { it.id }) { cert ->
+                                val livePhone = remember(cert.id, cert.studentId, entityLookup) {
+                                    CertificateEngine.resolveLiveStudentPhonesForCertificate(cert, entityLookup).firstOrNull().orEmpty()
+                                }
                                 CertificateRegisterCard(
                                     cert = cert,
+                                    liveStudentPhone = livePhone,
                                     isHindi = isHindi,
                                     canEdit = canEdit,
                                     deletedUserUids = uiState.deletedUserUids,
-                                    onOpenPdf = { viewModel.generateCertificateA4Pdf(cert) },
+                                    onOpenPdf = {
+                                        if (onOpenCertificatePdf != null) {
+                                            onOpenCertificatePdf(cert)
+                                        } else {
+                                            viewModel?.generateCertificateA4Pdf(cert)
+                                        }
+                                    },
                                     onCancelClick = {
                                         cancelTargetCert = cert
                                         cancelReasonText = ""
@@ -756,7 +946,7 @@ fun Phase10CertificatesScreen(
             isDestructiveConfirm = true,
             confirmTestTag = "cert_confirm_cancel_button",
             onConfirm = {
-                viewModel.cancelSchoolCertificate(cert, cancelReasonText) { ok, err ->
+                viewModel?.cancelSchoolCertificate(cert, cancelReasonText) { ok, err ->
                     if (ok) cancelTargetCert = null else cancelError = err
                 }
             },
@@ -801,7 +991,7 @@ fun Phase10CertificatesScreen(
             confirmLabel = p10Label(isHindi, "हाँ, Left मार्क करें", "Yes, Mark Left"),
             confirmTestTag = "cert_mark_student_left_confirm",
             onConfirm = {
-                viewModel.markStudentLeftAfterTc(stu, markLeftDateIso, markLeftReason) { _, _ ->
+                viewModel?.markStudentLeftAfterTc(stu, markLeftDateIso, markLeftReason) { _, _ ->
                     markLeftPromptTarget = null
                 }
             },
@@ -837,6 +1027,7 @@ fun Phase10CertificatesScreen(
 @Composable
 private fun CertificateRegisterCard(
     cert: SchoolCertificateRecord,
+    liveStudentPhone: String = "",
     isHindi: Boolean,
     canEdit: Boolean,
     deletedUserUids: Set<String> = emptySet(),
@@ -896,6 +1087,7 @@ private fun CertificateRegisterCard(
         modifier = Modifier
             .fillMaxWidth()
             .calmEnterOnce()
+            .clickable { onOpenPdf() }
             .testTag("cert_register_card_${cert.certificateNumber}")
     ) {
         Row(
@@ -948,6 +1140,26 @@ private fun CertificateRegisterCard(
             style = MaterialTheme.typography.bodyMedium,
             fontWeight = FontWeight.SemiBold
         )
+
+        val fatherAndPhoneLine = buildList {
+            if (cert.fatherName.isNotBlank()) {
+                add("${p10Label(isHindi, "पिता", "Father")}: ${cert.fatherName}")
+            }
+            if (liveStudentPhone.isNotBlank()) {
+                add("${p10Label(isHindi, "फ़ोन", "Phone")}: $liveStudentPhone")
+            }
+            if (cert.session.isNotBlank()) {
+                add("${p10Label(isHindi, "सत्र", "Session")}: ${cert.session}")
+            }
+        }.joinToString(" • ")
+
+        if (fatherAndPhoneLine.isNotBlank()) {
+            Text(
+                text = fatherAndPhoneLine,
+                style = MaterialTheme.typography.bodySmall,
+                color = colors.textSecondary
+            )
+        }
 
         Text(
             text = "${p10Label(isHindi, "तिथि", "Date")}: ${Phase6DateUtils.formatDisplayDate(cert.issueDateIso)} • ${p10Label(isHindi, "जारीकर्ता", "Issued by")}: $issuedByLabel",

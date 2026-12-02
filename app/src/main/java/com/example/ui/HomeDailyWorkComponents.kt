@@ -1460,6 +1460,7 @@ fun HomeRecentActivityCard(
     isHindi: Boolean,
     onOpenReceipt: (FeeReceiptRecord) -> Unit,
     onOpenStudentProfile: (StudentEntity, String) -> Unit,
+    onOpenFeeRegister: (() -> Unit)? = null,
     modifier: Modifier = Modifier
 ) {
     if (recentReceipts.isEmpty() && recentStudents.isEmpty()) return
@@ -1478,12 +1479,27 @@ fun HomeRecentActivityCard(
         )
 
         if (recentReceipts.isNotEmpty()) {
-            Text(
-                text = if (isHindi) "अंतिम रसीदें (${recentReceipts.size})" else "Recent receipts (${recentReceipts.size})",
-                style = MaterialTheme.typography.labelMedium,
-                fontWeight = FontWeight.SemiBold,
-                color = colors.textSecondary
-            )
+            Row(
+                modifier = Modifier.fillMaxWidth(),
+                horizontalArrangement = Arrangement.SpaceBetween,
+                verticalAlignment = Alignment.CenterVertically
+            ) {
+                Text(
+                    text = if (isHindi) "अंतिम रसीदें (${recentReceipts.size})" else "Recent receipts (${recentReceipts.size})",
+                    style = MaterialTheme.typography.labelMedium,
+                    fontWeight = FontWeight.SemiBold,
+                    color = colors.textSecondary,
+                    modifier = Modifier.weight(1f)
+                )
+                if (onOpenFeeRegister != null) {
+                    GlassChip(
+                        label = if (isHindi) "शुल्क रजिस्टर" else "Fee Register",
+                        selected = false,
+                        onClick = onOpenFeeRegister,
+                        modifier = Modifier.testTag("home_recent_receipts_open_fee_register")
+                    )
+                }
+            }
             Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
                 recentReceipts.forEach { item ->
                     val r = item.receipt

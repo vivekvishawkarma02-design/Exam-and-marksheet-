@@ -24,15 +24,77 @@ enum class OperationType(val value: String) {
 class FirestoreOperationException(
     val collectionPath: String,
     val operationType: OperationType,
-    cause: Throwable
+    cause: Throwable,
+    val stepIndex: Int? = null,
+    val totalSteps: Int? = null,
+    val stepLabelEn: String? = null,
+    val stepLabelHi: String? = null
 ) : Exception(cause.message, cause)
 
 data class SyncErrorDetails(
     val friendlyMessage: String,
-    val technicalLine: String
+    val technicalLine: String,
+    val stepLineEn: String = "",
+    val stepLineHi: String = ""
 )
 
+/**
+ * State for the centered step-aware error dialog on the Members & Access screen.
+ */
+data class MembersActionErrorDialogState(
+    val titleEn: String,
+    val titleHi: String,
+    val stepProgressEn: String,
+    val stepProgressHi: String,
+    val friendlyMessageEn: String,
+    val friendlyMessageHi: String,
+    val technicalLine: String
+) {
+    val actionTitleEn: String get() = titleEn
+    val actionTitleHi: String get() = titleHi
+    val stepLineEn: String get() = stepProgressEn
+    val stepLineHi: String get() = stepProgressHi
+    val bilingualStepText: String
+        get() = when {
+            stepProgressEn.isNotBlank() && stepProgressHi.isNotBlank() -> "$stepProgressEn\n$stepProgressHi"
+            stepProgressEn.isNotBlank() -> stepProgressEn
+            else -> stepProgressHi
+        }
+}
+
 const val SYNC_TECH_LINE_SEPARATOR = "\n__SYNC_TECH__:"
+
+fun formatStepProgressLineEn(stepIndex: Int, totalSteps: Int, stepLabelEn: String): String {
+    val cleanLabel = stepLabelEn.trim()
+    if (stepIndex <= 0 || totalSteps <= 0 || cleanLabel.isBlank()) return ""
+    return "Step $stepIndex of $totalSteps: $cleanLabel"
+}
+
+fun formatStepProgressLineHi(stepIndex: Int, totalSteps: Int, stepLabelHi: String): String {
+    val cleanLabel = stepLabelHi.trim()
+    if (stepIndex <= 0 || totalSteps <= 0 || cleanLabel.isBlank()) return ""
+    return "चरण $stepIndex / $totalSteps: $cleanLabel"
+}
+
+fun formatBilingualStepProgressLine(
+    stepIndex: Int?,
+    totalSteps: Int?,
+    stepLabelEn: String?,
+    stepLabelHi: String?
+): String {
+    if (stepIndex == null || totalSteps == null || stepIndex <= 0 || totalSteps <= 0) return ""
+    val en = formatStepProgressLineEn(stepIndex, totalSteps, stepLabelEn.orEmpty())
+    val hi = formatStepProgressLineHi(stepIndex, totalSteps, stepLabelHi.orEmpty())
+    return when {
+        en.isNotBlank() && hi.isNotBlank() -> "$en • $hi"
+        en.isNotBlank() -> en
+        else -> hi
+    }
+}
+
+fun extractFirestoreOperationException(exception: Throwable): FirestoreOperationException? =
+    generateSequence(exception) { it.cause }
+        .firstOrNull { it is FirestoreOperationException } as? FirestoreOperationException
 
 /**
  * Sanitizes a Firestore path so only clean collection/document path segments appear
@@ -73,8 +135,7 @@ fun extractTechnicalErrorLine(
     fallbackPath: String? = null,
     fallbackOperation: OperationType? = null
 ): String {
-    val opErr = generateSequence(exception) { it.cause }
-        .firstOrNull { it is FirestoreOperationException } as? FirestoreOperationException
+    val opErr = extractFirestoreOperationException(exception)
     return if (opErr != null) {
         formatTechnicalErrorLine(opErr.collectionPath, opErr.operationType)
     } else {
@@ -89,18 +150,38 @@ fun extractTechnicalErrorLine(
 fun wrapFirestoreOperationError(
     exception: Throwable,
     operationType: OperationType,
-    path: String?
+    path: String?,
+    stepIndex: Int? = null,
+    totalSteps: Int? = null,
+    stepLabelEn: String? = null,
+    stepLabelHi: String? = null
 ): Throwable {
     if (exception is CancellationException) return exception
-    val existing = generateSequence(exception) { it.cause }
-        .firstOrNull { it is FirestoreOperationException }
-    if (existing != null) return exception
+    val existing = extractFirestoreOperationException(exception)
+    if (existing != null) {
+        if (existing.stepIndex == null && stepIndex != null) {
+            return FirestoreOperationException(
+                collectionPath = existing.collectionPath,
+                operationType = existing.operationType,
+                cause = existing.cause ?: existing,
+                stepIndex = stepIndex,
+                totalSteps = totalSteps,
+                stepLabelEn = stepLabelEn,
+                stepLabelHi = stepLabelHi
+            )
+        }
+        return exception
+    }
     val cleanPath = sanitizeFirestorePathForDisplay(path)
     if (cleanPath.isBlank()) return exception
     return FirestoreOperationException(
         collectionPath = cleanPath,
         operationType = operationType,
-        cause = exception
+        cause = exception,
+        stepIndex = stepIndex,
+        totalSteps = totalSteps,
+        stepLabelEn = stepLabelEn,
+        stepLabelHi = stepLabelHi
     )
 }
 
@@ -129,7 +210,48 @@ fun buildSyncErrorDetails(
 ): SyncErrorDetails {
     val friendly = friendlyFirestoreErrorTextOnly(exception, fallback, isHindi)
     val tech = extractTechnicalErrorLine(exception, path, operationType)
-    return SyncErrorDetails(friendlyMessage = friendly, technicalLine = tech)
+    val opErr = extractFirestoreOperationException(exception)
+    val stepEn = if (opErr?.stepIndex != null && opErr.totalSteps != null) {
+        formatStepProgressLineEn(opErr.stepIndex, opErr.totalSteps, opErr.stepLabelEn.orEmpty())
+    } else ""
+    val stepHi = if (opErr?.stepIndex != null && opErr.totalSteps != null) {
+        formatStepProgressLineHi(opErr.stepIndex, opErr.totalSteps, opErr.stepLabelHi.orEmpty())
+    } else ""
+    return SyncErrorDetails(
+        friendlyMessage = friendly,
+        technicalLine = tech,
+        stepLineEn = stepEn,
+        stepLineHi = stepHi
+    )
+}
+
+fun buildMembersActionErrorDialogState(
+    error: Throwable,
+    actionTitleEn: String,
+    actionTitleHi: String,
+    fallbackActionMessage: String,
+    fallbackHi: String = fallbackActionMessage,
+    defaultStepIndex: Int = 1,
+    defaultTotalSteps: Int = 1,
+    defaultStepLabelEn: String = actionTitleEn.lowercase(),
+    defaultStepLabelHi: String = actionTitleHi,
+    defaultPath: String? = null,
+    defaultOperation: OperationType? = null
+): MembersActionErrorDialogState {
+    val opErr = extractFirestoreOperationException(error)
+    val sIdx = opErr?.stepIndex ?: defaultStepIndex
+    val sTotal = opErr?.totalSteps ?: defaultTotalSteps
+    val sEn = opErr?.stepLabelEn?.takeIf { it.isNotBlank() } ?: defaultStepLabelEn
+    val sHi = opErr?.stepLabelHi?.takeIf { it.isNotBlank() } ?: defaultStepLabelHi
+    return MembersActionErrorDialogState(
+        titleEn = actionTitleEn,
+        titleHi = actionTitleHi,
+        stepProgressEn = formatStepProgressLineEn(sIdx, sTotal, sEn),
+        stepProgressHi = formatStepProgressLineHi(sIdx, sTotal, sHi),
+        friendlyMessageEn = friendlyFirestoreErrorTextOnly(error, fallbackActionMessage, isHindi = false),
+        friendlyMessageHi = friendlyFirestoreErrorTextOnly(error, fallbackHi, isHindi = true),
+        technicalLine = extractTechnicalErrorLine(error, defaultPath, defaultOperation)
+    )
 }
 
 fun formatTechnicalLineLabel(technicalLine: String, isHindi: Boolean = false): String {
@@ -252,10 +374,23 @@ fun friendlyFirestoreErrorMessage(
     isHindi: Boolean = false
 ): String {
     val friendly = friendlyFirestoreErrorTextOnly(exception, fallback, isHindi)
+    val opErr = extractFirestoreOperationException(exception)
+    val stepLine = formatBilingualStepProgressLine(
+        stepIndex = opErr?.stepIndex,
+        totalSteps = opErr?.totalSteps,
+        stepLabelEn = opErr?.stepLabelEn,
+        stepLabelHi = opErr?.stepLabelHi
+    )
     val techLine = extractTechnicalErrorLine(exception)
-    return if (techLine.isBlank()) {
-        friendly
-    } else {
-        "$friendly\n${formatTechnicalLineLabel(techLine, isHindi)}"
+    return buildString {
+        append(friendly)
+        if (stepLine.isNotBlank()) {
+            append('\n')
+            append(stepLine)
+        }
+        if (techLine.isNotBlank()) {
+            append('\n')
+            append(formatTechnicalLineLabel(techLine, isHindi))
+        }
     }
 }

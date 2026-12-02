@@ -262,6 +262,8 @@ import com.example.util.TimetablePdfGenerator
 import com.example.util.TimetablePrintOrientation
 import com.example.util.WorkloadReportPdfGenerator
 import com.example.util.WorkloadReportPrintBundle
+import com.example.util.MembersActionErrorDialogState
+import com.example.util.buildMembersActionErrorDialogState
 import com.example.util.buildSyncErrorDetails
 import com.example.util.friendlyFirestoreErrorMessage
 import com.example.util.handleFirestoreError
@@ -486,7 +488,9 @@ data class SchoolUiState(
     val visitorEntries: List<VisitorEntryRecord> = emptyList(),
     // Phase S1: Signatures and School Seal
     val schoolSignatures: List<SchoolSignatureVersion> = emptyList(),
-    val schoolSignaturePrintConfigs: List<SchoolSignaturePrintConfig> = emptyList()
+    val schoolSignaturePrintConfigs: List<SchoolSignaturePrintConfig> = emptyList(),
+    // FIX-P3: Centered step-aware error dialog state for Members & Access screen
+    val membersActionErrorDialog: MembersActionErrorDialogState? = null
 ) {
     val canViewFees: Boolean
         get() = activeOrg == null || Phase9AccessEvaluator.canViewFees(accessProfile)
@@ -2206,6 +2210,18 @@ class SchoolViewModel(
     private val _deleteOrgState = MutableStateFlow(DeleteOrgUiState())
     val deleteOrgState: StateFlow<DeleteOrgUiState> = _deleteOrgState.asStateFlow()
 
+    private val _membersActionErrorDialog = MutableStateFlow<MembersActionErrorDialogState?>(null)
+    val membersActionErrorDialog: StateFlow<MembersActionErrorDialogState?> = _membersActionErrorDialog.asStateFlow()
+
+    fun showMembersActionErrorDialog(dialog: MembersActionErrorDialogState) {
+        _membersActionErrorDialog.value = dialog
+    }
+
+    fun dismissMembersActionErrorDialog() {
+        _membersActionErrorDialog.value = null
+        _testUiStateOverride.value = _testUiStateOverride.value?.copy(membersActionErrorDialog = null)
+    }
+
     private val _orgState = MutableStateFlow<CloudOrganisation?>(null)
     private val _ownMember = MutableStateFlow<CloudMember?>(null)
     private val _schoolsSnapshot = MutableStateFlow(CloudSchoolsSnapshot())
@@ -2652,9 +2668,11 @@ class SchoolViewModel(
 
     val uiState: StateFlow<SchoolUiState> = combine(
         computedUiStateFlow,
-        _testUiStateOverride
-    ) { computed, override ->
-        override ?: computed
+        _testUiStateOverride,
+        _membersActionErrorDialog
+    ) { computed, override, errDialog ->
+        val base = override ?: computed
+        if (errDialog != null) base.copy(membersActionErrorDialog = errDialog) else base
     }.stateIn(
         scope = viewModelScope,
         started = SharingStarted.WhileSubscribed(5_000),
@@ -4555,6 +4573,19 @@ class SchoolViewModel(
                     effectiveSavedRoleId = newId
                     effectiveCustomName = saveAsReusableRoleName.trim()
                 }.onFailure { err ->
+                    val dialogState = buildMembersActionErrorDialogState(
+                        error = err,
+                        actionTitleEn = "Could not approve join request",
+                        actionTitleHi = "जॉइन रिक्वेस्ट स्वीकृत नहीं हो सकी",
+                        fallbackActionMessage = "Could not save custom role.",
+                        defaultStepIndex = 1,
+                        defaultTotalSteps = 3,
+                        defaultStepLabelEn = "saving custom role",
+                        defaultStepLabelHi = "कस्टम रोल सेव करना",
+                        defaultPath = "organisations/$orgId/savedRoles",
+                        defaultOperation = OperationType.CREATE
+                    )
+                    _membersActionErrorDialog.value = dialogState
                     val msg = friendlyFirestoreErrorMessage(err, "Could not save custom role.")
                     emitMessage(msg)
                     onResult(false, msg)
@@ -4612,6 +4643,20 @@ class SchoolViewModel(
                 emitMessage("Approved ${request.name} as $roleLabel")
                 onResult(true, null)
             }.onFailure { err ->
+                val targetUid = request.uid.trim().ifBlank { request.id.trim() }
+                val dialogState = buildMembersActionErrorDialogState(
+                    error = err,
+                    actionTitleEn = "Could not approve join request",
+                    actionTitleHi = "जॉइन रिक्वेस्ट स्वीकृत नहीं हो सकी",
+                    fallbackActionMessage = "Could not approve join request.",
+                    defaultStepIndex = 2,
+                    defaultTotalSteps = 3,
+                    defaultStepLabelEn = "saving member",
+                    defaultStepLabelHi = "सदस्य सेव करना",
+                    defaultPath = "organisations/$orgId/members/$targetUid",
+                    defaultOperation = OperationType.WRITE
+                )
+                _membersActionErrorDialog.value = dialogState
                 val msg = friendlyFirestoreErrorMessage(err, "Could not approve join request.")
                 emitMessage(msg)
                 onResult(false, msg)
@@ -4623,7 +4668,22 @@ class SchoolViewModel(
         viewModelScope.launch {
             orgRepo.rejectJoinRequest(orgId, request, reason)
                 .onSuccess { emitMessage("Rejected join request from ${request.name}") }
-                .onFailure { emitMessage(friendlyFirestoreErrorMessage(it, "Could not reject request.")) }
+                .onFailure { err ->
+                    val reqDocId = request.id.trim().ifBlank { request.uid.trim() }
+                    _membersActionErrorDialog.value = buildMembersActionErrorDialogState(
+                        error = err,
+                        actionTitleEn = "Could not reject join request",
+                        actionTitleHi = "जॉइन रिक्वेस्ट अस्वीकार नहीं हो सकी",
+                        fallbackActionMessage = "Could not reject request.",
+                        defaultStepIndex = 1,
+                        defaultTotalSteps = 1,
+                        defaultStepLabelEn = "rejecting join request",
+                        defaultStepLabelHi = "जॉइन रिक्वेस्ट अस्वीकार करना",
+                        defaultPath = "organisations/$orgId/joinRequests/$reqDocId",
+                        defaultOperation = OperationType.UPDATE
+                    )
+                    emitMessage(friendlyFirestoreErrorMessage(err, "Could not reject request."))
+                }
         }
     }
 
@@ -4684,6 +4744,19 @@ class SchoolViewModel(
                 emitMessage("Updated access for ${targetMember.name}")
                 onResult(true, null)
             }.onFailure { err ->
+                val targetUid = targetMember.uid.trim().ifBlank { targetMember.id.trim() }
+                _membersActionErrorDialog.value = buildMembersActionErrorDialogState(
+                    error = err,
+                    actionTitleEn = "Could not update member permissions",
+                    actionTitleHi = "सदस्य अनुमतियां अपडेट नहीं हो सकीं",
+                    fallbackActionMessage = "Could not update member access.",
+                    defaultStepIndex = 1,
+                    defaultTotalSteps = 1,
+                    defaultStepLabelEn = "updating member permissions",
+                    defaultStepLabelHi = "सदस्य अनुमतियां अपडेट करना",
+                    defaultPath = "organisations/$orgId/members/$targetUid",
+                    defaultOperation = OperationType.UPDATE
+                )
                 val msg = friendlyFirestoreErrorMessage(err, "Could not update member access.")
                 emitMessage(msg)
                 onResult(false, msg)
@@ -4737,6 +4810,18 @@ class SchoolViewModel(
                     ).onSuccess { updatedCount ->
                         emitMessage("Saved role '${name.trim()}' updated and applied to $updatedCount member(s)")
                     }.onFailure { err ->
+                        _membersActionErrorDialog.value = buildMembersActionErrorDialogState(
+                            error = err,
+                            actionTitleEn = "Could not apply saved role to members",
+                            actionTitleHi = "सदस्यों पर सेव किया गया रोल लागू नहीं हो सका",
+                            fallbackActionMessage = "Saved role updated, but applying to some members failed.",
+                            defaultStepIndex = 2,
+                            defaultTotalSteps = 2,
+                            defaultStepLabelEn = "applying saved role to members",
+                            defaultStepLabelHi = "सदस्यों पर सेव किया गया रोल लागू करना",
+                            defaultPath = "organisations/$orgId/members",
+                            defaultOperation = OperationType.UPDATE
+                        )
                         emitMessage(friendlyFirestoreErrorMessage(err, "Saved role updated, but applying to some members failed."))
                     }
                 } else {
@@ -4747,6 +4832,18 @@ class SchoolViewModel(
                 }
                 onResult(true, null)
             }.onFailure { err ->
+                _membersActionErrorDialog.value = buildMembersActionErrorDialogState(
+                    error = err,
+                    actionTitleEn = "Could not save custom role",
+                    actionTitleHi = "कस्टम रोल सेव नहीं हो सका",
+                    fallbackActionMessage = "Could not save custom role.",
+                    defaultStepIndex = 1,
+                    defaultTotalSteps = 1,
+                    defaultStepLabelEn = "saving custom role",
+                    defaultStepLabelHi = "कस्टम रोल सेव करना",
+                    defaultPath = "organisations/$orgId/savedRoles/${roleId ?: "new"}",
+                    defaultOperation = if (roleId.isNullOrBlank()) OperationType.CREATE else OperationType.UPDATE
+                )
                 val msg = friendlyFirestoreErrorMessage(err, "Could not save custom role.")
                 emitMessage(msg)
                 onResult(false, msg)
@@ -4781,6 +4878,18 @@ class SchoolViewModel(
                     onResult(true, null)
                 }
                 .onFailure { err ->
+                    _membersActionErrorDialog.value = buildMembersActionErrorDialogState(
+                        error = err,
+                        actionTitleEn = "Could not delete saved role",
+                        actionTitleHi = "सेव किया गया रोल हटाया नहीं जा सका",
+                        fallbackActionMessage = "Could not delete saved role.",
+                        defaultStepIndex = 1,
+                        defaultTotalSteps = 1,
+                        defaultStepLabelEn = "deleting saved role",
+                        defaultStepLabelHi = "सेव किया गया रोल हटाना",
+                        defaultPath = "organisations/$orgId/savedRoles/${role.id}",
+                        defaultOperation = OperationType.DELETE
+                    )
                     val msg = friendlyFirestoreErrorMessage(err, "Could not delete saved role.")
                     emitMessage(msg)
                     onResult(false, msg)
@@ -4802,7 +4911,22 @@ class SchoolViewModel(
         viewModelScope.launch {
             orgRepo.removeMember(orgId, targetMember)
                 .onSuccess { emitMessage("Removed ${targetMember.name} from organisation") }
-                .onFailure { emitMessage(friendlyFirestoreErrorMessage(it, "Could not remove member.")) }
+                .onFailure { err ->
+                    val targetUid = targetMember.uid.trim().ifBlank { targetMember.id.trim() }
+                    _membersActionErrorDialog.value = buildMembersActionErrorDialogState(
+                        error = err,
+                        actionTitleEn = "Could not remove member",
+                        actionTitleHi = "सदस्य को हटाया नहीं जा सका",
+                        fallbackActionMessage = "Could not remove member.",
+                        defaultStepIndex = 1,
+                        defaultTotalSteps = 1,
+                        defaultStepLabelEn = "removing member",
+                        defaultStepLabelHi = "सदस्य को हटाना",
+                        defaultPath = "organisations/$orgId/members/$targetUid",
+                        defaultOperation = OperationType.DELETE
+                    )
+                    emitMessage(friendlyFirestoreErrorMessage(err, "Could not remove member."))
+                }
         }
     }
 
@@ -4835,6 +4959,18 @@ class SchoolViewModel(
                 emitMessage("Created one-time invite code: ${created.code}")
                 onCreated(created)
             }.onFailure { err ->
+                _membersActionErrorDialog.value = buildMembersActionErrorDialogState(
+                    error = err,
+                    actionTitleEn = "Could not create invite code",
+                    actionTitleHi = "आमंत्रण कोड नहीं बनाया जा सका",
+                    fallbackActionMessage = "Could not create invite code.",
+                    defaultStepIndex = 1,
+                    defaultTotalSteps = 1,
+                    defaultStepLabelEn = "creating invite code",
+                    defaultStepLabelHi = "आमंत्रण कोड बनाना",
+                    defaultPath = "organisations/$orgId/inviteCodes",
+                    defaultOperation = OperationType.CREATE
+                )
                 emitMessage(friendlyFirestoreErrorMessage(err, "Could not create invite code."))
             }
         }
@@ -4844,7 +4980,21 @@ class SchoolViewModel(
         viewModelScope.launch {
             orgRepo.deleteInviteCode(orgId, inviteCode)
                 .onSuccess { emitMessage("Revoked invite code $inviteCode") }
-                .onFailure { emitMessage(friendlyFirestoreErrorMessage(it, "Could not revoke invite code.")) }
+                .onFailure { err ->
+                    _membersActionErrorDialog.value = buildMembersActionErrorDialogState(
+                        error = err,
+                        actionTitleEn = "Could not revoke invite code",
+                        actionTitleHi = "आमंत्रण कोड रद्द नहीं किया जा सका",
+                        fallbackActionMessage = "Could not revoke invite code.",
+                        defaultStepIndex = 1,
+                        defaultTotalSteps = 1,
+                        defaultStepLabelEn = "revoking invite code",
+                        defaultStepLabelHi = "आमंत्रण कोड रद्द करना",
+                        defaultPath = "organisations/$orgId/inviteCodes/$inviteCode",
+                        defaultOperation = OperationType.DELETE
+                    )
+                    emitMessage(friendlyFirestoreErrorMessage(err, "Could not revoke invite code."))
+                }
         }
     }
 
@@ -5078,7 +5228,21 @@ class SchoolViewModel(
                     emitMessage("Transferred ownership to ${targetMember.name}. You are now Former Owner.")
                     onTransferred()
                 }
-                .onFailure { emitMessage(friendlyFirestoreErrorMessage(it, "Could not transfer ownership.")) }
+                .onFailure { err ->
+                    _membersActionErrorDialog.value = buildMembersActionErrorDialogState(
+                        error = err,
+                        actionTitleEn = "Could not transfer school ownership",
+                        actionTitleHi = "स्कूल स्वामित्व स्थानांतरित नहीं हो सका",
+                        fallbackActionMessage = "Could not transfer ownership.",
+                        defaultStepIndex = 1,
+                        defaultTotalSteps = 1,
+                        defaultStepLabelEn = "transferring school ownership",
+                        defaultStepLabelHi = "स्कूल स्वामित्व स्थानांतरित करना",
+                        defaultPath = "organisations/${org.id}",
+                        defaultOperation = OperationType.UPDATE
+                    )
+                    emitMessage(friendlyFirestoreErrorMessage(err, "Could not transfer ownership."))
+                }
         }
     }
 

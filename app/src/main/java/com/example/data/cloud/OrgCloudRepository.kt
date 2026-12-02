@@ -626,7 +626,17 @@ class OrgCloudRepository(
             throw e
         } catch (e: Exception) {
             handleFirestoreError(e, OperationType.CREATE, path)
-            Result.failure(e)
+            Result.failure(
+                wrapFirestoreOperationError(
+                    exception = e,
+                    operationType = OperationType.CREATE,
+                    path = path,
+                    stepIndex = 1,
+                    totalSteps = 1,
+                    stepLabelEn = "creating invite code",
+                    stepLabelHi = "इनवाइट कोड बनाना"
+                )
+            )
         }
     }
 
@@ -643,7 +653,17 @@ class OrgCloudRepository(
             throw e
         } catch (e: Exception) {
             handleFirestoreError(e, OperationType.DELETE, path)
-            Result.failure(e)
+            Result.failure(
+                wrapFirestoreOperationError(
+                    exception = e,
+                    operationType = OperationType.DELETE,
+                    path = path,
+                    stepIndex = 1,
+                    totalSteps = 1,
+                    stepLabelEn = "revoking invite code",
+                    stepLabelHi = "इनवाइट कोड रद्द करना"
+                )
+            )
         }
     }
 
@@ -1087,37 +1107,60 @@ class OrgCloudRepository(
         val cleanCustomRole = customRoleName.trim().take(60)
         val cleanSavedRoleId = savedRoleId.trim().take(128)
         val roleDisplay = com.example.domain.OrgMemberRoleDisplay.resolveBadgeLabel(safeRole, cleanCustomRole)
-        val path = "organisations/$orgId/members/${request.uid}"
+        val targetUid = request.uid.trim().ifBlank { request.id.trim() }
+        val reqDocId = request.id.trim().ifBlank { targetUid }
+        val totalSteps = 3
+        var currentStepIndex = 1
+        var currentStepLabelEn = "checking existing member"
+        var currentStepLabelHi = "मौजूदा सदस्य की जांच करना"
+        var currentPath = "organisations/$orgId/members/$targetUid"
+        var currentOp = OperationType.GET
         return try {
             requireOnline("approve a join request")
             val orgRef = db.collection("organisations").document(orgId)
-            val memberRef = orgRef.collection("members").document(request.uid)
+            val memberRef = orgRef.collection("members").document(targetUid)
             val existingMemberSnap = memberRef.get().await()
             val resolvedAllSchools = allSchools
             val resolvedSchools = if (resolvedAllSchools) emptyList<String>() else allowedSchoolIds.take(50)
-            val batch = db.batch()
+
+            currentStepIndex = 2
+            currentStepLabelEn = "saving member"
+            currentStepLabelHi = "सदस्य सेव करना"
+            currentPath = "organisations/$orgId/members/$targetUid"
             if (existingMemberSnap.exists()) {
+                currentOp = OperationType.UPDATE
                 val existingRole = (existingMemberSnap.getString("role") ?: "").uppercase()
                 if (existingRole == OrgRole.OWNER.name) {
                     return Result.failure(IllegalStateException("Cannot overwrite organisation owner membership"))
                 }
-                batch.update(
-                    memberRef,
-                    mapOf(
-                        "role" to safeRole.name,
-                        "status" to MemberStatus.ACTIVE.wireValue,
-                        "allSchools" to resolvedAllSchools,
-                        "schools" to resolvedSchools,
-                        "permissions" to permissions.toFirestoreMap(),
-                        "assignedClassSubjects" to emptyList<String>(),
-                        "customRoleName" to cleanCustomRole,
-                        "savedRoleId" to cleanSavedRoleId,
-                        "updatedAt" to FieldValue.serverTimestamp()
-                    )
+                val updatePayload = linkedMapOf<String, Any>(
+                    "role" to safeRole.name,
+                    "status" to MemberStatus.ACTIVE.wireValue,
+                    "allSchools" to resolvedAllSchools,
+                    "schools" to resolvedSchools,
+                    "permissions" to permissions.toFirestoreMap(),
+                    "assignedClassSubjects" to emptyList<String>(),
+                    "customRoleName" to cleanCustomRole,
+                    "savedRoleId" to cleanSavedRoleId,
+                    "updatedAt" to FieldValue.serverTimestamp()
                 )
+                if (existingMemberSnap.getString("uid").isNullOrBlank()) {
+                    updatePayload["uid"] = targetUid
+                }
+                if (existingMemberSnap.getString("name").isNullOrBlank() && request.name.isNotBlank()) {
+                    updatePayload["name"] = request.name.trim().take(120)
+                }
+                if (existingMemberSnap.getString("email") == null) {
+                    updatePayload["email"] = request.email.trim().take(160)
+                }
+                if (existingMemberSnap.getString("mobile") == null) {
+                    updatePayload["mobile"] = request.phone.trim().take(40)
+                }
+                memberRef.update(updatePayload).await()
             } else {
+                currentOp = OperationType.CREATE
                 val memberData = linkedMapOf<String, Any>(
-                    "uid" to request.uid,
+                    "uid" to targetUid,
                     "name" to request.name.ifBlank { "Member" }.take(120),
                     "email" to request.email.take(160),
                     "mobile" to request.phone.trim().take(40),
@@ -1137,31 +1180,47 @@ class OrgCloudRepository(
                     "createdAt" to FieldValue.serverTimestamp(),
                     "updatedAt" to FieldValue.serverTimestamp()
                 )
-                batch.set(memberRef, memberData)
+                memberRef.set(memberData).await()
             }
-            batch.update(
-                orgRef.collection("joinRequests").document(request.uid),
-                mapOf(
-                    "status" to "approved",
-                    "reviewedByUid" to actorUid,
-                    "rejectionReason" to "",
-                    "updatedAt" to FieldValue.serverTimestamp()
-                )
-            )
-            batch.commit().await()
+
+            currentStepIndex = 3
+            currentStepLabelEn = "updating join request"
+            currentStepLabelHi = "जॉइन रिक्वेस्ट अपडेट करना"
+            currentPath = "organisations/$orgId/joinRequests/$reqDocId"
+            currentOp = OperationType.UPDATE
+            orgRef.collection("joinRequests").document(reqDocId)
+                .update(
+                    mapOf(
+                        "status" to "approved",
+                        "reviewedByUid" to actorUid,
+                        "rejectionReason" to "",
+                        "updatedAt" to FieldValue.serverTimestamp()
+                    )
+                ).await()
+
             logAudit(
                 orgId = orgId,
                 action = "MEMBER_APPROVED",
                 targetType = "member",
-                targetId = request.uid,
+                targetId = targetUid,
                 summary = "Approved ${request.name} as $roleDisplay".take(290)
             )
             Result.success(Unit)
         } catch (e: CancellationException) {
             throw e
         } catch (e: Exception) {
-            handleFirestoreError(e, OperationType.WRITE, path)
-            Result.failure(wrapFirestoreOperationError(e, OperationType.WRITE, path))
+            handleFirestoreError(e, currentOp, currentPath)
+            Result.failure(
+                wrapFirestoreOperationError(
+                    exception = e,
+                    operationType = currentOp,
+                    path = currentPath,
+                    stepIndex = currentStepIndex,
+                    totalSteps = totalSteps,
+                    stepLabelEn = currentStepLabelEn,
+                    stepLabelHi = currentStepLabelHi
+                )
+            )
         }
     }
 
@@ -1172,11 +1231,12 @@ class OrgCloudRepository(
     ): Result<Unit> {
         val actorUid = auth.currentUser?.uid ?: return Result.failure(IllegalStateException("Not signed in"))
         val cleanReason = reason.trim().take(300)
-        val path = "organisations/$orgId/joinRequests/${request.uid}"
+        val reqDocId = request.id.trim().ifBlank { request.uid.trim() }
+        val path = "organisations/$orgId/joinRequests/$reqDocId"
         return try {
             requireOnline("reject a join request")
             db.collection("organisations").document(orgId)
-                .collection("joinRequests").document(request.uid)
+                .collection("joinRequests").document(reqDocId)
                 .update(
                     mapOf(
                         "status" to "rejected",
@@ -1194,7 +1254,7 @@ class OrgCloudRepository(
                 orgId = orgId,
                 action = "REQUEST_REJECTED",
                 targetType = "member",
-                targetId = request.uid,
+                targetId = reqDocId,
                 summary = summary.take(290)
             )
             Result.success(Unit)
@@ -1202,7 +1262,17 @@ class OrgCloudRepository(
             throw e
         } catch (e: Exception) {
             handleFirestoreError(e, OperationType.UPDATE, path)
-            Result.failure(wrapFirestoreOperationError(e, OperationType.UPDATE, path))
+            Result.failure(
+                wrapFirestoreOperationError(
+                    exception = e,
+                    operationType = OperationType.UPDATE,
+                    path = path,
+                    stepIndex = 1,
+                    totalSteps = 1,
+                    stepLabelEn = "rejecting join request",
+                    stepLabelHi = "जॉइन रिक्वेस्ट अस्वीकार करना"
+                )
+            )
         }
     }
 
@@ -1218,7 +1288,8 @@ class OrgCloudRepository(
         savedRoleId: String = targetMember.savedRoleId,
         auditSummaryOverride: String? = null
     ): Result<Unit> {
-        val path = "organisations/$orgId/members/${targetMember.uid}"
+        val targetUid = targetMember.uid.trim().ifBlank { targetMember.id.trim() }
+        val path = "organisations/$orgId/members/$targetUid"
         return try {
             requireUid()
             requireOnline("update member access")
@@ -1228,7 +1299,7 @@ class OrgCloudRepository(
             val cleanSavedRoleId = savedRoleId.trim().take(128)
             val roleDisplay = com.example.domain.OrgMemberRoleDisplay.resolveBadgeLabel(safeRole, cleanCustomRole)
             db.collection("organisations").document(orgId)
-                .collection("members").document(targetMember.uid)
+                .collection("members").document(targetUid)
                 .update(
                     mapOf(
                         "role" to safeRole.name,
@@ -1248,7 +1319,7 @@ class OrgCloudRepository(
                 orgId = orgId,
                 action = "ACCESS_UPDATED",
                 targetType = "access",
-                targetId = targetMember.uid,
+                targetId = targetUid,
                 summary = summary
             )
             Result.success(Unit)
@@ -1256,7 +1327,17 @@ class OrgCloudRepository(
             throw e
         } catch (e: Exception) {
             handleFirestoreError(e, OperationType.UPDATE, path)
-            Result.failure(wrapFirestoreOperationError(e, OperationType.UPDATE, path))
+            Result.failure(
+                wrapFirestoreOperationError(
+                    exception = e,
+                    operationType = OperationType.UPDATE,
+                    path = path,
+                    stepIndex = 1,
+                    totalSteps = 1,
+                    stepLabelEn = "updating member permissions",
+                    stepLabelHi = "सदस्य अनुमतियां अपडेट करना"
+                )
+            )
         }
     }
 
@@ -1315,7 +1396,17 @@ class OrgCloudRepository(
         } catch (e: Exception) {
             val op = if (isCreate) OperationType.CREATE else OperationType.UPDATE
             handleFirestoreError(e, op, path)
-            Result.failure(wrapFirestoreOperationError(e, op, path))
+            Result.failure(
+                wrapFirestoreOperationError(
+                    exception = e,
+                    operationType = op,
+                    path = path,
+                    stepIndex = 1,
+                    totalSteps = 1,
+                    stepLabelEn = "saving custom role",
+                    stepLabelHi = "कस्टम रोल सेव करना"
+                )
+            )
         }
     }
 
@@ -1342,8 +1433,9 @@ class OrgCloudRepository(
             eligible.chunked(400).forEach { chunk ->
                 val batch = db.batch()
                 chunk.forEach { member ->
+                    val mUid = member.uid.trim().ifBlank { member.id.trim() }
                     batch.update(
-                        membersCol.document(member.uid),
+                        membersCol.document(mUid),
                         mapOf(
                             "customRoleName" to cleanName,
                             "permissions" to permMap,
@@ -1365,7 +1457,17 @@ class OrgCloudRepository(
             throw e
         } catch (e: Exception) {
             handleFirestoreError(e, OperationType.UPDATE, path)
-            Result.failure(wrapFirestoreOperationError(e, OperationType.UPDATE, path))
+            Result.failure(
+                wrapFirestoreOperationError(
+                    exception = e,
+                    operationType = OperationType.UPDATE,
+                    path = path,
+                    stepIndex = 2,
+                    totalSteps = 2,
+                    stepLabelEn = "applying saved role to members",
+                    stepLabelHi = "सदस्यों पर सेव किया गया रोल लागू करना"
+                )
+            )
         }
     }
 
@@ -1389,23 +1491,34 @@ class OrgCloudRepository(
             throw e
         } catch (e: Exception) {
             handleFirestoreError(e, OperationType.DELETE, path)
-            Result.failure(wrapFirestoreOperationError(e, OperationType.DELETE, path))
+            Result.failure(
+                wrapFirestoreOperationError(
+                    exception = e,
+                    operationType = OperationType.DELETE,
+                    path = path,
+                    stepIndex = 1,
+                    totalSteps = 1,
+                    stepLabelEn = "deleting saved role",
+                    stepLabelHi = "सेव किया गया रोल हटाना"
+                )
+            )
         }
     }
 
     suspend fun removeMember(orgId: String, targetMember: CloudMember): Result<Unit> {
-        val path = "organisations/$orgId/members/${targetMember.uid}"
+        val targetUid = targetMember.uid.trim().ifBlank { targetMember.id.trim() }
+        val path = "organisations/$orgId/members/$targetUid"
         return try {
             requireUid()
             requireOnline("remove a member")
             db.collection("organisations").document(orgId)
-                .collection("members").document(targetMember.uid)
+                .collection("members").document(targetUid)
                 .delete().await()
             logAudit(
                 orgId = orgId,
                 action = "MEMBER_REMOVED",
                 targetType = "member",
-                targetId = targetMember.uid,
+                targetId = targetUid,
                 summary = "Removed ${targetMember.name} (${targetMember.orgRole.label}) from organisation"
             )
             Result.success(Unit)
@@ -1413,7 +1526,17 @@ class OrgCloudRepository(
             throw e
         } catch (e: Exception) {
             handleFirestoreError(e, OperationType.DELETE, path)
-            Result.failure(wrapFirestoreOperationError(e, OperationType.DELETE, path))
+            Result.failure(
+                wrapFirestoreOperationError(
+                    exception = e,
+                    operationType = OperationType.DELETE,
+                    path = path,
+                    stepIndex = 1,
+                    totalSteps = 1,
+                    stepLabelEn = "removing member",
+                    stepLabelHi = "सदस्य को हटाना"
+                )
+            )
         }
     }
 
@@ -1444,7 +1567,17 @@ class OrgCloudRepository(
             throw e
         } catch (e: Exception) {
             handleFirestoreError(e, OperationType.DELETE, path)
-            Result.failure(wrapFirestoreOperationError(e, OperationType.DELETE, path))
+            Result.failure(
+                wrapFirestoreOperationError(
+                    exception = e,
+                    operationType = OperationType.DELETE,
+                    path = path,
+                    stepIndex = 1,
+                    totalSteps = 1,
+                    stepLabelEn = "leaving organisation",
+                    stepLabelHi = "संस्था छोड़ना"
+                )
+            )
         }
     }
 
@@ -1507,7 +1640,17 @@ class OrgCloudRepository(
             throw e
         } catch (e: Exception) {
             handleFirestoreError(e, OperationType.UPDATE, path)
-            Result.failure(e)
+            Result.failure(
+                wrapFirestoreOperationError(
+                    exception = e,
+                    operationType = OperationType.UPDATE,
+                    path = path,
+                    stepIndex = 1,
+                    totalSteps = 1,
+                    stepLabelEn = "migrating legacy Admin member",
+                    stepLabelHi = "पुराने एडमिन सदस्य को अपडेट करना"
+                )
+            )
         }
     }
 
@@ -1617,7 +1760,17 @@ class OrgCloudRepository(
             throw e
         } catch (e: Exception) {
             handleFirestoreError(e, OperationType.UPDATE, path)
-            Result.failure(e)
+            Result.failure(
+                wrapFirestoreOperationError(
+                    exception = e,
+                    operationType = OperationType.UPDATE,
+                    path = path,
+                    stepIndex = 1,
+                    totalSteps = 1,
+                    stepLabelEn = "transferring school ownership",
+                    stepLabelHi = "स्कूल स्वामित्व स्थानांतरित करना"
+                )
+            )
         }
     }
 

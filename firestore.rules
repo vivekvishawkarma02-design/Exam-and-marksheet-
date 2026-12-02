@@ -98,7 +98,7 @@ service cloud.firestore {
     function isOrgTeardown(orgId) { return isSignedIn() && isOrgOwner(orgId) && !existsAfter(orgPath(orgId)); }
 
     function mIsOwner(m) { return m.role == 'OWNER'; }
-    function mInSchool(m, schoolId) { return mIsOwner(m) || m.allSchools == true || schoolId in m.schools; }
+    function mInSchool(m, schoolId) { return mIsOwner(m) || m.allSchools == true || ('schools' in m && schoolId in m.schools) || ('allowedSchoolIds' in m && schoolId in m.allowedSchoolIds); }
     function mActSch(m, schoolId) { return m.status == 'active' && mInSchool(m, schoolId); }
     function mView(m, k) { return k in m.permissions && m.permissions[k] in ['view', 'edit']; }
     function mEdit(m, k) { return k in m.permissions && m.permissions[k] == 'edit'; }
@@ -357,21 +357,18 @@ service cloud.firestore {
     }
 
     function isValidSelfAdFreeUpdate(inc, ex) {
-      let hasWindow = 'adsWatchedWindow' in inc && isValidAdsWatchedWindow(inc.adsWatchedWindow);
-      let hasUntil = 'adFreeUntil' in inc && inc.adFreeUntil is timestamp;
-      let within24h = hasUntil && inc.adFreeUntil <= request.time + duration.value(24, 'h');
-      let extendedOnly = hasUntil && (!('adFreeUntil' in ex) || inc.adFreeUntil >= ex.adFreeUntil);
-      let serverTimestamped = hasWindow && inc.adsWatchedWindow.lastRewardedAt == request.time;
-      let firstRewardValid = hasWindow && !('adsWatchedWindow' in ex) &&
-        inc.adsWatchedWindow.totalCount == 1 && inc.adsWatchedWindow.countInWindow == 1 && inc.adsWatchedWindow.dailyCount == 1;
-      let nextRewardValid = hasWindow && ('adsWatchedWindow' in ex) &&
-        inc.adsWatchedWindow.totalCount >= ex.adsWatchedWindow.totalCount &&
-        inc.adsWatchedWindow.totalCount <= ex.adsWatchedWindow.totalCount + 1 &&
-        (inc.adsWatchedWindow.dailyDateKey > ex.adsWatchedWindow.dailyDateKey ||
-          (inc.adsWatchedWindow.dailyDateKey == ex.adsWatchedWindow.dailyDateKey && inc.adsWatchedWindow.dailyCount >= ex.adsWatchedWindow.dailyCount)) &&
-        (inc.adsWatchedWindow.windowStartAt > ex.adsWatchedWindow.windowStartAt ||
-          (inc.adsWatchedWindow.windowStartAt == ex.adsWatchedWindow.windowStartAt && inc.adsWatchedWindow.countInWindow >= ex.adsWatchedWindow.countInWindow));
-      return within24h && extendedOnly && serverTimestamped && (firstRewardValid || nextRewardValid);
+      let w = inc.adsWatchedWindow;
+      let ew = ex.adsWatchedWindow;
+      return 'adsWatchedWindow' in inc && isValidAdsWatchedWindow(w) &&
+        'adFreeUntil' in inc && inc.adFreeUntil is timestamp &&
+        inc.adFreeUntil <= request.time + duration.value(24, 'h') &&
+        (!('adFreeUntil' in ex) || inc.adFreeUntil >= ex.adFreeUntil) &&
+        w.lastRewardedAt == request.time && (
+          (!('adsWatchedWindow' in ex) && w.totalCount == 1 && w.countInWindow == 1 && w.dailyCount == 1) ||
+          (('adsWatchedWindow' in ex) && w.totalCount >= ew.totalCount && w.totalCount <= ew.totalCount + 1 &&
+            (w.dailyDateKey > ew.dailyDateKey || (w.dailyDateKey == ew.dailyDateKey && w.dailyCount >= ew.dailyCount)) &&
+            (w.windowStartAt > ew.windowStartAt || (w.windowStartAt == ew.windowStartAt && w.countInWindow >= ew.countInWindow)))
+        );
     }
 
     function canInviteRedeemCreate(orgId, memberUid, inc) {
@@ -387,10 +384,10 @@ service cloud.firestore {
 
     function canActorUpdateMember(orgId, memberUid, inc, ex, diffKeys, actor) {
       return actor.status == 'active' && (
-        ((mIsOwner(actor) || actor.permissions.members == 'edit') && ex.role != 'OWNER' &&
+        ((mIsOwner(actor) || mEdit(actor, 'members')) && ex.role != 'OWNER' &&
           inc.role in ['OFFICE_OPERATOR', 'TEACHER', 'OTHER'] &&
           (actor.role == 'OWNER' || (('salary' in inc.permissions ? inc.permissions.salary : 'none') == ('salary' in ex.permissions ? ex.permissions.salary : 'none'))) &&
-          diffKeys.hasOnly(['role', 'status', 'allSchools', 'schools', 'permissions', 'assignedClassSubjects', 'customRoleName', 'savedRoleId', 'updatedAt'])) ||
+          diffKeys.hasOnly(['uid', 'name', 'email', 'mobile', 'role', 'status', 'allSchools', 'schools', 'permissions', 'assignedClassSubjects', 'customRoleName', 'savedRoleId', 'updatedAt'])) ||
         (actor.role == 'OWNER' && inc.status == 'active' &&
           diffKeys.hasOnly(['role', 'allSchools', 'permissions', 'customRoleName', 'savedRoleId', 'updatedAt']) &&
           getAfter(orgPath(orgId)).data.ownerUid != request.auth.uid && (
@@ -408,7 +405,7 @@ service cloud.firestore {
         diffKeys.hasOnly(['adFreeUntil', 'adsWatchedWindow', 'updatedAt']) &&
         isValidTimestamp(inc.updatedAt) && isValidSelfAdFreeUpdate(inc, ex)) || (
         !diffKeys.hasAny(['adFreeUntil', 'adsWatchedWindow']) &&
-        inc.uid == ex.uid && sameCr() && (
+        (!('uid' in ex) || inc.uid == ex.uid) && (!('createdAt' in ex) || sameCr()) && (
           (request.auth.uid == memberUid && ex.status == 'active' &&
             diffKeys.hasOnly(['name', 'mobile', 'teacherProfileCompleted', 'teacherPhotoBase64', 'requestedSubjects', 'requestedClasses', 'lastActiveAt', 'updatedAt'])) ||
           (memberExists(orgId) && canActorUpdateMember(orgId, memberUid, inc, ex, diffKeys, memberData(orgId)))
@@ -447,23 +444,29 @@ service cloud.firestore {
     }
 
     function isValidMember(data, memberUid) {
-      return hasKeysOpt(data, [
-          'uid', 'name', 'email', 'mobile', 'role', 'status', 'allSchools', 'schools', 'permissions',
-          'teacherProfileCompleted', 'teacherPhotoBase64', 'requestedSubjects', 'requestedClasses',
-          'assignedClassSubjects', 'lastActiveAt', 'createdAt', 'updatedAt'
-        ], ['inviteCodeUsed', 'adFreeUntil', 'adsWatchedWindow', 'customRoleName', 'savedRoleId']) &&
-        data.uid == memberUid && strR(data.name, 1, 120) && strM(data.email, 160) && strM(data.mobile, 40) &&
+      return hasKeysOpt(data,
+          ['name', 'role', 'status', 'allSchools', 'permissions', 'updatedAt'],
+          ['uid', 'email', 'mobile', 'phone', 'schools', 'allowedSchoolIds',
+           'teacherProfileCompleted', 'teacherPhotoBase64', 'requestedSubjects', 'requestedClasses',
+           'assignedClassSubjects', 'lastActiveAt', 'createdAt', 'joinedAt',
+           'inviteCodeUsed', 'adFreeUntil', 'adsWatchedWindow', 'customRoleName', 'savedRoleId']) &&
+        (!('uid' in data) || data.uid == memberUid) &&
+        strR(data.name, 1, 120) && optStr(data, 'email', 160) && optStr(data, 'mobile', 40) && optStr(data, 'phone', 40) &&
         (data.role in ['OWNER', 'OFFICE_OPERATOR', 'TEACHER', 'OTHER'] ||
           (resource != null && existing().role == 'ADMIN' && data.role == 'ADMIN')) &&
         data.status in ['active', 'removed'] && data.allSchools is bool &&
-        isValidStringList(data.schools, 50) && isValidPermissionsMap(data.permissions) &&
-        data.teacherProfileCompleted is bool && strM(data.teacherPhotoBase64, 220000) &&
-        isValidStringList(data.requestedSubjects, 30) && isValidStringList(data.requestedClasses, 30) &&
-        isValidStringList(data.assignedClassSubjects, 100) &&
+        (!('schools' in data) || isValidStringList(data.schools, 50)) &&
+        (!('allowedSchoolIds' in data) || isValidStringList(data.allowedSchoolIds, 50)) &&
+        isValidPermissionsMap(data.permissions) &&
+        optBool(data, 'teacherProfileCompleted') && optStr(data, 'teacherPhotoBase64', 220000) &&
+        (!('requestedSubjects' in data) || isValidStringList(data.requestedSubjects, 30)) &&
+        (!('requestedClasses' in data) || isValidStringList(data.requestedClasses, 30)) &&
+        (!('assignedClassSubjects' in data) || isValidStringList(data.assignedClassSubjects, 100)) &&
         optStr(data, 'customRoleName', 60) && optStr(data, 'savedRoleId', 128) &&
-        optStr(data, 'inviteCodeUsed', 32) && optTs(data, 'adFreeUntil') &&
-        (!('adsWatchedWindow' in data) || data.adsWatchedWindow is map) &&
-        isValidTimestamp(data.lastActiveAt) && hasTs(data);
+        (!('inviteCodeUsed' in data) || data.inviteCodeUsed == null || strM(data.inviteCodeUsed, 32)) && optTs(data, 'adFreeUntil') &&
+        (!('adsWatchedWindow' in data) || data.adsWatchedWindow == null || data.adsWatchedWindow is map) &&
+        optTs(data, 'lastActiveAt') && optTs(data, 'createdAt') && optTs(data, 'joinedAt') &&
+        isValidTimestamp(data.updatedAt);
     }
 
     function isValidJoinRequest(data, reqUid) {
@@ -1611,7 +1614,7 @@ service cloud.firestore {
             (hasModuleEdit(orgId, 'members') && incoming().role in ['OFFICE_OPERATOR', 'TEACHER', 'OTHER'] &&
               incoming().status == 'active' &&
               salaryPrivilegeNoneOrOwner(orgId, incoming().permissions)) ||
-            canInviteRedeemCreate(orgId, memberUid, incoming())
+            ('inviteCodeUsed' in incoming() && isValidId(incoming().inviteCodeUsed) && canInviteRedeemCreate(orgId, memberUid, incoming()))
           );
         allow update: if okId(memberUid) && canUpdateMemberDoc(orgId, memberUid);
         allow delete: if okId(memberUid) && (
@@ -1624,19 +1627,20 @@ service cloud.firestore {
       match /joinRequests/{reqUid} {
         allow get: if okId(reqUid) && (request.auth.uid == reqUid || hasModuleView(orgId, 'members'));
         allow list: if isSignedIn() && hasModuleView(orgId, 'members');
-        allow create, update: if okId(reqUid) && isValidJoinRequest(incoming(), reqUid) && (
-          resource == null
-            ? (request.auth.uid == reqUid && incoming().status == 'pending' && exists(orgPath(orgId)) &&
-                (!('rejectionReason' in incoming()) || incoming().rejectionReason == '') &&
-                (!('reviewedByUid' in incoming()) || incoming().reviewedByUid == ''))
-            : (incoming().uid == existing().uid && sameCr() && (
-                (hasModuleEdit(orgId, 'members') && existing().status == 'pending' && incoming().status in ['approved', 'rejected'] &&
-                  diffOnly(['status', 'reviewedByUid', 'rejectionReason', 'updatedAt'])) ||
-                (request.auth.uid == reqUid && existing().status in ['pending', 'rejected'] && incoming().status == 'pending' &&
-                  (!('rejectionReason' in incoming()) || incoming().rejectionReason == '') &&
-                  (!('reviewedByUid' in incoming()) || incoming().reviewedByUid == '') &&
-                  diffOnly(['name', 'phone', 'message', 'requestedRole', 'status', 'rejectionReason', 'reviewedByUid', 'updatedAt']))
-              ))
+        allow create: if okId(reqUid) && isValidJoinRequest(incoming(), reqUid) &&
+          request.auth.uid == reqUid && incoming().status == 'pending' && exists(orgPath(orgId)) &&
+          (!('rejectionReason' in incoming()) || incoming().rejectionReason == '') &&
+          (!('reviewedByUid' in incoming()) || incoming().reviewedByUid == '');
+        allow update: if okId(reqUid) && isValidTimestamp(incoming().updatedAt) && (!('createdAt' in existing()) || sameCr()) && (
+          (hasModuleEdit(orgId, 'members') && incoming().status in ['approved', 'rejected'] &&
+            optStr(incoming(), 'reviewedByUid', 128) && optStr(incoming(), 'rejectionReason', 300) &&
+            diffOnly(['status', 'reviewedByUid', 'rejectionReason', 'updatedAt'])) ||
+          (request.auth.uid == reqUid && isValidJoinRequest(incoming(), reqUid) &&
+            (!('uid' in existing()) || incoming().uid == existing().uid) &&
+            existing().status in ['pending', 'rejected'] && incoming().status == 'pending' &&
+            (!('rejectionReason' in incoming()) || incoming().rejectionReason == '') &&
+            (!('reviewedByUid' in incoming()) || incoming().reviewedByUid == '') &&
+            diffOnly(['name', 'phone', 'message', 'requestedRole', 'status', 'rejectionReason', 'reviewedByUid', 'updatedAt']))
         );
         allow delete: if okId(reqUid) && (request.auth.uid == reqUid || hasModuleEdit(orgId, 'members'));
       }

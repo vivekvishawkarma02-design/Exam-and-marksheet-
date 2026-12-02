@@ -544,6 +544,14 @@ fun MembersScreen(
             onDismiss = { transferTarget = null }
         )
     }
+
+    // FIX-P3: Centered step-aware error dialog for Members & Access actions
+    uiState.membersActionErrorDialog?.let { errorDialog ->
+        MembersActionErrorDialog(
+            state = errorDialog,
+            onDismiss = { viewModel.dismissMembersActionErrorDialog() }
+        )
+    }
 }
 
 @OptIn(ExperimentalLayoutApi::class)
@@ -1147,5 +1155,102 @@ fun TransferOwnershipDialog(
         )
     }
 }
+
+@Composable
+fun MembersActionErrorDialog(
+    state: com.example.util.MembersActionErrorDialogState,
+    onDismiss: () -> Unit
+) {
+    val colors = AppTheme.colors
+    val spacing = AppTheme.spacing
+    GlassDialog(
+        onDismissRequest = onDismiss,
+        title = state.titleEn,
+        subtitle = state.titleHi.takeIf { it.isNotBlank() },
+        confirmLabel = "OK / ठीक है",
+        onConfirm = onDismiss,
+        dismissLabel = null,
+        onDismiss = null,
+        isDestructiveConfirm = false,
+        confirmTestTag = "dismiss_members_error_dialog_button",
+        modifier = Modifier.testTag("members_action_error_dialog")
+    ) {
+        Surface(
+            shape = RoundedCornerShape(10.dp),
+            color = FailRedContainer,
+            border = BorderStroke(1.dp, FailRed.copy(alpha = 0.45f)),
+            modifier = Modifier.fillMaxWidth()
+        ) {
+            Column(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .padding(spacing.md),
+                verticalArrangement = Arrangement.spacedBy(4.dp)
+            ) {
+                Text(
+                    text = state.stepProgressEn,
+                    style = MaterialTheme.typography.titleSmall,
+                    fontWeight = FontWeight.Bold,
+                    color = FailRed,
+                    modifier = Modifier.testTag("members_error_dialog_step_en")
+                )
+                if (state.stepProgressHi.isNotBlank()) {
+                    Text(
+                        text = state.stepProgressHi,
+                        style = MaterialTheme.typography.bodySmall,
+                        fontWeight = FontWeight.SemiBold,
+                        color = FailRed,
+                        modifier = Modifier.testTag("members_error_dialog_step_hi")
+                    )
+                }
+            }
+        }
+
+        if (state.friendlyMessageEn.isNotBlank()) {
+            Text(
+                text = state.friendlyMessageEn,
+                style = MaterialTheme.typography.bodyMedium,
+                color = colors.textPrimary,
+                modifier = Modifier.testTag("members_error_dialog_friendly_en")
+            )
+        }
+        if (state.friendlyMessageHi.isNotBlank()) {
+            Text(
+                text = state.friendlyMessageHi,
+                style = MaterialTheme.typography.bodySmall,
+                color = colors.textSecondary,
+                modifier = Modifier.testTag("members_error_dialog_friendly_hi")
+            )
+        }
+
+        Surface(
+            shape = RoundedCornerShape(8.dp),
+            color = MaterialTheme.colorScheme.surfaceVariant,
+            border = BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant),
+            modifier = Modifier.fillMaxWidth()
+        ) {
+            Column(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .padding(spacing.sm),
+                verticalArrangement = Arrangement.spacedBy(2.dp)
+            ) {
+                Text(
+                    text = "Technical Details / तकनीकी विवरण",
+                    style = MaterialTheme.typography.labelSmall,
+                    color = colors.textSecondary
+                )
+                Text(
+                    text = state.technicalLine,
+                    style = MaterialTheme.typography.bodySmall,
+                    fontWeight = FontWeight.Medium,
+                    color = colors.textPrimary,
+                    modifier = Modifier.testTag("members_error_dialog_tech_line")
+                )
+            }
+        }
+    }
+}
+
 
 

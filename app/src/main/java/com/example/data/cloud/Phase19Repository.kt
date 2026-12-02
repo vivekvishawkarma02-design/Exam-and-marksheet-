@@ -15,6 +15,7 @@ import com.example.domain.StudentRemarkRecord
 import com.example.domain.TeacherAccessScope
 import com.example.domain.VisitorEntryRecord
 import com.example.util.OperationType
+import com.example.util.formatTaggedSyncError
 import com.example.util.friendlyFirestoreErrorMessage
 import com.example.util.handleFirestoreError
 import com.google.android.gms.tasks.Task
@@ -93,9 +94,11 @@ class Phase19Repository(
             }
         }.addOnFailureListener { e ->
             handleFirestoreError(e, opType, path)
-            _syncError.value = friendlyFirestoreErrorMessage(
+            _syncError.value = formatTaggedSyncError(
                 e,
-                "Failed to sync Student Remarks / PTM / Gate changes."
+                "Failed to sync Student Remarks / PTM / Gate changes.",
+                opType,
+                path
             )
             if (retryAction != null) lastRetryAction = retryAction
         }

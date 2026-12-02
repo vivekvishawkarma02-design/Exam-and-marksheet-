@@ -534,18 +534,69 @@ object OrgAccessEvaluator {
         return null
     }
 
+    data class DeleteOrganisationChecklistState(
+        val isOwner: Boolean,
+        val backupSaved: Boolean,
+        val codeMatches: Boolean,
+        val canConfirm: Boolean,
+        val guardMessage: String?
+    )
+
     fun canDeleteOrganisation(
         actor: MemberAccessProfile?,
         typedCode: String,
         expectedOrgCode: String,
-        backupExported: Boolean
+        backupExported: Boolean,
+        isHindi: Boolean = false
     ): String? {
-        if (!isOwner(actor)) return "Only the Owner can delete the organisation."
-        if (!backupExported) return "Please export a JSON backup first before deleting the organisation."
+        if (!isOwner(actor)) {
+            return if (isHindi) {
+                "केवल स्कूल मालिक (Owner) ही संस्थान को डिलीट कर सकता है।"
+            } else {
+                "Only the Owner can delete the organisation."
+            }
+        }
+        if (!backupExported) {
+            return if (isHindi) {
+                "संस्थान डिलीट करने से पहले कृपया JSON बैकअप सेव करें।"
+            } else {
+                "Please export a JSON backup first before deleting the organisation."
+            }
+        }
         if (normalizeOrgCode(typedCode) != normalizeOrgCode(expectedOrgCode)) {
-            return "Typed organisation code does not match '$expectedOrgCode'."
+            return if (isHindi) {
+                "लिखा गया संस्थान कोड '$expectedOrgCode' से मेल नहीं खाता।"
+            } else {
+                "Typed organisation code does not match '$expectedOrgCode'."
+            }
         }
         return null
+    }
+
+    fun evaluateDeleteOrganisationChecklist(
+        actor: MemberAccessProfile?,
+        typedCode: String,
+        expectedOrgCode: String,
+        backupExported: Boolean,
+        isHindi: Boolean = false
+    ): DeleteOrganisationChecklistState {
+        val ownerOk = isOwner(actor)
+        val expectedNorm = normalizeOrgCode(expectedOrgCode)
+        val codeOk = expectedNorm.isNotBlank() && normalizeOrgCode(typedCode) == expectedNorm
+        val guard = canDeleteOrganisation(
+            actor = actor,
+            typedCode = typedCode,
+            expectedOrgCode = expectedOrgCode,
+            backupExported = backupExported,
+            isHindi = isHindi
+        )
+        return DeleteOrganisationChecklistState(
+            isOwner = ownerOk,
+            backupSaved = backupExported,
+            codeMatches = codeOk,
+            canConfirm = ownerOk && backupExported && codeOk,
+            guardMessage = guard
+        )
     }
 
     fun canDeleteOwnAccount(memberships: List<OrgMembershipRef>): String? {

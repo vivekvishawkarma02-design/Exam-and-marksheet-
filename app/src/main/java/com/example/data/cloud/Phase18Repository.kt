@@ -13,6 +13,7 @@ import com.example.domain.Phase18DiaryAndBirthdayEngine
 import com.example.domain.SchoolBirthdayConfig
 import com.example.domain.TeacherAccessScope
 import com.example.util.OperationType
+import com.example.util.formatTaggedSyncError
 import com.example.util.friendlyFirestoreErrorMessage
 import com.example.util.handleFirestoreError
 import com.google.android.gms.tasks.Task
@@ -90,7 +91,7 @@ class Phase18Repository(
             }
         }.addOnFailureListener { e ->
             handleFirestoreError(e, opType, path)
-            _syncError.value = friendlyFirestoreErrorMessage(e, "Failed to sync Class Diary / Birthdays changes.")
+            _syncError.value = formatTaggedSyncError(e, "Failed to sync Class Diary / Birthdays changes.", opType, path)
             if (retryAction != null) lastRetryAction = retryAction
         }
     }
@@ -319,6 +320,8 @@ class Phase18Repository(
                         "photoBase64" to savedEntry.photoBase64.take(260_000),
                         "lastEditedByUid" to savedEntry.lastEditedByUid,
                         "lastEditedByName" to savedEntry.lastEditedByName.take(120),
+                        "updatedByUid" to savedEntry.lastEditedByUid,
+                        "updatedByName" to savedEntry.lastEditedByName.take(120),
                         "editHistory" to savedEntry.editHistory.takeLast(25).map { it.toMap() },
                         "updatedAtMs" to savedEntry.updatedAtMs,
                         "updatedAt" to ts

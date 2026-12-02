@@ -11,6 +11,7 @@ data class SyncUiState(
     val status: SyncStatus = SyncStatus.ONLINE,
     val pendingCount: Int = 0,
     val errorMessage: String? = null,
+    val technicalErrorLine: String? = null,
     val lastSyncedAtMs: Long = 0L
 ) {
     val chipLabel: String
@@ -89,15 +90,29 @@ object OfflineSyncEngine {
     const val FIRESTORE_CACHE_SIZE_MB: Int = 150
 
     private const val STALE_PENDING_TTL_MS = 7L * 24L * 60L * 60L * 1000L
+    private const val SYNC_TECH_MARKER = "\n__SYNC_TECH__:"
 
     fun computeSyncUiState(
         isOnline: Boolean,
         pendingCount: Int,
         syncErrorMessage: String?,
-        lastSyncedAtMs: Long = 0L
+        lastSyncedAtMs: Long = 0L,
+        technicalErrorLine: String? = null
     ): SyncUiState {
         val safePending = pendingCount.coerceAtLeast(0)
-        val cleanError = syncErrorMessage?.trim()?.takeIf { it.isNotEmpty() }
+        val rawError = syncErrorMessage?.trim()?.takeIf { it.isNotEmpty() }
+        val splitIdx = rawError?.indexOf(SYNC_TECH_MARKER) ?: -1
+        val cleanError = if (splitIdx >= 0 && rawError != null) {
+            rawError.substring(0, splitIdx).trim().takeIf { it.isNotEmpty() }
+        } else {
+            rawError
+        }
+        val parsedTech = if (splitIdx >= 0 && rawError != null) {
+            rawError.substring(splitIdx + SYNC_TECH_MARKER.length).trim().takeIf { it.isNotEmpty() }
+        } else {
+            null
+        }
+        val resolvedTech = technicalErrorLine?.trim()?.takeIf { it.isNotEmpty() } ?: parsedTech
         val status = when {
             cleanError != null -> SyncStatus.ERROR
             !isOnline -> SyncStatus.OFFLINE
@@ -108,6 +123,7 @@ object OfflineSyncEngine {
             status = status,
             pendingCount = safePending,
             errorMessage = cleanError,
+            technicalErrorLine = resolvedTech,
             lastSyncedAtMs = lastSyncedAtMs
         )
     }

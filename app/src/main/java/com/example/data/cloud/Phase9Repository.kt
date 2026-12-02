@@ -12,6 +12,7 @@ import com.example.domain.Phase9AccessEvaluator
 import com.example.domain.SchoolNoticeRecord
 import com.example.domain.StudentFeeOverride
 import com.example.util.OperationType
+import com.example.util.formatTaggedSyncError
 import com.example.util.friendlyFirestoreErrorMessage
 import com.example.util.handleFirestoreError
 import com.google.android.gms.tasks.Task
@@ -86,7 +87,7 @@ class Phase9Repository(
             }
         }.addOnFailureListener { e ->
             handleFirestoreError(e, opType, path)
-            _syncError.value = friendlyFirestoreErrorMessage(e, "Failed to sync fee changes.")
+            _syncError.value = formatTaggedSyncError(e, "Failed to sync fee changes.", opType, path)
             if (retryAction != null) lastRetryAction = retryAction
         }
     }

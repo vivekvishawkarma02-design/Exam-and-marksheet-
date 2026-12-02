@@ -136,7 +136,11 @@ fun SchoolViewModel.uploadOrReplaceSchoolSignature(
         emitMessage(msg)
         onResult(true, null)
     }.onFailure { err ->
-        val msg = friendlyFirestoreErrorMessage(err, "Unable to save signature.")
+        val msg = friendlyFirestoreErrorMessage(
+            err,
+            if (uiState.value.phase10HindiLabels) "हस्ताक्षर सेव नहीं हो सका।" else "Unable to save signature.",
+            isHindi = uiState.value.phase10HindiLabels
+        )
         emitMessage(msg)
         onResult(false, msg)
     }
@@ -182,7 +186,11 @@ fun SchoolViewModel.deactivateSchoolSignature(
             onResult(true, null)
         }
         .onFailure { err ->
-            val msg = friendlyFirestoreErrorMessage(err, "Unable to deactivate signature.")
+            val msg = friendlyFirestoreErrorMessage(
+                err,
+                if (uiState.value.phase10HindiLabels) "हस्ताक्षर बंद नहीं हो सका।" else "Unable to deactivate signature.",
+                isHindi = uiState.value.phase10HindiLabels
+            )
             emitMessage(msg)
             onResult(false, msg)
         }
@@ -228,7 +236,11 @@ fun SchoolViewModel.saveSchoolSignaturePrintRules(
         emitMessage(msg)
         onResult(true, null)
     }.onFailure { err ->
-        val msg = friendlyFirestoreErrorMessage(err, "Unable to save signature print rules.")
+        val msg = friendlyFirestoreErrorMessage(
+            err,
+            if (uiState.value.phase10HindiLabels) "हस्ताक्षर प्रिंट नियम सेव नहीं हो सके।" else "Unable to save signature print rules.",
+            isHindi = uiState.value.phase10HindiLabels
+        )
         emitMessage(msg)
         onResult(false, msg)
     }

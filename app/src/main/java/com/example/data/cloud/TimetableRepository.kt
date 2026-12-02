@@ -10,6 +10,7 @@ import com.example.domain.SlotType
 import com.example.domain.TimetableCell
 import com.example.domain.TimetableEngine
 import com.example.util.OperationType
+import com.example.util.formatTaggedSyncError
 import com.example.util.friendlyFirestoreErrorMessage
 import com.example.util.handleFirestoreError
 import com.google.android.gms.tasks.Task
@@ -84,7 +85,7 @@ class TimetableRepository(
             }
         }.addOnFailureListener { e ->
             handleFirestoreError(e, opType, path)
-            _syncError.value = friendlyFirestoreErrorMessage(e, "Failed to sync Timetable changes.")
+            _syncError.value = formatTaggedSyncError(e, "Failed to sync Timetable changes.", opType, path)
             if (retryAction != null) {
                 lastRetryAction = retryAction
             }

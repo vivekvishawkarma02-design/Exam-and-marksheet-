@@ -16,6 +16,7 @@ import com.example.domain.SubjectRule
 import com.example.domain.SubjectTeacherAssignment
 import com.example.domain.TeacherProfile
 import com.example.util.OperationType
+import com.example.util.formatTaggedSyncError
 import com.example.util.friendlyFirestoreErrorMessage
 import com.example.util.handleFirestoreError
 import com.google.android.gms.tasks.Task
@@ -91,7 +92,7 @@ class Phase4Repository(
             }
         }.addOnFailureListener { e ->
             handleFirestoreError(e, opType, path)
-            _syncError.value = friendlyFirestoreErrorMessage(e, "Failed to sync Teachers & Assignments changes.")
+            _syncError.value = formatTaggedSyncError(e, "Failed to sync Teachers & Assignments changes.", opType, path)
             if (retryAction != null) {
                 lastRetryAction = retryAction
             }

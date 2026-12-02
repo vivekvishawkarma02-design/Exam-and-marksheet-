@@ -16,6 +16,128 @@ enum class OperationType(val value: String) {
     WRITE("write")
 }
 
+/**
+ * Carries the Firestore collection/document path and operation type alongside
+ * the underlying exception so UI error dialogs and messages can display a small
+ * technical line ("<collection path> / <operation>") without ever exposing data.
+ */
+class FirestoreOperationException(
+    val collectionPath: String,
+    val operationType: OperationType,
+    cause: Throwable
+) : Exception(cause.message, cause)
+
+data class SyncErrorDetails(
+    val friendlyMessage: String,
+    val technicalLine: String
+)
+
+const val SYNC_TECH_LINE_SEPARATOR = "\n__SYNC_TECH__:"
+
+/**
+ * Sanitizes a Firestore path so only clean collection/document path segments appear
+ * (never document field values, emails, phone numbers, or query payloads).
+ */
+fun sanitizeFirestorePathForDisplay(rawPath: String?): String {
+    if (rawPath.isNullOrBlank()) return ""
+    val cleaned = rawPath
+        .trim()
+        .substringBefore('?')
+        .substringBefore(' ')
+        .trim('/')
+        .replace(Regex("/+"), "/")
+    return cleaned.take(160)
+}
+
+/**
+ * Formats the small technical line shown below friendly error text:
+ * "<collection path> / <operation>" (no data).
+ */
+fun formatTechnicalErrorLine(
+    path: String?,
+    operationType: OperationType?
+): String {
+    val cleanPath = sanitizeFirestorePathForDisplay(path)
+    if (cleanPath.isBlank() && operationType == null) return ""
+    val resolvedPath = cleanPath.ifBlank { "firestore" }
+    val resolvedOp = operationType?.value ?: OperationType.WRITE.value
+    return "$resolvedPath / $resolvedOp"
+}
+
+/**
+ * Extracts "<collection path> / <operation>" from a [FirestoreOperationException]
+ * anywhere in the exception cause chain, falling back to optional explicit args.
+ */
+fun extractTechnicalErrorLine(
+    exception: Throwable,
+    fallbackPath: String? = null,
+    fallbackOperation: OperationType? = null
+): String {
+    val opErr = generateSequence(exception) { it.cause }
+        .firstOrNull { it is FirestoreOperationException } as? FirestoreOperationException
+    return if (opErr != null) {
+        formatTechnicalErrorLine(opErr.collectionPath, opErr.operationType)
+    } else {
+        formatTechnicalErrorLine(fallbackPath, fallbackOperation)
+    }
+}
+
+/**
+ * Wraps [exception] in [FirestoreOperationException] unless it is already wrapped
+ * or is a [CancellationException].
+ */
+fun wrapFirestoreOperationError(
+    exception: Throwable,
+    operationType: OperationType,
+    path: String?
+): Throwable {
+    if (exception is CancellationException) return exception
+    val existing = generateSequence(exception) { it.cause }
+        .firstOrNull { it is FirestoreOperationException }
+    if (existing != null) return exception
+    val cleanPath = sanitizeFirestorePathForDisplay(path)
+    if (cleanPath.isBlank()) return exception
+    return FirestoreOperationException(
+        collectionPath = cleanPath,
+        operationType = operationType,
+        cause = exception
+    )
+}
+
+/**
+ * Encodes a friendly sync error + technical line into a single repository syncError string
+ * so [com.example.domain.OfflineSyncEngine.computeSyncUiState] can split them cleanly.
+ */
+fun formatTaggedSyncError(
+    exception: Throwable,
+    fallback: String,
+    operationType: OperationType,
+    path: String?,
+    isHindi: Boolean = false
+): String {
+    val friendly = friendlyFirestoreErrorTextOnly(exception, fallback, isHindi)
+    val tech = extractTechnicalErrorLine(exception, path, operationType)
+    return if (tech.isBlank()) friendly else "$friendly$SYNC_TECH_LINE_SEPARATOR$tech"
+}
+
+fun buildSyncErrorDetails(
+    exception: Throwable,
+    fallback: String,
+    isHindi: Boolean = false,
+    path: String? = null,
+    operationType: OperationType? = null
+): SyncErrorDetails {
+    val friendly = friendlyFirestoreErrorTextOnly(exception, fallback, isHindi)
+    val tech = extractTechnicalErrorLine(exception, path, operationType)
+    return SyncErrorDetails(friendlyMessage = friendly, technicalLine = tech)
+}
+
+fun formatTechnicalLineLabel(technicalLine: String, isHindi: Boolean = false): String {
+    val clean = technicalLine.trim()
+    if (clean.isBlank()) return ""
+    return if (isHindi) "तकनीकी: $clean" else "Technical: $clean"
+}
+
 fun handleFirestoreError(
     exception: Throwable,
     operationType: OperationType,
@@ -23,7 +145,7 @@ fun handleFirestoreError(
 ): String {
     val causes = generateSequence(exception) { it.cause }
     val rootError = causes.firstOrNull { it is FirebaseFirestoreException }
-        ?: causes.firstOrNull { it !is CancellationException }
+        ?: causes.firstOrNull { it !is CancellationException && it !is FirestoreOperationException }
         ?: exception
 
     val currentUser = try {
@@ -57,7 +179,10 @@ fun handleFirestoreError(
     return jsonString
 }
 
-fun friendlyFirestoreErrorMessage(
+/**
+ * Returns only the friendly Hindi/English user-facing error message (no technical suffix).
+ */
+fun friendlyFirestoreErrorTextOnly(
     exception: Throwable,
     fallback: String,
     isHindi: Boolean = false
@@ -102,7 +227,9 @@ fun friendlyFirestoreErrorMessage(
                 "Your sign-in session expired. Next step: sign in again to continue."
             }
         else -> {
-            val raw = fsErr?.localizedMessage ?: exception.localizedMessage
+            val raw = fsErr?.localizedMessage
+                ?: causes.firstOrNull { it !is FirestoreOperationException }?.localizedMessage
+                ?: exception.localizedMessage
             if (raw.isNullOrBlank()) {
                 fallback
             } else if (isHindi) {
@@ -111,5 +238,24 @@ fun friendlyFirestoreErrorMessage(
                 "$fallback ($raw). Please review the details and try again."
             }
         }
+    }
+}
+
+/**
+ * Returns the friendly Hindi/English message, and when [exception] carries a
+ * [FirestoreOperationException] (path + operation), appends a small technical line
+ * below the friendly text: "<collection path> / <operation>" (no data).
+ */
+fun friendlyFirestoreErrorMessage(
+    exception: Throwable,
+    fallback: String,
+    isHindi: Boolean = false
+): String {
+    val friendly = friendlyFirestoreErrorTextOnly(exception, fallback, isHindi)
+    val techLine = extractTechnicalErrorLine(exception)
+    return if (techLine.isBlank()) {
+        friendly
+    } else {
+        "$friendly\n${formatTechnicalLineLabel(techLine, isHindi)}"
     }
 }

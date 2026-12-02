@@ -262,6 +262,7 @@ import com.example.util.TimetablePdfGenerator
 import com.example.util.TimetablePrintOrientation
 import com.example.util.WorkloadReportPdfGenerator
 import com.example.util.WorkloadReportPrintBundle
+import com.example.util.buildSyncErrorDetails
 import com.example.util.friendlyFirestoreErrorMessage
 import com.example.util.handleFirestoreError
 import com.google.firebase.firestore.FirebaseFirestoreException
@@ -2201,6 +2202,9 @@ class SchoolViewModel(
 
     private val _deleteOrgBackupExported = MutableStateFlow(false)
     val deleteOrgBackupExported: StateFlow<Boolean> = _deleteOrgBackupExported.asStateFlow()
+
+    private val _deleteOrgState = MutableStateFlow(DeleteOrgUiState())
+    val deleteOrgState: StateFlow<DeleteOrgUiState> = _deleteOrgState.asStateFlow()
 
     private val _orgState = MutableStateFlow<CloudOrganisation?>(null)
     private val _ownMember = MutableStateFlow<CloudMember?>(null)
@@ -5059,28 +5063,80 @@ class SchoolViewModel(
 
     fun resetDeleteOrgBackupFlag() {
         _deleteOrgBackupExported.value = false
+        _deleteOrgState.value = DeleteOrgUiState()
+    }
+
+    fun clearDeleteOrgError() {
+        _deleteOrgState.value = _deleteOrgState.value.copy(errorMessage = null, technicalErrorLine = null)
     }
 
     fun deleteOrganisation(typedCode: String, onDeleted: () -> Unit) {
+        if (_deleteOrgState.value.isDeleting) return
         val state = uiState.value
-        val org = state.activeOrg ?: return
+        val isHindi = state.phase10HindiLabels
+        val org = state.activeOrg
+        if (org == null) {
+            val msg = if (isHindi) "सक्रिय संस्थान नहीं मिला।" else "Active organisation not found."
+            _deleteOrgState.value = DeleteOrgUiState(errorMessage = msg)
+            emitMessage(msg)
+            return
+        }
         val guardError = OrgAccessEvaluator.canDeleteOrganisation(
             actor = state.accessProfile,
             typedCode = typedCode,
             expectedOrgCode = org.code,
-            backupExported = _deleteOrgBackupExported.value
+            backupExported = _deleteOrgBackupExported.value,
+            isHindi = isHindi
         )
         if (guardError != null) {
+            _deleteOrgState.value = DeleteOrgUiState(errorMessage = guardError)
             emitMessage(guardError)
             return
         }
         viewModelScope.launch {
-            orgRepo.deleteOrganisation(org)
+            _deleteOrgState.value = DeleteOrgUiState(
+                isDeleting = true,
+                stepIndex = 1,
+                totalSteps = 5,
+                stepLabelEn = "Starting organisation deletion…",
+                stepLabelHi = "संस्थान डिलीट प्रक्रिया शुरू हो रही है…"
+            )
+            orgRepo.deleteOrganisation(org) { progress ->
+                _deleteOrgState.value = DeleteOrgUiState(
+                    isDeleting = true,
+                    stepIndex = progress.stepIndex,
+                    totalSteps = progress.totalSteps,
+                    stepLabelEn = progress.labelEn,
+                    stepLabelHi = progress.labelHi
+                )
+            }
                 .onSuccess {
-                    emitMessage("Deleted organisation '${org.name}'")
+                    _deleteOrgState.value = DeleteOrgUiState()
+                    emitMessage(
+                        if (isHindi) "संस्थान '${org.name}' हमेशा के लिए डिलीट हो गया।"
+                        else "Deleted organisation '${org.name}'"
+                    )
                     onDeleted()
                 }
-                .onFailure { emitMessage(friendlyFirestoreErrorMessage(it, "Could not delete organisation.")) }
+                .onFailure { err ->
+                    val details = buildSyncErrorDetails(
+                        exception = err,
+                        fallback = if (isHindi) "संस्थान डिलीट नहीं हो सका।" else "Could not delete organisation.",
+                        isHindi = isHindi
+                    )
+                    _deleteOrgState.value = DeleteOrgUiState(
+                        isDeleting = false,
+                        errorMessage = details.friendlyMessage,
+                        technicalErrorLine = details.technicalLine.takeIf { it.isNotBlank() }
+                    )
+                    emitMessage(
+                        friendlyFirestoreErrorMessage(
+                            err,
+                            if (isHindi) "संस्थान डिलीट नहीं हो सका।" else "Could not delete organisation.",
+                            isHindi = isHindi
+                        )
+                    )
+                }
         }
     }
 

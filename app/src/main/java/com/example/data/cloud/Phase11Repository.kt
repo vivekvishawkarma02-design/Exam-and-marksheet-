@@ -21,6 +21,7 @@ import com.example.domain.TransportRouteRecord
 import com.example.domain.TransportSettingsConfig
 import com.example.domain.TransportVehicleDocumentRecord
 import com.example.util.OperationType
+import com.example.util.formatTaggedSyncError
 import com.example.util.friendlyFirestoreErrorMessage
 import com.example.util.handleFirestoreError
 import com.google.android.gms.tasks.Task
@@ -129,7 +130,7 @@ class Phase11Repository(
             }
         }.addOnFailureListener { e ->
             handleFirestoreError(e, opType, path)
-            _syncError.value = friendlyFirestoreErrorMessage(e, "Failed to sync Phase 11 changes.")
+            _syncError.value = formatTaggedSyncError(e, "Failed to sync Phase 11 changes.", opType, path)
             if (retryAction != null) lastRetryAction = retryAction
         }
     }
@@ -763,6 +764,7 @@ class Phase11Repository(
                 val base = FeeStructureConfig.buildDefault(schoolId, session)
                     .copy(optionalCatalogue = updatedCatalogue.take(150))
                 val payload = base.toFirestoreMap(uid, editorName, nowMs) + mapOf(
+                    "createdAt" to FieldValue.serverTimestamp(),
                     "updatedAt" to FieldValue.serverTimestamp()
                 )
                 ref.set(payload).also { t ->

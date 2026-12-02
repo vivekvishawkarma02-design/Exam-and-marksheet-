@@ -517,6 +517,7 @@ private fun OrganisationWorkspace(
     val uiState by viewModel.uiState.collectAsStateWithLifecycle()
     val migrationProgress by viewModel.migrationProgress.collectAsStateWithLifecycle()
     val deleteOrgBackupExported by viewModel.deleteOrgBackupExported.collectAsStateWithLifecycle()
+    val deleteOrgState by viewModel.deleteOrgState.collectAsStateWithLifecycle()
 
     val navController = rememberNavController()
     val snackbarHostState = remember { SnackbarHostState() }
@@ -2135,19 +2136,30 @@ private fun OrganisationWorkspace(
 
     if (showDeleteOrgDialog && uiState.activeOrg != null) {
         val org = uiState.activeOrg!!
+        val triggerDelete: (String) -> Unit = { typedCode ->
+            viewModel.deleteOrganisation(typedCode) {
+                showDeleteOrgDialog = false
+                onSwitchOrganisation(
+                    if (uiState.phase10HindiLabels) "संस्थान '${org.name}' हमेशा के लिए डिलीट हो गया।"
+                    else "Deleted organisation '${org.name}'."
+                )
+            }
+        }
         DeleteOrganisationDialog(
             orgName = org.name,
             orgCode = org.code,
             backupExported = deleteOrgBackupExported,
             suggestedBackupFileName = viewModel.suggestedBackupFileName(allSchools = true),
             onExportBackupToUri = { uri -> viewModel.exportBackupToUri(uri, allSchools = true) },
-            onConfirmDelete = { typedCode ->
-                viewModel.deleteOrganisation(typedCode) {
-                    showDeleteOrgDialog = false
-                    onSwitchOrganisation("Deleted organisation '${org.name}'.")
-                }
+            onConfirmDelete = triggerDelete,
+            onDismiss = {
+                viewModel.clearDeleteOrgError()
+                showDeleteOrgDialog = false
             },
-            onDismiss = { showDeleteOrgDialog = false }
+            isOwner = uiState.isOwner,
+            deleteState = deleteOrgState,
+            isHindi = uiState.phase10HindiLabels,
+            onRetryDelete = triggerDelete
         )
     }
 
@@ -2156,7 +2168,8 @@ private fun OrganisationWorkspace(
             syncUiState = uiState.syncUiState,
             onRetrySync = viewModel::retrySync,
             onClearError = viewModel::clearSyncError,
-            onDismiss = { showSyncDetailDialog = false }
+            onDismiss = { showSyncDetailDialog = false },
+            isHindi = uiState.phase10HindiLabels
         )
     }
 

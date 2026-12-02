@@ -10,6 +10,7 @@ import com.example.domain.OrgCodeValidation
 import com.example.domain.OrgRole
 import com.example.util.OperationType
 import com.example.util.handleFirestoreError
+import com.example.util.wrapFirestoreOperationError
 import com.google.firebase.Firebase
 import com.google.firebase.Timestamp
 import com.google.firebase.auth.FirebaseAuth
@@ -34,6 +35,13 @@ data class MemberSnapshotWithMeta(
     val member: CloudMember?,
     val isFromCache: Boolean,
     val hasPendingWrites: Boolean
+)
+
+data class DeleteOrganisationProgress(
+    val stepIndex: Int,
+    val totalSteps: Int,
+    val labelEn: String,
+    val labelHi: String
 )
 
 class OrgCloudRepository(
@@ -1083,29 +1091,54 @@ class OrgCloudRepository(
         return try {
             requireOnline("approve a join request")
             val orgRef = db.collection("organisations").document(orgId)
+            val memberRef = orgRef.collection("members").document(request.uid)
+            val existingMemberSnap = memberRef.get().await()
+            val resolvedAllSchools = allSchools || safeRole == OrgRole.ADMIN
+            val resolvedSchools = if (resolvedAllSchools) emptyList<String>() else allowedSchoolIds.take(50)
             val batch = db.batch()
-            val memberData = linkedMapOf<String, Any>(
-                "uid" to request.uid,
-                "name" to request.name.ifBlank { "Member" }.take(120),
-                "email" to request.email.take(160),
-                "mobile" to request.phone.trim().take(40),
-                "role" to safeRole.name,
-                "status" to MemberStatus.ACTIVE.wireValue,
-                "allSchools" to (allSchools || safeRole == OrgRole.ADMIN),
-                "schools" to if (allSchools || safeRole == OrgRole.ADMIN) emptyList<String>() else allowedSchoolIds.take(50),
-                "permissions" to permissions.toFirestoreMap(),
-                "teacherProfileCompleted" to (safeRole != OrgRole.TEACHER),
-                "teacherPhotoBase64" to "",
-                "requestedSubjects" to emptyList<String>(),
-                "requestedClasses" to emptyList<String>(),
-                "assignedClassSubjects" to emptyList<String>(),
-                "customRoleName" to cleanCustomRole,
-                "savedRoleId" to cleanSavedRoleId,
-                "lastActiveAt" to FieldValue.serverTimestamp(),
-                "createdAt" to FieldValue.serverTimestamp(),
-                "updatedAt" to FieldValue.serverTimestamp()
-            )
-            batch.set(orgRef.collection("members").document(request.uid), memberData)
+            if (existingMemberSnap.exists()) {
+                val existingRole = (existingMemberSnap.getString("role") ?: "").uppercase()
+                if (existingRole == OrgRole.OWNER.name) {
+                    return Result.failure(IllegalStateException("Cannot overwrite organisation owner membership"))
+                }
+                batch.update(
+                    memberRef,
+                    mapOf(
+                        "role" to safeRole.name,
+                        "status" to MemberStatus.ACTIVE.wireValue,
+                        "allSchools" to resolvedAllSchools,
+                        "schools" to resolvedSchools,
+                        "permissions" to permissions.toFirestoreMap(),
+                        "assignedClassSubjects" to emptyList<String>(),
+                        "customRoleName" to cleanCustomRole,
+                        "savedRoleId" to cleanSavedRoleId,
+                        "updatedAt" to FieldValue.serverTimestamp()
+                    )
+                )
+            } else {
+                val memberData = linkedMapOf<String, Any>(
+                    "uid" to request.uid,
+                    "name" to request.name.ifBlank { "Member" }.take(120),
+                    "email" to request.email.take(160),
+                    "mobile" to request.phone.trim().take(40),
+                    "role" to safeRole.name,
+                    "status" to MemberStatus.ACTIVE.wireValue,
+                    "allSchools" to resolvedAllSchools,
+                    "schools" to resolvedSchools,
+                    "permissions" to permissions.toFirestoreMap(),
+                    "teacherProfileCompleted" to (safeRole != OrgRole.TEACHER),
+                    "teacherPhotoBase64" to "",
+                    "requestedSubjects" to emptyList<String>(),
+                    "requestedClasses" to emptyList<String>(),
+                    "assignedClassSubjects" to emptyList<String>(),
+                    "customRoleName" to cleanCustomRole,
+                    "savedRoleId" to cleanSavedRoleId,
+                    "lastActiveAt" to FieldValue.serverTimestamp(),
+                    "createdAt" to FieldValue.serverTimestamp(),
+                    "updatedAt" to FieldValue.serverTimestamp()
+                )
+                batch.set(memberRef, memberData)
+            }
             batch.update(
                 orgRef.collection("joinRequests").document(request.uid),
                 mapOf(
@@ -1128,7 +1161,7 @@ class OrgCloudRepository(
             throw e
         } catch (e: Exception) {
             handleFirestoreError(e, OperationType.WRITE, path)
-            Result.failure(e)
+            Result.failure(wrapFirestoreOperationError(e, OperationType.WRITE, path))
         }
     }
 
@@ -1169,7 +1202,7 @@ class OrgCloudRepository(
             throw e
         } catch (e: Exception) {
             handleFirestoreError(e, OperationType.UPDATE, path)
-            Result.failure(e)
+            Result.failure(wrapFirestoreOperationError(e, OperationType.UPDATE, path))
         }
     }
 
@@ -1223,7 +1256,7 @@ class OrgCloudRepository(
             throw e
         } catch (e: Exception) {
             handleFirestoreError(e, OperationType.UPDATE, path)
-            Result.failure(e)
+            Result.failure(wrapFirestoreOperationError(e, OperationType.UPDATE, path))
         }
     }
 
@@ -1280,8 +1313,9 @@ class OrgCloudRepository(
         } catch (e: CancellationException) {
             throw e
         } catch (e: Exception) {
-            handleFirestoreError(e, if (isCreate) OperationType.WRITE else OperationType.UPDATE, path)
-            Result.failure(e)
+            val op = if (isCreate) OperationType.CREATE else OperationType.UPDATE
+            handleFirestoreError(e, op, path)
+            Result.failure(wrapFirestoreOperationError(e, op, path))
         }
     }
 
@@ -1331,7 +1365,7 @@ class OrgCloudRepository(
             throw e
         } catch (e: Exception) {
             handleFirestoreError(e, OperationType.UPDATE, path)
-            Result.failure(e)
+            Result.failure(wrapFirestoreOperationError(e, OperationType.UPDATE, path))
         }
     }
 
@@ -1355,7 +1389,7 @@ class OrgCloudRepository(
             throw e
         } catch (e: Exception) {
             handleFirestoreError(e, OperationType.DELETE, path)
-            Result.failure(e)
+            Result.failure(wrapFirestoreOperationError(e, OperationType.DELETE, path))
         }
     }
 
@@ -1379,7 +1413,7 @@ class OrgCloudRepository(
             throw e
         } catch (e: Exception) {
             handleFirestoreError(e, OperationType.DELETE, path)
-            Result.failure(e)
+            Result.failure(wrapFirestoreOperationError(e, OperationType.DELETE, path))
         }
     }
 
@@ -1410,7 +1444,7 @@ class OrgCloudRepository(
             throw e
         } catch (e: Exception) {
             handleFirestoreError(e, OperationType.DELETE, path)
-            Result.failure(e)
+            Result.failure(wrapFirestoreOperationError(e, OperationType.DELETE, path))
         }
     }
 
@@ -1487,113 +1521,136 @@ class OrgCloudRepository(
         }
     }
 
-    suspend fun deleteOrganisation(org: CloudOrganisation): Result<Unit> {
+    suspend fun deleteOrganisation(
+        org: CloudOrganisation,
+        onProgress: (DeleteOrganisationProgress) -> Unit = {}
+    ): Result<Unit> {
         val ownerUid = auth.currentUser?.uid ?: return Result.failure(IllegalStateException("Not signed in"))
-        val path = "organisations/${org.id}"
+        var currentPath = "organisations/${org.id}"
+        var currentOp = OperationType.DELETE
+        val totalSteps = 5
         return try {
             requireOnline("delete an organisation")
             val orgRef = db.collection("organisations").document(org.id)
             val codeRef = db.collection("orgCodes").document(org.code)
 
-            // 1. Delete org root & reserve code FIRST while members/{ownerUid} is still OWNER.
+            // Step 1: Delete org root & reserve code FIRST while members/{ownerUid} is still OWNER.
             // This flips !exists(orgPath(orgId)) / !existsAfter(orgPath(orgId)) to true so
             // append-only subcollections allow Owner purge without loosening normal immutability.
-            val startBatch = db.batch()
-            if (org.code.isNotBlank()) {
-                startBatch.delete(codeRef)
+            // Retry-safe: skip whichever document was already removed by a prior partial run.
+            onProgress(
+                DeleteOrganisationProgress(
+                    stepIndex = 1,
+                    totalSteps = totalSteps,
+                    labelEn = "Releasing organisation code and starting teardown…",
+                    labelHi = "संस्थान कोड हटाया जा रहा है और डिलीट प्रक्रिया शुरू हो रही है…"
+                )
+            )
+            currentPath = "organisations/${org.id}"
+            currentOp = OperationType.GET
+            val orgSnap = orgRef.get().await()
+            val codeExists = if (org.code.isNotBlank()) {
+                currentPath = "orgCodes/${org.code}"
+                currentOp = OperationType.GET
+                codeRef.get().await().exists()
+            } else {
+                false
             }
-            startBatch.delete(orgRef)
-            startBatch.commit().await()
+            if (orgSnap.exists() || codeExists) {
+                val startBatch = db.batch()
+                if (codeExists) {
+                    currentPath = "orgCodes/${org.code}"
+                    startBatch.delete(codeRef)
+                }
+                if (orgSnap.exists()) {
+                    currentPath = "organisations/${org.id}"
+                    startBatch.delete(orgRef)
+                }
+                currentOp = OperationType.DELETE
+                startBatch.commit().await()
+            }
 
-            // 2. Delete all school subcollections + school docs
+            // Step 2: Delete all school subcollections + school docs
+            onProgress(
+                DeleteOrganisationProgress(
+                    stepIndex = 2,
+                    totalSteps = totalSteps,
+                    labelEn = "Deleting schools, students, marks, and report records…",
+                    labelHi = "स्कूल, छात्र, अंक और रिपोर्ट कार्ड रिकॉर्ड हटाए जा रहे हैं…"
+                )
+            )
+            currentPath = "organisations/${org.id}/schools"
+            currentOp = OperationType.LIST
             val schoolsSnap = orgRef.collection("schools").get().await()
             for (schoolDoc in schoolsSnap.documents) {
-                for (sub in listOf("students", "marks", "markEditLogs", "coScholastic", "termInfo")) {
-                    deleteCollectionInChunks(schoolDoc.reference.collection(sub))
+                for (sub in SCHOOL_DELETE_SUBCOLLECTIONS) {
+                    val subPath = "organisations/${org.id}/schools/${schoolDoc.id}/$sub"
+                    deleteCollectionInChunks(schoolDoc.reference.collection(sub), subPath) { p, op ->
+                        currentPath = p
+                        currentOp = op
+                    }
                 }
+                currentPath = "organisations/${org.id}/schools/${schoolDoc.id}"
+                currentOp = OperationType.DELETE
                 schoolDoc.reference.delete().await()
             }
 
-            // 3. Delete all organisation-level subcollections (Phases 2–14 + Phase 15 deletedUsers)
-            val orgSubcollections = listOf(
-                "joinRequests",
-                "inviteCodes",
-                "savedRoles",
-                "auditLog",
-                "deletedUsers",
-                "teachers",
-                "periodStructures",
-                "classAssignments",
-                "subjectRules",
-                "timetableCells",
-                "timetableLayouts",
-                "teacherLeaves",
-                "substitutions",
-                "timetableUndoSnapshots",
-                "teacherScopes",
-                "teacherAttendance",
-                "schoolCalendars",
-                "studentAttendance",
-                "studentAttendanceEditLogs",
-                "feeStructures",
-                "studentFeeOverrides",
-                "feeReceipts",
-                "feeMessageSentLogs",
-                "schoolNotices",
-                "feeAuditLogs",
-                "schoolCertificates",
-                "cashBookSettings",
-                "cashBookEntries",
-                "cashBookDayClosings",
-                "cashBookAuditLogs",
-                "enquirySettings",
-                "admissionEnquiries",
-                "examSchedules",
-                "examRooms",
-                "examSeatings",
-                "examInvigilatorDuties",
-                "stockTransactions",
-                "transportRoutes",
-                "transportVehicleDocuments",
-                "transportSettings",
-                "salaryRuleConfigs",
-                "staffSalaryProfiles",
-                "salaryMonthlyRecords",
-                "staffSalaryAdvances",
-                "salaryMonthLocks",
-                "salaryAuditLogs",
-                "schoolClassOrders",
-                "sessionTransitions",
-                "promotionRecords",
-                "bulkImportLogs",
-                "backupExportLogs",
-                "classDiaryEntries",
-                "classDiaryHistory",
-                "schoolBirthdayConfigs",
-                "birthdayWishes",
-                "studentRemarks",
-                "studentRemarkCategories",
-                "parentMeetings",
-                "studentAuthorizedPickups",
-                "gatePasses",
-                "visitorEntries"
-            )
-            for (sub in orgSubcollections) {
-                deleteCollectionInChunks(orgRef.collection(sub))
+            // Step 3: Delete ALL 63 organisation-level subcollections (including signatures & seals)
+            val totalOrgCols = ORG_DELETE_SUBCOLLECTIONS.size
+            ORG_DELETE_SUBCOLLECTIONS.forEachIndexed { idx, sub ->
+                if (idx == 0 || idx % 10 == 0) {
+                    onProgress(
+                        DeleteOrganisationProgress(
+                            stepIndex = 3,
+                            totalSteps = totalSteps,
+                            labelEn = "Deleting fees, registers, signatures, and logs (${idx + 1}/$totalOrgCols)…",
+                            labelHi = "फ़ीस, रजिस्टर, हस्ताक्षर और लॉग हटाए जा रहे हैं (${idx + 1}/$totalOrgCols)…"
+                        )
+                    )
+                }
+                val subPath = "organisations/${org.id}/$sub"
+                deleteCollectionInChunks(orgRef.collection(sub), subPath) { p, op ->
+                    currentPath = p
+                    currentOp = op
+                }
             }
 
-            // 4. Delete non-owner members first (owner stays active until very end for rules authorization)
+            // Step 4: Delete non-owner members first (owner stays active until very end for rules authorization)
+            onProgress(
+                DeleteOrganisationProgress(
+                    stepIndex = 4,
+                    totalSteps = totalSteps,
+                    labelEn = "Removing staff memberships…",
+                    labelHi = "स्टाफ़ सदस्यताएं हटाई जा रही हैं…"
+                )
+            )
+            currentPath = "organisations/${org.id}/members"
+            currentOp = OperationType.LIST
             val membersSnap = orgRef.collection("members").get().await()
             for (mDoc in membersSnap.documents) {
                 if (mDoc.id != ownerUid) {
+                    currentPath = "organisations/${org.id}/members/${mDoc.id}"
+                    currentOp = OperationType.DELETE
                     mDoc.reference.delete().await()
                 }
             }
 
-            // 5. Finally remove owner's member doc and remove org from users/{uid}
+            // Step 5: Finally remove owner's member doc and remove org from users/{uid}
+            onProgress(
+                DeleteOrganisationProgress(
+                    stepIndex = 5,
+                    totalSteps = totalSteps,
+                    labelEn = "Finishing cleanup and removing organisation from your account…",
+                    labelHi = "अंतिम सफाई हो रही है और आपके खाते से संस्थान हटाया जा रहा है…"
+                )
+            )
             val userRef = db.collection("users").document(ownerUid)
+            currentPath = "users/$ownerUid"
+            currentOp = OperationType.GET
             val userSnap = userRef.get().await()
             val finalBatch = db.batch()
+            currentPath = "organisations/${org.id}/members/$ownerUid"
+            currentOp = OperationType.DELETE
             finalBatch.delete(orgRef.collection("members").document(ownerUid))
             if (userSnap.exists()) {
                 val updatedMemberships = (userSnap.get("memberships") as? List<*>)
@@ -1613,15 +1670,21 @@ class OrgCloudRepository(
         } catch (e: CancellationException) {
             throw e
         } catch (e: Exception) {
-            handleFirestoreError(e, OperationType.DELETE, path)
-            Result.failure(e)
+            handleFirestoreError(e, currentOp, currentPath)
+            Result.failure(wrapFirestoreOperationError(e, currentOp, currentPath))
         }
     }
 
-    private suspend fun deleteCollectionInChunks(colRef: com.google.firebase.firestore.CollectionReference) {
+    private suspend fun deleteCollectionInChunks(
+        colRef: com.google.firebase.firestore.CollectionReference,
+        collectionPath: String,
+        onStep: (path: String, op: OperationType) -> Unit
+    ) {
         while (true) {
+            onStep(collectionPath, OperationType.LIST)
             val snap = colRef.limit(200).get().await()
             if (snap.isEmpty) break
+            onStep(collectionPath, OperationType.DELETE)
             val batch = db.batch()
             snap.documents.forEach { batch.delete(it.reference) }
             batch.commit().await()
@@ -1895,6 +1958,84 @@ class OrgCloudRepository(
     companion object {
         private val INVITE_ALPHABET = "ABCDEFGHJKLMNPQRSTUVWXYZ23456789"
         private val SECURE_RANDOM = SecureRandom()
+
+        val SCHOOL_DELETE_SUBCOLLECTIONS: List<String> = listOf(
+            "students",
+            "marks",
+            "markEditLogs",
+            "coScholastic",
+            "termInfo"
+        )
+
+        /**
+         * Complete list of every organisation-level subcollection defined in firestore.rules
+         * (besides `schools` and `members` which are deleted in dedicated ordered steps).
+         */
+        val ORG_DELETE_SUBCOLLECTIONS: List<String> = listOf(
+            "joinRequests",
+            "inviteCodes",
+            "savedRoles",
+            "auditLog",
+            "deletedUsers",
+            "teachers",
+            "periodStructures",
+            "classAssignments",
+            "subjectRules",
+            "timetableCells",
+            "timetableLayouts",
+            "teacherLeaves",
+            "substitutions",
+            "timetableUndoSnapshots",
+            "teacherScopes",
+            "teacherAttendance",
+            "schoolCalendars",
+            "studentAttendance",
+            "studentAttendanceEditLogs",
+            "feeStructures",
+            "studentFeeOverrides",
+            "feeReceipts",
+            "feeMessageSentLogs",
+            "schoolNotices",
+            "feeAuditLogs",
+            "schoolCertificates",
+            "cashBookSettings",
+            "cashBookEntries",
+            "cashBookDayClosings",
+            "cashBookAuditLogs",
+            "enquirySettings",
+            "admissionEnquiries",
+            "examSchedules",
+            "examRooms",
+            "examSeatings",
+            "examInvigilatorDuties",
+            "stockTransactions",
+            "transportRoutes",
+            "transportVehicleDocuments",
+            "transportSettings",
+            "salaryRuleConfigs",
+            "staffSalaryProfiles",
+            "salaryMonthlyRecords",
+            "staffSalaryAdvances",
+            "salaryMonthLocks",
+            "salaryAuditLogs",
+            "schoolClassOrders",
+            "sessionTransitions",
+            "promotionRecords",
+            "bulkImportLogs",
+            "backupExportLogs",
+            "classDiaryEntries",
+            "classDiaryHistory",
+            "schoolBirthdayConfigs",
+            "birthdayWishes",
+            "studentRemarks",
+            "studentRemarkCategories",
+            "parentMeetings",
+            "studentAuthorizedPickups",
+            "gatePasses",
+            "visitorEntries",
+            "schoolSignatures",
+            "schoolSignaturePrintConfigs"
+        )
 
         fun generateShortInviteCode(length: Int = 8): String =
             (1..length).map { INVITE_ALPHABET[SECURE_RANDOM.nextInt(INVITE_ALPHABET.length)] }.joinToString("")

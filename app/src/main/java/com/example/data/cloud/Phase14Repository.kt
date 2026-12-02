@@ -23,6 +23,7 @@ import com.example.domain.SessionTransitionRecord
 import com.example.domain.SessionTransitionStatus
 import com.example.domain.StudentFeeOverride
 import com.example.util.OperationType
+import com.example.util.formatTaggedSyncError
 import com.example.util.friendlyFirestoreErrorMessage
 import com.example.util.handleFirestoreError
 import com.google.android.gms.tasks.Task
@@ -123,7 +124,7 @@ class Phase14Repository(
             }
         }.addOnFailureListener { e ->
             handleFirestoreError(e, opType, path)
-            _syncError.value = friendlyFirestoreErrorMessage(e, "Failed to sync Session/Import/Backup changes.")
+            _syncError.value = formatTaggedSyncError(e, "Failed to sync Session/Import/Backup changes.", opType, path)
             if (retryAction != null) lastRetryAction = retryAction
         }
     }
@@ -459,7 +460,10 @@ class Phase14Repository(
                 if (copyOptions.copyFeeStructure && copiedFeeStructure != null) {
                     val fRef = orgDoc(orgId).collection("feeStructures").document(copiedFeeStructure.id)
                     val fPayload = copiedFeeStructure.toFirestoreMap(uid, actorName, nowMs) +
-                        mapOf("updatedAt" to FieldValue.serverTimestamp())
+                        mapOf(
+                            "createdAt" to FieldValue.serverTimestamp(),
+                            "updatedAt" to FieldValue.serverTimestamp()
+                        )
                     initBatch.set(fRef, fPayload)
                 }
                 if (copyOptions.copySchoolCalendar && copiedCalendar != null) {
@@ -497,7 +501,10 @@ class Phase14Repository(
                     val ov = item.carriedForwardOverride
                     if (ov != null) {
                         val ovPayload = ov.toFirestoreMap(uid, actorName, nowMs) +
-                            mapOf("updatedAt" to FieldValue.serverTimestamp())
+                            mapOf(
+                                "createdAt" to FieldValue.serverTimestamp(),
+                                "updatedAt" to FieldValue.serverTimestamp()
+                            )
                         batch.set(overridesCol.document(ov.id), ovPayload)
                     }
 

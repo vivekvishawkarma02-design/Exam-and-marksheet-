@@ -607,7 +607,10 @@ service cloud.firestore {
           'substitution', 'timetableUndo', 'teacherAttendance', 'teacherScope', 'schoolCalendar',
           'studentAttendance', 'feeStructure', 'feeOverride', 'feeReceipt', 'feeNotice',
           'sessionTransition', 'promotion', 'bulkImport', 'backupExport',
-          'schoolSignature', 'schoolSignaturePrintConfig', 'savedRole'
+          'schoolSignature', 'schoolSignaturePrintConfig', 'savedRole',
+          'transportBatch', 'class', 'section', 'subject', 'examSchedule', 'examSeating',
+          'stockTransaction', 'transportRoute', 'transportVehicleDocument', 'transportSettings',
+          'classDiary', 'studentRemark', 'parentMeeting', 'studentAuthorizedPickup', 'gatePass'
         ] &&
         strM(data.targetId, 128) && strR(data.summary, 1, 300) &&
         optStr(data, 'schoolId', 128) && isValidTimestamp(data.createdAt);
@@ -1339,7 +1342,7 @@ service cloud.firestore {
     }
 
     function canReadParentMeetingDoc(orgId, schoolId, className, section) {
-      return className == 'ALL' ? canReadAnyRemarksInSchool(orgId, schoolId) : canReadStudentRemarkForClass(orgId, schoolId, className, section);
+      return isOrgAdmin(orgId) || (className == 'ALL' ? canReadAnyRemarksInSchool(orgId, schoolId) : canReadStudentRemarkForClass(orgId, schoolId, className, section));
     }
 
     function canWriteParentMeetingDoc(orgId, schoolId, className, section) {

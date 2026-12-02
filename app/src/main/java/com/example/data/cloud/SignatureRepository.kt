@@ -9,8 +9,10 @@ import com.example.domain.SignatureEngine
 import com.example.domain.SignatureSlot
 import com.example.domain.TeacherAccessScope
 import com.example.util.OperationType
+import com.example.util.formatTaggedSyncError
 import com.example.util.friendlyFirestoreErrorMessage
 import com.example.util.handleFirestoreError
+import com.example.util.wrapFirestoreOperationError
 import com.google.android.gms.tasks.Task
 import com.google.firebase.Firebase
 import com.google.firebase.Timestamp
@@ -84,7 +86,7 @@ class SignatureRepository(
             }
         }.addOnFailureListener { e ->
             handleFirestoreError(e, opType, path)
-            _syncError.value = friendlyFirestoreErrorMessage(e, "Failed to sync Signatures & Seal changes.")
+            _syncError.value = formatTaggedSyncError(e, "Failed to sync Signatures & Seal changes.", opType, path)
             if (retryAction != null) lastRetryAction = retryAction
         }
     }
@@ -357,7 +359,7 @@ class SignatureRepository(
         } catch (e: CancellationException) {
             throw e
         } catch (e: Exception) {
-            Result.failure(e)
+            Result.failure(wrapFirestoreOperationError(e, OperationType.WRITE, "organisations/$orgId/schoolSignatures"))
         }
     }
 
@@ -407,7 +409,7 @@ class SignatureRepository(
         } catch (e: CancellationException) {
             throw e
         } catch (e: Exception) {
-            Result.failure(e)
+            Result.failure(wrapFirestoreOperationError(e, OperationType.UPDATE, "organisations/$orgId/schoolSignatures/${version.id}"))
         }
     }
 
@@ -464,7 +466,7 @@ class SignatureRepository(
         } catch (e: CancellationException) {
             throw e
         } catch (e: Exception) {
-            Result.failure(e)
+            Result.failure(wrapFirestoreOperationError(e, OperationType.WRITE, "organisations/$orgId/schoolSignaturePrintConfigs/${config.schoolId}"))
         }
     }
 }

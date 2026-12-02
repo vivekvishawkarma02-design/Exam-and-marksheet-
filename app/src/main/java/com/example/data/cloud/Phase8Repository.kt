@@ -12,6 +12,7 @@ import com.example.domain.StudentAttendanceEngine
 import com.example.domain.StudentAttendanceSheet
 import com.example.domain.TeacherAccessScope
 import com.example.util.OperationType
+import com.example.util.formatTaggedSyncError
 import com.example.util.friendlyFirestoreErrorMessage
 import com.example.util.handleFirestoreError
 import com.google.android.gms.tasks.Task
@@ -94,7 +95,7 @@ class Phase8Repository(
             }
         }.addOnFailureListener { e ->
             handleFirestoreError(e, opType, path)
-            _syncError.value = friendlyFirestoreErrorMessage(e, "Failed to sync student attendance changes.")
+            _syncError.value = formatTaggedSyncError(e, "Failed to sync student attendance changes.", opType, path)
             if (retryAction != null) lastRetryAction = retryAction
         }
     }

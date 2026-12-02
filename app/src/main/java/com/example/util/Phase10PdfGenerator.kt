@@ -44,7 +44,7 @@ data class CashBookCategoryExpensePdfBundle(
  * Phase 10 Offline Native Vector A4 PDF Generators:
  * - Official A4 Portrait Transfer Certificate (TC), Bonafide Certificate, and Character Certificate
  *   (with school logo, header, decorative border, unique certificate number, student particulars,
- *   date, Principal signature line, Office Seal box, and diagonal red CANCELLED watermark if cancelled)
+ *   date, Principal signature line, reserved school seal space (blank when seal is off/missing), and diagonal red CANCELLED watermark if cancelled)
  * - A4 Portrait Cash Book Day Book (opening balance, Phase 9 fee receipts, manual other income,
  *   expenses, closing balance, counted cash & difference)
  * - A4 Portrait Cash Book Month Summary (daily totals + monthly totals)
@@ -102,7 +102,7 @@ object Phase10PdfGenerator {
         return bmp
     }
 
-    private fun drawCertificatePage(canvas: Canvas, bundle: CertificatePdfBundle) {
+    internal fun drawCertificatePage(canvas: Canvas, bundle: CertificatePdfBundle) {
         val school = bundle.school
         val c = bundle.certificate
         val left = MARGIN
@@ -231,15 +231,9 @@ object Phase10PdfGenerator {
         drawScaledText(canvas, "Prepared / Checked By", left + 80f, sigY + 14f, makePaint(9f, COLOR_MUTED, bold = true, align = Paint.Align.CENTER))
         drawScaledText(canvas, ellipsize(c.issuedByName, 26), left + 80f, sigY + 27f, makePaint(8.5f, COLOR_TEXT, align = Paint.Align.CENTER))
 
-        // Office Seal box in center
+        // Reserved school seal area in center (stays blank when seal is switched off or not uploaded;
+        // layout coordinates remain identical so nothing moves)
         val sealRect = RectF(A4_W / 2f - 46f, sigY - 46f, A4_W / 2f + 46f, sigY + 8f)
-        val sealPaint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
-            style = Paint.Style.STROKE
-            color = COLOR_LIGHT_BORDER
-            strokeWidth = 0.9f
-        }
-        canvas.drawRoundRect(sealRect, 4f, 4f, sealPaint)
-        drawScaledText(canvas, "SCHOOL SEAL", sealRect.centerX(), sealRect.centerY() + 3f, makePaint(8f, COLOR_MUTED, bold = true, align = Paint.Align.CENTER))
 
         // Principal signature on right
         drawHorizontalRule(canvas, right - 165f, right - 10f, sigY, COLOR_BORDER, 0.9f)

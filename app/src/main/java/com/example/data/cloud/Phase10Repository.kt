@@ -16,6 +16,7 @@ import com.example.domain.PaymentMode
 import com.example.domain.Phase10AccessEvaluator
 import com.example.domain.SchoolCertificateRecord
 import com.example.util.OperationType
+import com.example.util.formatTaggedSyncError
 import com.example.util.friendlyFirestoreErrorMessage
 import com.example.util.handleFirestoreError
 import com.google.android.gms.tasks.Task
@@ -99,7 +100,7 @@ class Phase10Repository(
             }
         }.addOnFailureListener { e ->
             handleFirestoreError(e, opType, path)
-            _syncError.value = friendlyFirestoreErrorMessage(e, "Failed to sync Phase 10 changes.")
+            _syncError.value = formatTaggedSyncError(e, "Failed to sync Phase 10 changes.", opType, path)
             if (retryAction != null) lastRetryAction = retryAction
         }
     }

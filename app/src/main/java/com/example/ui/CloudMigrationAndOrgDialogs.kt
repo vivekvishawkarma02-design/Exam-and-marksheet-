@@ -27,6 +27,8 @@ import androidx.compose.material.icons.filled.Download
 import androidx.compose.material.icons.filled.ErrorOutline
 import androidx.compose.material.icons.filled.History
 import androidx.compose.material.icons.filled.Info
+import androidx.compose.material.icons.filled.RadioButtonUnchecked
+import androidx.compose.material.icons.filled.Refresh
 import androidx.compose.material.icons.filled.Visibility
 import androidx.compose.material.icons.filled.VisibilityOff
 import androidx.compose.material.icons.filled.WarningAmber
@@ -49,6 +51,7 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.testTag
+import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.text.input.PasswordVisualTransformation
@@ -78,6 +81,7 @@ import com.example.ui.theme.FailRed
 import com.example.ui.theme.FailRedContainer
 import com.example.ui.theme.PassGreen
 import com.example.ui.theme.PassGreenContainer
+import com.example.util.formatTechnicalLineLabel
 import java.text.SimpleDateFormat
 import java.util.Date
 import java.util.Locale
@@ -260,18 +264,29 @@ fun ConflictNoticeBanner(
     }
 }
 
+data class DeleteOrgUiState(
+    val isDeleting: Boolean = false,
+    val stepIndex: Int = 0,
+    val totalSteps: Int = 5,
+    val stepLabelEn: String = "",
+    val stepLabelHi: String = "",
+    val errorMessage: String? = null,
+    val technicalErrorLine: String? = null
+)
+
 @Composable
 fun SyncStatusDetailDialog(
     syncUiState: SyncUiState,
     onRetrySync: () -> Unit,
     onClearError: () -> Unit,
-    onDismiss: () -> Unit
+    onDismiss: () -> Unit,
+    isHindi: Boolean = false
 ) {
-    val lastSyncedLabel = remember(syncUiState.lastSyncedAtMs) {
+    val lastSyncedLabel = remember(syncUiState.lastSyncedAtMs, isHindi) {
         if (syncUiState.lastSyncedAtMs > 0L) {
             SimpleDateFormat("dd MMM, hh:mm:ss a", Locale.US).format(Date(syncUiState.lastSyncedAtMs))
         } else {
-            "Waiting for server confirmation"
+            if (isHindi) "सर्वर पुष्टि की प्रतीक्षा है" else "Waiting for server confirmation"
         }
     }
 
@@ -285,14 +300,20 @@ fun SyncStatusDetailDialog(
 
     GlassDialog(
         onDismissRequest = onDismiss,
-        title = "Offline & Cloud Sync",
+        title = if (isHindi) "ऑफ़लाइन और क्लाउड सिंक" else "Offline & Cloud Sync",
         icon = statusIcon,
-        confirmLabel = if (needsRetry) "Retry Sync" else "Close",
+        confirmLabel = if (needsRetry) {
+            if (isHindi) "फिर से सिंक करें" else "Retry Sync"
+        } else {
+            if (isHindi) "बंद करें" else "Close"
+        },
         onConfirm = {
             if (needsRetry) onRetrySync()
             onDismiss()
         },
-        dismissLabel = if (syncUiState.status == SyncStatus.ERROR) "Dismiss Error" else null,
+        dismissLabel = if (syncUiState.status == SyncStatus.ERROR) {
+            if (isHindi) "त्रुटि हटाएं" else "Dismiss Error"
+        } else null,
         onDismiss = if (syncUiState.status == SyncStatus.ERROR) {
             {
                 onClearError()
@@ -304,10 +325,26 @@ fun SyncStatusDetailDialog(
         val colors = AppTheme.colors
         Text(
             text = when (syncUiState.status) {
-                SyncStatus.ONLINE -> "Connected and up to date with Google Cloud Firestore."
-                SyncStatus.OFFLINE -> "You are offline. All marks, student edits, attendance, and co-scholastic changes save immediately on this phone and upload automatically in order when internet returns."
-                SyncStatus.SYNCING -> "Uploading ${syncUiState.pendingCount} pending change(s) to the cloud in order…"
-                SyncStatus.ERROR -> "A sync error occurred while uploading changes to the cloud."
+                SyncStatus.ONLINE -> if (isHindi) {
+                    "क्लाउड से जुड़ा हुआ है और सारा डेटा अपडेट है।"
+                } else {
+                    "Connected and up to date with Google Cloud Firestore."
+                }
+                SyncStatus.OFFLINE -> if (isHindi) {
+                    "आप ऑफ़लाइन हैं। सभी बदलाव फ़ोन पर सुरक्षित हैं और इंटरनेट आने पर अपने आप क्लाउड पर अपलोड हो जाएंगे।"
+                } else {
+                    "You are offline. All marks, student edits, attendance, and co-scholastic changes save immediately on this phone and upload automatically in order when internet returns."
+                }
+                SyncStatus.SYNCING -> if (isHindi) {
+                    "${syncUiState.pendingCount} लंबित बदलाव क्लाउड पर अपलोड हो रहे हैं…"
+                } else {
+                    "Uploading ${syncUiState.pendingCount} pending change(s) to the cloud in order…"
+                }
+                SyncStatus.ERROR -> if (isHindi) {
+                    "क्लाउड पर बदलाव अपलोड करते समय सिंक त्रुटि हुई।"
+                } else {
+                    "A sync error occurred while uploading changes to the cloud."
+                }
             },
             style = MaterialTheme.typography.bodyMedium,
             color = colors.textPrimary
@@ -320,12 +357,24 @@ fun SyncStatusDetailDialog(
                 border = BorderStroke(1.dp, FailRed.copy(alpha = 0.4f)),
                 modifier = Modifier.fillMaxWidth()
             ) {
-                Text(
-                    text = syncUiState.errorMessage,
-                    style = MaterialTheme.typography.bodySmall,
-                    color = FailRed,
-                    modifier = Modifier.padding(10.dp)
-                )
+                Column(
+                    modifier = Modifier.padding(10.dp),
+                    verticalArrangement = Arrangement.spacedBy(6.dp)
+                ) {
+                    Text(
+                        text = syncUiState.errorMessage,
+                        style = MaterialTheme.typography.bodySmall,
+                        color = FailRed
+                    )
+                    if (!syncUiState.technicalErrorLine.isNullOrBlank()) {
+                        Text(
+                            text = formatTechnicalLineLabel(syncUiState.technicalErrorLine, isHindi),
+                            style = MaterialTheme.typography.labelSmall.copy(fontFamily = FontFamily.Monospace),
+                            color = FailRed.copy(alpha = 0.85f),
+                            modifier = Modifier.testTag("sync_error_technical_line")
+                        )
+                    }
+                }
             }
         }
 
@@ -339,18 +388,22 @@ fun SyncStatusDetailDialog(
                 verticalArrangement = Arrangement.spacedBy(4.dp)
             ) {
                 Text(
-                    text = "Pending uploads: ${syncUiState.pendingCount}",
+                    text = if (isHindi) "लंबित अपलोड: ${syncUiState.pendingCount}" else "Pending uploads: ${syncUiState.pendingCount}",
                     style = MaterialTheme.typography.labelMedium,
                     fontWeight = FontWeight.Bold,
                     color = colors.textPrimary
                 )
                 Text(
-                    text = "Last cloud sync: $lastSyncedLabel",
+                    text = if (isHindi) "अंतिम क्लाउड सिंक: $lastSyncedLabel" else "Last cloud sync: $lastSyncedLabel",
                     style = MaterialTheme.typography.labelSmall,
                     color = colors.textSecondary
                 )
                 Text(
-                    text = "Offline disk cache: ${OfflineSyncEngine.FIRESTORE_CACHE_SIZE_MB} MB (Firestore single source of truth)",
+                    text = if (isHindi) {
+                        "ऑफ़लाइन डिस्क कैश: ${OfflineSyncEngine.FIRESTORE_CACHE_SIZE_MB} MB (Firestore सिंगल सोर्स ऑफ़ ट्रुथ)"
+                    } else {
+                        "Offline disk cache: ${OfflineSyncEngine.FIRESTORE_CACHE_SIZE_MB} MB (Firestore single source of truth)"
+                    },
                     style = MaterialTheme.typography.labelSmall,
                     color = colors.textSecondary
                 )
@@ -589,7 +642,11 @@ fun DeleteOrganisationDialog(
     suggestedBackupFileName: String,
     onExportBackupToUri: (android.net.Uri) -> Unit,
     onConfirmDelete: (typedCode: String) -> Unit,
-    onDismiss: () -> Unit
+    onDismiss: () -> Unit,
+    isOwner: Boolean = true,
+    deleteState: DeleteOrgUiState = DeleteOrgUiState(),
+    isHindi: Boolean = false,
+    onRetryDelete: ((typedCode: String) -> Unit)? = null
 ) {
     val colors = AppTheme.colors
     var typedCode by remember { mutableStateOf("") }
@@ -599,65 +656,285 @@ fun DeleteOrganisationDialog(
         if (uri != null) onExportBackupToUri(uri)
     }
 
-    val codeMatches = OrgAccessEvaluator.normalizeOrgCode(typedCode) == OrgAccessEvaluator.normalizeOrgCode(orgCode)
+    val codeMatches = OrgAccessEvaluator.normalizeOrgCode(orgCode).isNotBlank() &&
+        OrgAccessEvaluator.normalizeOrgCode(typedCode) == OrgAccessEvaluator.normalizeOrgCode(orgCode)
+    val bothConditionsMet = isOwner && backupExported && codeMatches
 
     GlassDialog(
-        onDismissRequest = onDismiss,
-        title = "Delete Organisation?",
+        onDismissRequest = { if (!deleteState.isDeleting) onDismiss() },
+        title = if (isHindi) "पूरा संस्थान हमेशा के लिए डिलीट करें?" else "Delete Whole Organisation Forever?",
         icon = Icons.Default.WarningAmber,
-        confirmLabel = "Delete Forever",
+        confirmLabel = if (deleteState.isDeleting) {
+            if (isHindi) "डिलीट हो रहा है…" else "Deleting…"
+        } else {
+            if (isHindi) "संस्थान हमेशा के लिए डिलीट करें" else "Delete Organisation Forever"
+        },
         onConfirm = { onConfirmDelete(typedCode) },
-        confirmEnabled = backupExported && codeMatches,
+        confirmEnabled = bothConditionsMet && !deleteState.isDeleting,
         isDestructiveConfirm = true,
         confirmTestTag = "confirm_delete_org_button",
-        dismissLabel = "Cancel",
-        onDismiss = onDismiss
+        dismissLabel = if (deleteState.isDeleting) null else (if (isHindi) "रद्द करें" else "Cancel"),
+        onDismiss = if (deleteState.isDeleting) null else onDismiss
     ) {
-        Text(
-            text = "Deleting '$orgName' permanently removes all its schools, students, marks, members, and releases '@$orgCode'.",
-            style = MaterialTheme.typography.bodyMedium,
-            color = colors.textPrimary
-        )
+        // Red destructive warning card detailing everything permanently erased
         Surface(
             shape = RoundedCornerShape(12.dp),
-            color = if (backupExported) PassGreenContainer else AbsentAmberContainer,
-            modifier = Modifier.fillMaxWidth()
+            color = FailRedContainer,
+            border = BorderStroke(1.dp, FailRed.copy(alpha = 0.45f)),
+            modifier = Modifier
+                .fillMaxWidth()
+                .testTag("delete_org_warning_card")
         ) {
-            Column(modifier = Modifier.padding(10.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(6.dp)) {
-                    Icon(
-                        imageVector = if (backupExported) Icons.Default.CheckCircle else Icons.Default.Download,
-                        contentDescription = null,
-                        tint = if (backupExported) PassGreen else AbsentAmber,
-                        modifier = Modifier.size(18.dp)
-                    )
-                    Text(
-                        text = if (backupExported) "Step 1 complete: JSON backup exported" else "Step 1 (Required): Export JSON backup first",
-                        style = MaterialTheme.typography.labelLarge,
-                        fontWeight = FontWeight.Bold,
-                        color = if (backupExported) PassGreen else AbsentAmber
-                    )
-                }
-                GlassButton(
-                    text = if (backupExported) "Export Backup Again" else "Export Backup JSON",
-                    onClick = { exportLauncher.launch(suggestedBackupFileName) },
-                    variant = GlassButtonVariant.Secondary,
-                    leadingIcon = Icons.Default.Download,
-                    modifier = Modifier
-                        .fillMaxWidth()
-                        .testTag("delete_org_export_backup_button")
+            Column(
+                modifier = Modifier.padding(12.dp),
+                verticalArrangement = Arrangement.spacedBy(4.dp)
+            ) {
+                Text(
+                    text = if (isHindi) {
+                        "चेतावनी: यह कार्रवाई वापस नहीं ली जा सकती!"
+                    } else {
+                        "Warning: This action cannot be undone!"
+                    },
+                    style = MaterialTheme.typography.labelLarge,
+                    fontWeight = FontWeight.Bold,
+                    color = FailRed
+                )
+                Text(
+                    text = if (isHindi) {
+                        "'$orgName' को डिलीट करने से इसके सभी स्कूल, छात्र, अंक, रिपोर्ट कार्ड, उपस्थिति, फ़ीस रसीदें, कैश बुक, सैलरी, प्रमाण-पत्र, हस्ताक्षर व स्कूल मुहर, रजिस्टर, स्टाफ़ सदस्य और '@$orgCode' कोड हमेशा के लिए मिट जाएंगे।"
+                    } else {
+                        "Deleting '$orgName' will permanently erase all its schools, students, marks, report cards, attendance, fee receipts, cash book, salary records, certificates, signatures & school seal, registers, staff memberships, and release '@$orgCode' forever."
+                    },
+                    style = MaterialTheme.typography.bodySmall,
+                    color = FailRed
                 )
             }
         }
-        GlassTextField(
-            value = typedCode,
-            onValueChange = { typedCode = it },
-            label = "Step 2: Type '$orgCode' to confirm",
-            singleLine = true,
-            modifier = Modifier
-                .fillMaxWidth()
-                .testTag("delete_org_code_input")
-        )
+
+        // Owner-only guard banner (never block silently)
+        if (!isOwner) {
+            Surface(
+                shape = RoundedCornerShape(12.dp),
+                color = FailRedContainer,
+                border = BorderStroke(1.dp, FailRed.copy(alpha = 0.4f)),
+                modifier = Modifier.fillMaxWidth()
+            ) {
+                Text(
+                    text = if (isHindi) {
+                        "केवल संस्थान का मालिक (Owner) ही पूरा संस्थान डिलीट कर सकता है।"
+                    } else {
+                        "Only the Organisation Owner can delete the whole organisation."
+                    },
+                    style = MaterialTheme.typography.bodySmall,
+                    fontWeight = FontWeight.SemiBold,
+                    color = FailRed,
+                    modifier = Modifier.padding(10.dp)
+                )
+            }
+        }
+
+        // Live step-by-step progress card while deleting (replaces silent/frozen state)
+        if (deleteState.isDeleting) {
+            val fraction = (deleteState.stepIndex.coerceAtLeast(1).toFloat() /
+                deleteState.totalSteps.coerceAtLeast(1).toFloat()).coerceIn(0.05f, 1f)
+            Surface(
+                shape = RoundedCornerShape(12.dp),
+                color = colors.solidSubtleSurface,
+                border = BorderStroke(1.dp, FailRed.copy(alpha = 0.35f)),
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .testTag("delete_org_progress_card")
+            ) {
+                Column(
+                    modifier = Modifier.padding(12.dp),
+                    verticalArrangement = Arrangement.spacedBy(8.dp)
+                ) {
+                    Text(
+                        text = if (isHindi) {
+                            "चरण ${deleteState.stepIndex} / ${deleteState.totalSteps} — कृपया ऐप बंद न करें"
+                        } else {
+                            "Step ${deleteState.stepIndex} of ${deleteState.totalSteps} — Please keep the app open"
+                        },
+                        style = MaterialTheme.typography.labelLarge,
+                        fontWeight = FontWeight.Bold,
+                        color = FailRed
+                    )
+                    LinearProgressIndicator(
+                        progress = { fraction },
+                        color = FailRed,
+                        trackColor = FailRedContainer,
+                        modifier = Modifier.fillMaxWidth()
+                    )
+                    Text(
+                        text = if (isHindi) {
+                            deleteState.stepLabelHi.ifBlank { deleteState.stepLabelEn }
+                        } else {
+                            deleteState.stepLabelEn
+                        },
+                        style = MaterialTheme.typography.bodySmall,
+                        color = colors.textPrimary
+                    )
+                }
+            }
+        } else {
+            // 2-condition ticking checklist
+            Surface(
+                shape = RoundedCornerShape(12.dp),
+                color = colors.solidSubtleSurface,
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .testTag("delete_org_checklist_card")
+            ) {
+                Column(
+                    modifier = Modifier.padding(12.dp),
+                    verticalArrangement = Arrangement.spacedBy(10.dp)
+                ) {
+                    Text(
+                        text = if (isHindi) {
+                            "डिलीट बटन चालू करने के लिए दोनों शर्तें पूरी करें:"
+                        } else {
+                            "Complete both checks to enable permanent delete:"
+                        },
+                        style = MaterialTheme.typography.labelMedium,
+                        fontWeight = FontWeight.Bold,
+                        color = colors.textPrimary
+                    )
+
+                    // Condition 1: Backup saved
+                    Surface(
+                        shape = RoundedCornerShape(10.dp),
+                        color = if (backupExported) PassGreenContainer else AbsentAmberContainer,
+                        modifier = Modifier.fillMaxWidth()
+                    ) {
+                        Column(
+                            modifier = Modifier.padding(10.dp),
+                            verticalArrangement = Arrangement.spacedBy(8.dp)
+                        ) {
+                            Row(
+                                verticalAlignment = Alignment.CenterVertically,
+                                horizontalArrangement = Arrangement.spacedBy(8.dp)
+                            ) {
+                                Icon(
+                                    imageVector = if (backupExported) Icons.Default.CheckCircle else Icons.Default.RadioButtonUnchecked,
+                                    contentDescription = if (backupExported) "Backup saved" else "Backup required",
+                                    tint = if (backupExported) PassGreen else AbsentAmber,
+                                    modifier = Modifier.size(20.dp)
+                                )
+                                Text(
+                                    text = if (backupExported) {
+                                        if (isHindi) "1. JSON बैकअप सेव हो गया है" else "1. Backup saved (JSON exported)"
+                                    } else {
+                                        if (isHindi) "1. पहले JSON बैकअप सेव करें (ज़रूरी)" else "1. Save a JSON backup first (Required)"
+                                    },
+                                    style = MaterialTheme.typography.labelLarge,
+                                    fontWeight = FontWeight.Bold,
+                                    color = if (backupExported) PassGreen else AbsentAmber
+                                )
+                            }
+                            GlassButton(
+                                text = if (backupExported) {
+                                    if (isHindi) "बैकअप दोबारा सेव करें" else "Export Backup Again"
+                                } else {
+                                    if (isHindi) "JSON बैकअप सेव करें" else "Export Backup JSON"
+                                },
+                                onClick = { exportLauncher.launch(suggestedBackupFileName) },
+                                variant = GlassButtonVariant.Secondary,
+                                leadingIcon = Icons.Default.Download,
+                                modifier = Modifier
+                                    .fillMaxWidth()
+                                    .testTag("delete_org_export_backup_button")
+                            )
+                        }
+                    }
+
+                    // Condition 2: Organisation code typed correctly
+                    Surface(
+                        shape = RoundedCornerShape(10.dp),
+                        color = if (codeMatches) PassGreenContainer else MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.45f),
+                        modifier = Modifier.fillMaxWidth()
+                    ) {
+                        Column(
+                            modifier = Modifier.padding(10.dp),
+                            verticalArrangement = Arrangement.spacedBy(8.dp)
+                        ) {
+                            Row(
+                                verticalAlignment = Alignment.CenterVertically,
+                                horizontalArrangement = Arrangement.spacedBy(8.dp)
+                            ) {
+                                Icon(
+                                    imageVector = if (codeMatches) Icons.Default.CheckCircle else Icons.Default.RadioButtonUnchecked,
+                                    contentDescription = if (codeMatches) "Code matches" else "Code pending",
+                                    tint = if (codeMatches) PassGreen else colors.textSecondary,
+                                    modifier = Modifier.size(20.dp)
+                                )
+                                Text(
+                                    text = if (codeMatches) {
+                                        if (isHindi) "2. संस्थान कोड '$orgCode' सही टाइप किया गया" else "2. Code '$orgCode' typed correctly"
+                                    } else {
+                                        if (isHindi) "2. पुष्टि के लिए संस्थान कोड '$orgCode' टाइप करें" else "2. Type organisation code '$orgCode' to confirm"
+                                    },
+                                    style = MaterialTheme.typography.labelLarge,
+                                    fontWeight = FontWeight.Bold,
+                                    color = if (codeMatches) PassGreen else colors.textPrimary
+                                )
+                            }
+                            GlassTextField(
+                                value = typedCode,
+                                onValueChange = { typedCode = it },
+                                label = if (isHindi) "संस्थान कोड ($orgCode)" else "Organisation code ($orgCode)",
+                                singleLine = true,
+                                modifier = Modifier
+                                    .fillMaxWidth()
+                                    .testTag("delete_org_code_input")
+                            )
+                        }
+                    }
+                }
+            }
+        }
+
+        // Real error card with technical line + Retry button on failure
+        if (!deleteState.isDeleting && !deleteState.errorMessage.isNullOrBlank()) {
+            Surface(
+                shape = RoundedCornerShape(12.dp),
+                color = FailRedContainer,
+                border = BorderStroke(1.dp, FailRed.copy(alpha = 0.5f)),
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .testTag("delete_org_error_card")
+            ) {
+                Column(
+                    modifier = Modifier.padding(12.dp),
+                    verticalArrangement = Arrangement.spacedBy(8.dp)
+                ) {
+                    Text(
+                        text = deleteState.errorMessage,
+                        style = MaterialTheme.typography.bodySmall,
+                        fontWeight = FontWeight.SemiBold,
+                        color = FailRed
+                    )
+                    if (!deleteState.technicalErrorLine.isNullOrBlank()) {
+                        Text(
+                            text = formatTechnicalLineLabel(deleteState.technicalErrorLine, isHindi),
+                            style = MaterialTheme.typography.labelSmall.copy(fontFamily = FontFamily.Monospace),
+                            color = FailRed.copy(alpha = 0.85f),
+                            modifier = Modifier.testTag("delete_org_error_technical_line")
+                        )
+                    }
+                    if (bothConditionsMet) {
+                        GlassButton(
+                            text = if (isHindi) "फिर से प्रयास करें (Retry)" else "Retry Delete",
+                            onClick = { (onRetryDelete ?: onConfirmDelete)(typedCode) },
+                            variant = GlassButtonVariant.Secondary,
+                            leadingIcon = Icons.Default.Refresh,
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .testTag("delete_org_retry_button")
+                        )
+                    }
+                }
+            }
+        }
     }
 }
 

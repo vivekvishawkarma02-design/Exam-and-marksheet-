@@ -18,6 +18,7 @@ import com.example.domain.TeacherAttendanceRecord
 import com.example.domain.TeacherLeaveRecord
 import com.example.domain.TeacherProfile
 import com.example.util.OperationType
+import com.example.util.formatTaggedSyncError
 import com.example.util.friendlyFirestoreErrorMessage
 import com.example.util.handleFirestoreError
 import com.google.android.gms.tasks.Task
@@ -119,7 +120,7 @@ class Phase12Repository(
             }
         }.addOnFailureListener { e ->
             handleFirestoreError(e, opType, path)
-            _syncError.value = friendlyFirestoreErrorMessage(e, "Failed to sync Phase 12 salary changes.")
+            _syncError.value = formatTaggedSyncError(e, "Failed to sync Phase 12 salary changes.", opType, path)
             if (retryAction != null) lastRetryAction = retryAction
         }
     }

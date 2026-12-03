@@ -166,6 +166,10 @@ jobs:
             echo "::warning::GOOGLE_SERVICES_JSON secret is empty; building APK without app/google-services.json (app will display the Firebase not configured notice)."
           fi
 
+      - name: Check Kotlin imports
+        shell: bash
+        run: node scripts/check-kotlin-imports.mjs
+
       - name: Build debug APK
         shell: bash
         run: |

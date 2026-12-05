@@ -31,7 +31,7 @@ import com.example.domain.GatePassRecord
 import com.example.domain.LeaveReason
 import com.example.domain.LeaveStatus
 import com.example.domain.PaymentMode
-import com.example.domain.Phase4Validator
+import com.example.domain.TeacherSetupValidator
 import com.example.domain.PromotionDecision
 import com.example.domain.PromotionRecord
 import com.example.domain.PtmCallStatus
@@ -56,7 +56,7 @@ import com.example.ui.StudentProfileTab
 import com.example.ui.UnifiedStudentProfileScreen
 import com.example.ui.theme.SchoolAppTheme
 import com.example.util.FeeReceiptPdfBundle
-import com.example.util.Phase9PdfGenerator
+import com.example.util.FeeAndStudentPdfGenerator
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertTrue
@@ -629,7 +629,7 @@ class EntityLookupN4RobolectricTest {
             year = 2026,
             month1Based = 8,
             teachers = state.teachers,
-            periodStructure = Phase4Validator.buildDefaultPeriodStructure(schoolDocId),
+            periodStructure = TeacherSetupValidator.buildDefaultPeriodStructure(schoolDocId),
             attendanceRecords = attRecords,
             approvedLeaves = emptyList(),
             includeOrphanRecords = true
@@ -747,15 +747,15 @@ class EntityLookupN4RobolectricTest {
         assertEquals("Aarav OldName", promotionRecord.studentName)
         assertEquals("5", promotionRecord.fromClassName)
 
-        // Verify Phase9PdfGenerator renders the receipt's own snapshot fields (does not rewrite issued receipt)
+        // Verify FeeAndStudentPdfGenerator renders the receipt's own snapshot fields (does not rewrite issued receipt)
         val bundle = FeeReceiptPdfBundle(
             school = state.activeSchool,
             receipt = issuedReceipt,
             totalStudentRemainingDueAfterReceipt = 0
         )
-        val rcpBmp = Phase9PdfGenerator.renderFeeReceiptPreviewBitmap(bundle = bundle, scale = 1)
-        assertEquals(Phase9PdfGenerator.A5_W, rcpBmp.width)
-        assertEquals(Phase9PdfGenerator.A5_H, rcpBmp.height)
+        val rcpBmp = FeeAndStudentPdfGenerator.renderFeeReceiptPreviewBitmap(bundle = bundle, scale = 1)
+        assertEquals(FeeAndStudentPdfGenerator.A5_W, rcpBmp.width)
+        assertEquals(FeeAndStudentPdfGenerator.A5_H, rcpBmp.height)
         assertEquals("Aarav OldName", bundle.receipt.studentName)
         assertEquals("5", bundle.receipt.className)
         assertEquals("A", bundle.receipt.section)

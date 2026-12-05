@@ -9,9 +9,9 @@ import android.graphics.RectF
 import android.graphics.Typeface
 import android.graphics.pdf.PdfDocument
 import com.example.data.SchoolEntity
-import com.example.domain.Phase4Validator
-import com.example.domain.Phase6DateUtils
+import com.example.domain.LeaveSubDateUtils
 import com.example.domain.SubstitutionNeedItem
+import com.example.domain.TeacherSetupValidator
 import java.io.File
 import java.io.FileOutputStream
 
@@ -168,7 +168,7 @@ object SubstitutionPdfGenerator {
         }
         drawScaledText(
             canvas = canvas,
-            text = "DAILY SUBSTITUTION SLIP  •  ${Phase6DateUtils.formatDisplayDate(bundle.date)}  •  Session ${bundle.session}",
+            text = "DAILY SUBSTITUTION SLIP  •  ${LeaveSubDateUtils.formatDisplayDate(bundle.date)}  •  Session ${bundle.session}",
             x = textStartX,
             baselineY = y + 56f,
             sizePt = 9.5f,
@@ -239,7 +239,7 @@ object SubstitutionPdfGenerator {
             canvas.drawRect(MARGIN, y, MARGIN + contentW, y + emptyH, borderPaint)
             drawScaledText(
                 canvas = canvas,
-                text = "No absent teachers or substitutions recorded for ${Phase6DateUtils.formatDisplayDate(bundle.date)}.",
+                text = "No absent teachers or substitutions recorded for ${LeaveSubDateUtils.formatDisplayDate(bundle.date)}.",
                 x = MARGIN + 10f,
                 baselineY = y + 26f,
                 sizePt = 9.5f,
@@ -264,7 +264,7 @@ object SubstitutionPdfGenerator {
                 }
                 canvas.drawRect(MARGIN, y, MARGIN + contentW, y + rowH, borderPaint)
 
-                val timeStr = "${Phase4Validator.formatMinutes(item.startMinutes)}-${Phase4Validator.formatMinutes(item.endMinutes)}"
+                val timeStr = "${TeacherSetupValidator.formatMinutes(item.startMinutes)}-${TeacherSetupValidator.formatMinutes(item.endMinutes)}"
                 val subLine1 = when {
                     item.needsSubstitute -> "NEEDS SUBSTITUTE"
                     else -> item.existingSubstitution?.substituteTeacherName.orEmpty()

@@ -11,7 +11,7 @@ import android.graphics.pdf.PdfDocument
 import com.example.data.SchoolEntity
 import com.example.domain.DayOfWeekCode
 import com.example.domain.PeriodSlot
-import com.example.domain.Phase4Validator
+import com.example.domain.TeacherSetupValidator
 import com.example.domain.SchoolPeriodStructure
 import com.example.domain.SlotType
 import com.example.domain.SubjectWeeklyProgress
@@ -636,7 +636,7 @@ object TimetablePdfGenerator {
                         usedCellIds.add(matched.cell.id)
                         val line1 = "${matched.className}-${matched.section} • ${TimetableEngine.shortSubjectName(matched.subjectName)}"
                         val line2 = if (hasMultiSchool) {
-                            "${matched.schoolName} (${Phase4Validator.formatMinutes(matched.startMinutes)}–${Phase4Validator.formatMinutes(matched.endMinutes)})"
+                            "${matched.schoolName} (${TeacherSetupValidator.formatMinutes(matched.startMinutes)}–${TeacherSetupValidator.formatMinutes(matched.endMinutes)})"
                         } else {
                             matched.schoolName
                         }
@@ -668,7 +668,7 @@ object TimetablePdfGenerator {
         val remainingShiftItems = summary.itemsByDay.values.flatten().filter { it.cell.id !in usedCellIds }
         if (remainingShiftItems.isNotEmpty() && y + 18f <= pageH - MARGIN) {
             val extraLine = "Additional School Shift(s): " + remainingShiftItems.joinToString("  |  ") {
-                "${it.day.shortLabel} ${Phase4Validator.formatMinutes(it.startMinutes)}–${Phase4Validator.formatMinutes(it.endMinutes)} ${it.className}-${it.section} ${it.subjectName} (${it.schoolName})"
+                "${it.day.shortLabel} ${TeacherSetupValidator.formatMinutes(it.startMinutes)}–${TeacherSetupValidator.formatMinutes(it.endMinutes)} ${it.className}-${it.section} ${it.subjectName} (${it.schoolName})"
             }
             drawFilledRect(canvas, left, y + 4f, right, y + 20f, COLOR_TINT)
             drawLeftText(canvas, extraLine, left + 6f, y + 12f, 6.6f, COLOR_TEXT, bold = false, maxWidth = contentW - 12f)

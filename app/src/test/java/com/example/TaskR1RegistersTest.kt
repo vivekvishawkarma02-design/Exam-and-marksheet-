@@ -61,7 +61,7 @@ import com.example.ui.FilterSelection
 import com.example.ui.InMemoryHomePrefsStore
 import com.example.ui.LocalHomePrefsStore
 import com.example.ui.NavSection
-import com.example.ui.Phase10CertificatesScreen
+import com.example.ui.CertificatesScreen
 import com.example.ui.SchoolUiState
 import com.example.ui.StudentProfileTab
 import com.example.ui.UnifiedStudentProfileScreen
@@ -1073,7 +1073,7 @@ class TaskR1RegistersTest {
 
         composeRule.setContent {
             SchoolAppTheme(darkTheme = false, liquidGlass = false, reduceMotion = true) {
-                Phase10CertificatesScreen(
+                CertificatesScreen(
                     uiState = viewOnlyCerts,
                     viewModel = null,
                     onOpenCertificatePdf = { reprintedCerts += it.certificateNumber },
@@ -1228,7 +1228,7 @@ class TaskR1RegistersTest {
                             .fillMaxHeight()
                     ) {
                         if (activeCase.showCertificates) {
-                            Phase10CertificatesScreen(
+                            CertificatesScreen(
                                 uiState = ownerState,
                                 viewModel = null,
                                 initialTabIndex = 1,

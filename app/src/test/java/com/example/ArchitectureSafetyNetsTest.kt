@@ -5,16 +5,18 @@ import org.junit.Test
 import java.io.File
 
 /**
- * Architecture safety nets introduced in Task A1-1:
- * 1) Prevent any single non-test Kotlin source file from growing beyond 3,000 lines.
- * 2) Verify `scripts/check-kotlin-imports.mjs` exists on disk for the CI import check step.
- * 3) Verify every non-wildcard `import com.example.*` across main & test sources points
+ * Architecture safety nets introduced in Task A1-1 and tightened in Task A1-2:
+ * 1) Prevent any single non-test Kotlin source file from growing beyond 2,000 lines.
+ * 2) Prevent any Kotlin file or declared type in `app/src` from using `Phase[0-9]*` or `PhaseS1*` naming.
+ * 3) Verify `scripts/check-kotlin-imports.mjs` exists on disk for the CI import check step.
+ * 4) Verify every non-wildcard `import com.example.*` across main & test sources points
  *    to a real declared symbol (or generated R / BuildConfig).
  */
 class ArchitectureSafetyNetsTest {
 
     companion object {
-        private const val MAX_MAIN_KOTLIN_FILE_LINES = 3000
+        private const val MAX_MAIN_KOTLIN_FILE_LINES = 2000
+        private val FORBIDDEN_PHASE_NAME_REGEX = Regex("Phase([0-9]|S1)")
     }
 
     private fun resolveRepoRoot(): File {
@@ -30,7 +32,7 @@ class ArchitectureSafetyNetsTest {
     }
 
     @Test
-    fun noMainKotlinFileExceeds3000Lines() {
+    fun noMainKotlinFileExceeds2000Lines() {
         val repoRoot = resolveRepoRoot()
         val mainJavaDir = File(repoRoot, "app/src/main/java")
         val offenders = mainJavaDir.walkTopDown()
@@ -51,6 +53,54 @@ class ArchitectureSafetyNetsTest {
             "Found non-test Kotlin file(s) exceeding $MAX_MAIN_KOTLIN_FILE_LINES lines:\n" +
                 offenders.joinToString("\n"),
             offenders.isEmpty()
+        )
+    }
+
+    @Test
+    fun noPhaseNumberedKotlinFilesOrTypesInAppSrc() {
+        val repoRoot = resolveRepoRoot()
+        val appSrcDir = File(repoRoot, "app/src")
+        val ktFiles = appSrcDir.walkTopDown()
+            .filter { it.isFile && it.extension == "kt" }
+            .sortedBy { it.path }
+            .toList()
+
+        val offendingFiles = ktFiles.mapNotNull { file ->
+            if (FORBIDDEN_PHASE_NAME_REGEX.containsMatchIn(file.name)) {
+                file.relativeTo(repoRoot).path
+            } else {
+                null
+            }
+        }
+
+        assertTrue(
+            "Found Kotlin file(s) in app/src with forbidden PhaseN/PhaseS1 naming:\n" +
+                offendingFiles.joinToString("\n"),
+            offendingFiles.isEmpty()
+        )
+
+        val modifiers = "(?:(?:public|private|internal|protected|final|open|abstract|sealed|data|value|inline|noinline|crossinline|inner|enum|annotation|expect|actual|override|lateinit|const|suspend|tailrec|operator|infix|external|companion|vararg)\\s+)*"
+        val typeDeclRe = Regex("^\\s*(?:@[A-Za-z0-9_.:]+(?:\\([^)]*\\))?\\s*)*${modifiers}(class|interface|object|typealias)\\s+([A-Za-z_][A-Za-z0-9_]*)")
+        val offendingTypes = mutableListOf<String>()
+
+        for (file in ktFiles) {
+            val cleanLines = stripCommentsAndStrings(file.readText()).split('\n')
+            cleanLines.forEachIndexed { idx, line ->
+                val m = typeDeclRe.find(line.trim())
+                if (m != null) {
+                    val kind = m.groupValues[1]
+                    val typeName = m.groupValues[2]
+                    if (FORBIDDEN_PHASE_NAME_REGEX.containsMatchIn(typeName)) {
+                        offendingTypes += "${file.relativeTo(repoRoot).path}:${idx + 1} -> $kind $typeName"
+                    }
+                }
+            }
+        }
+
+        assertTrue(
+            "Found Kotlin type declaration(s) in app/src with forbidden PhaseN/PhaseS1 naming:\n" +
+                offendingTypes.joinToString("\n"),
+            offendingTypes.isEmpty()
         )
     }
 

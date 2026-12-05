@@ -60,7 +60,7 @@ import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.example.domain.ClassReportReadinessResult
-import com.example.domain.Phase6DateUtils
+import com.example.domain.LeaveSubDateUtils
 import com.example.domain.ReportType
 import com.example.domain.SignatureDocumentType
 import com.example.domain.SlipLayoutMode
@@ -120,7 +120,7 @@ fun ReportsScreen(
     ) {
         uiState.resolveDocumentSignaturesForPrint(
             documentType = SignatureDocumentType.REPORT_CARD,
-            documentDateIso = Phase6DateUtils.todayIso(),
+            documentDateIso = LeaveSubDateUtils.todayIso(),
             schoolDocId = uiState.activeSchoolDocId,
             className = uiState.effectiveClassName,
             section = uiState.filter.section,

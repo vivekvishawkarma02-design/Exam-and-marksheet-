@@ -15,7 +15,7 @@ import com.example.domain.MemberPermissions
 import com.example.domain.MemberStatus
 import com.example.domain.OrgMembershipRef
 import com.example.domain.OrgRole
-import com.example.domain.Phase7AccessEvaluator
+import com.example.domain.TeacherWorkloadAccessEvaluator
 import com.google.firebase.Timestamp
 import com.google.firebase.firestore.DocumentId
 import com.google.firebase.firestore.IgnoreExtraProperties
@@ -466,7 +466,7 @@ data class CloudSchoolRecord(
     val createdAt: Timestamp? = null,
     val printClassTeacherNameOnReports: Boolean = false,
     val checkReportCardsReadyBeforeBatch: Boolean = false,
-    val openExamsForTeachers: List<String> = Phase7AccessEvaluator.ALL_EXAM_KEYS,
+    val openExamsForTeachers: List<String> = TeacherWorkloadAccessEvaluator.ALL_EXAM_KEYS,
     val classTeacherNamesBySection: Map<String, String> = emptyMap(),
     val autoFillReportAttendance: Boolean = false,
     val classTeacherAttendanceEditDaysBack: Int = 7,

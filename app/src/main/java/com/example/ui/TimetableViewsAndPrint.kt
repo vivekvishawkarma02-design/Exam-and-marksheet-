@@ -71,7 +71,7 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.example.domain.DayOfWeekCode
 import com.example.domain.FreeTeacherEntry
-import com.example.domain.Phase4Validator
+import com.example.domain.TeacherSetupValidator
 import com.example.domain.TimetableCell
 import com.example.domain.TimetableEngine
 import com.example.ui.designsystem.AdaptiveActionItem
@@ -352,7 +352,7 @@ internal fun TeacherTimetableTab(
                                     ) {
                                         Column(modifier = Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(2.dp)) {
                                             Text(
-                                                text = "${Phase4Validator.formatMinutes(item.startMinutes)} – ${Phase4Validator.formatMinutes(item.endMinutes)}",
+                                                text = "${TeacherSetupValidator.formatMinutes(item.startMinutes)} – ${TeacherSetupValidator.formatMinutes(item.endMinutes)}",
                                                 style = MaterialTheme.typography.labelSmall,
                                                 color = colors.textSecondary
                                             )
@@ -559,7 +559,7 @@ internal fun TeacherTimetableTab(
                                                             overflow = TextOverflow.Ellipsis
                                                         )
                                                         Text(
-                                                            text = "${Phase4Validator.formatMinutes(matched.startMinutes)}–${Phase4Validator.formatMinutes(matched.endMinutes)}",
+                                                            text = "${TeacherSetupValidator.formatMinutes(matched.startMinutes)}–${TeacherSetupValidator.formatMinutes(matched.endMinutes)}",
                                                             style = MaterialTheme.typography.labelSmall,
                                                             fontSize = 9.sp,
                                                             color = colors.textSecondary,
@@ -598,7 +598,7 @@ internal fun TeacherTimetableTab(
                         )
                         extraShiftItems.forEach { item ->
                             Text(
-                                text = "• ${item.day.shortLabel} ${Phase4Validator.formatMinutes(item.startMinutes)}–${Phase4Validator.formatMinutes(item.endMinutes)} • ${item.className}-${item.section} ${item.subjectName} (${item.schoolName})",
+                                text = "• ${item.day.shortLabel} ${TeacherSetupValidator.formatMinutes(item.startMinutes)}–${TeacherSetupValidator.formatMinutes(item.endMinutes)} • ${item.className}-${item.section} ${item.subjectName} (${item.schoolName})",
                                 style = MaterialTheme.typography.bodySmall,
                                 color = colors.textPrimary,
                                 modifier = Modifier.clickable { onJumpToCell(item.cell) }

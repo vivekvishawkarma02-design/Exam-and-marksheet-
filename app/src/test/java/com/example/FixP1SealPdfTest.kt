@@ -21,7 +21,7 @@ import com.example.domain.SignatureSlot
 import com.example.domain.TcSealPosition
 import com.example.domain.TcSealSizePreset
 import com.example.util.CertificatePdfBundle
-import com.example.util.Phase10PdfGenerator
+import com.example.util.CertificatesAndCashBookPdfGenerator
 import com.example.util.SignaturePdfDrawHelper
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
@@ -55,11 +55,11 @@ class FixP1SealPdfTest {
         active = true
     )
 
-    // Matches Phase10PdfGenerator: sigY = A4_H - 122f = 720f;
+    // Matches CertificatesAndCashBookPdfGenerator: sigY = A4_H - 122f = 720f;
     // sealRect = RectF(A4_W / 2f - 46f, sigY - 46f, A4_W / 2f + 46f, sigY + 8f)
-    private val sigY = Phase10PdfGenerator.A4_H - 122f
-    private val sealLeft = (Phase10PdfGenerator.A4_W / 2f - 46f).roundToInt()
-    private val sealRight = (Phase10PdfGenerator.A4_W / 2f + 46f).roundToInt()
+    private val sigY = CertificatesAndCashBookPdfGenerator.A4_H - 122f
+    private val sealLeft = (CertificatesAndCashBookPdfGenerator.A4_W / 2f - 46f).roundToInt()
+    private val sealRight = (CertificatesAndCashBookPdfGenerator.A4_W / 2f + 46f).roundToInt()
     private val sealTop = (sigY - 46f).roundToInt()
     private val sealBottom = (sigY + 8f).roundToInt()
 
@@ -237,7 +237,7 @@ class FixP1SealPdfTest {
             val docType = docTypeFor(type)
 
             // Case 1: signatures = null
-            val bmpNull = Phase10PdfGenerator.renderCertificatePreviewBitmap(
+            val bmpNull = CertificatesAndCashBookPdfGenerator.renderCertificatePreviewBitmap(
                 CertificatePdfBundle(school = school, certificate = cert, signatures = null),
                 scale = 1
             )
@@ -258,7 +258,7 @@ class FixP1SealPdfTest {
                 documentDateIso = cert.issueDateIso,
                 printEnabledOverride = false
             )
-            val bmpOff = Phase10PdfGenerator.renderCertificatePreviewBitmap(
+            val bmpOff = CertificatesAndCashBookPdfGenerator.renderCertificatePreviewBitmap(
                 CertificatePdfBundle(school = school, certificate = cert, signatures = resolvedOff),
                 scale = 1
             )
@@ -272,9 +272,9 @@ class FixP1SealPdfTest {
 
             // Also record every Canvas.drawText & drawRoundRect call to prove zero "SCHOOL SEAL" text
             // and zero placeholder box in the seal area
-            val recBmp = Bitmap.createBitmap(Phase10PdfGenerator.A4_W, Phase10PdfGenerator.A4_H, Bitmap.Config.ARGB_8888)
+            val recBmp = Bitmap.createBitmap(CertificatesAndCashBookPdfGenerator.A4_W, CertificatesAndCashBookPdfGenerator.A4_H, Bitmap.Config.ARGB_8888)
             val recCanvas = RecordingCanvas(recBmp)
-            Phase10PdfGenerator.drawCertificatePage(
+            CertificatesAndCashBookPdfGenerator.drawCertificatePage(
                 recCanvas,
                 CertificatePdfBundle(school = school, certificate = cert, signatures = resolvedOff)
             )
@@ -302,7 +302,7 @@ class FixP1SealPdfTest {
                 documentDateIso = cert.issueDateIso,
                 printEnabledOverride = true
             )
-            val bmpNoSeal = Phase10PdfGenerator.renderCertificatePreviewBitmap(
+            val bmpNoSeal = CertificatesAndCashBookPdfGenerator.renderCertificatePreviewBitmap(
                 CertificatePdfBundle(school = school, certificate = cert, signatures = resolvedNoSeal),
                 scale = 1
             )
@@ -345,7 +345,7 @@ class FixP1SealPdfTest {
                 documentDateIso = cert.issueDateIso,
                 printEnabledOverride = true
             )
-            val bmpOn = Phase10PdfGenerator.renderCertificatePreviewBitmap(
+            val bmpOn = CertificatesAndCashBookPdfGenerator.renderCertificatePreviewBitmap(
                 CertificatePdfBundle(school = school, certificate = cert, signatures = resolvedOn),
                 scale = 1
             )
@@ -360,7 +360,7 @@ class FixP1SealPdfTest {
         // 2. TC respects TcSealPosition (LEFT, CENTER, RIGHT) and TcSealSizePreset (SMALL, MEDIUM, LARGE)
         val tcCert = makeCertificate(CertificateType.TC)
         val left = 28f
-        val right = Phase10PdfGenerator.A4_W - 28f
+        val right = CertificatesAndCashBookPdfGenerator.A4_W - 28f
         val principalCenterX = right - 87.5f
         val sealCenterY = (sealTop + sealBottom) / 2f
 
@@ -389,7 +389,7 @@ class FixP1SealPdfTest {
                     documentDateIso = tcCert.issueDateIso,
                     printEnabledOverride = true
                 )
-                val bmp = Phase10PdfGenerator.renderCertificatePreviewBitmap(
+                val bmp = CertificatesAndCashBookPdfGenerator.renderCertificatePreviewBitmap(
                     CertificatePdfBundle(school = school, certificate = tcCert, signatures = resolvedTc),
                     scale = 1
                 )

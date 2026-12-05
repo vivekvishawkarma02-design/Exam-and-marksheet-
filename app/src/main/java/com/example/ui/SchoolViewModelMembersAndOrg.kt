@@ -6,14 +6,14 @@ import com.example.data.cloud.CloudJoinRequest
 import com.example.data.cloud.CloudMember
 import com.example.data.cloud.CloudSavedRole
 import com.example.data.cloud.MigrationProgress
-import com.example.data.cloud.Phase4Repository
+import com.example.data.cloud.TeachersAndSetupRepository
 import com.example.domain.AppModule
 import com.example.domain.ClassSectionAssignment
 import com.example.domain.MemberPermissions
 import com.example.domain.MemberStatus
 import com.example.domain.OrgAccessEvaluator
 import com.example.domain.OrgRole
-import com.example.domain.Phase4Validator
+import com.example.domain.TeacherSetupValidator
 import com.example.domain.SchoolPeriodStructure
 import com.example.domain.SubjectRule
 import com.example.domain.TeacherProfile
@@ -120,7 +120,7 @@ fun SchoolViewModel.approveJoinRequest(
                     )
                     saveTeacher(updated, isUpdate = true)
                 } else if (createTeacherDirectoryEntry) {
-                    val docId = Phase4Repository.makeMemberTeacherDocId(request.uid)
+                    val docId = TeachersAndSetupRepository.makeMemberTeacherDocId(request.uid)
                     val exists = state.teachers.any { it.id == docId }
                     val profile = TeacherProfile(
                         id = docId,
@@ -130,8 +130,8 @@ fun SchoolViewModel.approveJoinRequest(
                         photoBase64 = "",
                         subjects = emptyList(),
                         schoolIds = schoolIds,
-                        maxPeriodsPerDay = Phase4Validator.DEFAULT_MAX_PERIODS_PER_DAY,
-                        maxConsecutivePeriods = Phase4Validator.DEFAULT_MAX_CONSECUTIVE_PERIODS,
+                        maxPeriodsPerDay = TeacherSetupValidator.DEFAULT_MAX_PERIODS_PER_DAY,
+                        maxConsecutivePeriods = TeacherSetupValidator.DEFAULT_MAX_CONSECUTIVE_PERIODS,
                         weeklyOffDays = emptyList(),
                         active = true,
                         linkedMemberUid = request.uid
@@ -543,7 +543,7 @@ fun SchoolViewModel.saveTeacher(
         onResult(false, "You do not have edit access to Teachers and assignments.")
         return
     }
-    val res = phase4Repo.saveTeacher(orgId, teacher, isUpdate)
+    val res = teachersSetupRepo.saveTeacher(orgId, teacher, isUpdate)
     res.onSuccess { savedId ->
         val updatedTeachers = uiState.value.teachers.filterNot { it.id == savedId } + teacher.copy(id = savedId)
         syncTeacherScopesAndClassTeachers(updatedTeachers, uiState.value.classAssignments)
@@ -562,7 +562,7 @@ fun SchoolViewModel.syncTeacherMemberToDirectory(member: CloudMember) {
         return
     }
     val state = uiState.value
-    val docId = Phase4Repository.makeMemberTeacherDocId(member.uid)
+    val docId = TeachersAndSetupRepository.makeMemberTeacherDocId(member.uid)
     val exists = state.teachers.any { it.id == docId }
     val schoolIds = if (member.allSchools) {
         state.schoolDocIdByLongId.values.toList()
@@ -577,8 +577,8 @@ fun SchoolViewModel.syncTeacherMemberToDirectory(member: CloudMember) {
         photoBase64 = member.teacherPhotoBase64,
         subjects = member.requestedSubjects,
         schoolIds = schoolIds,
-        maxPeriodsPerDay = Phase4Validator.DEFAULT_MAX_PERIODS_PER_DAY,
-        maxConsecutivePeriods = Phase4Validator.DEFAULT_MAX_CONSECUTIVE_PERIODS,
+        maxPeriodsPerDay = TeacherSetupValidator.DEFAULT_MAX_PERIODS_PER_DAY,
+        maxConsecutivePeriods = TeacherSetupValidator.DEFAULT_MAX_CONSECUTIVE_PERIODS,
         weeklyOffDays = emptyList(),
         active = true,
         linkedMemberUid = member.uid
@@ -591,7 +591,7 @@ fun SchoolViewModel.setTeacherActive(teacher: TeacherProfile, active: Boolean) {
         emitMessage("You do not have edit access to Teachers and assignments.")
         return
     }
-    phase4Repo.setTeacherActive(orgId, teacher.id, teacher.name, active)
+    teachersSetupRepo.setTeacherActive(orgId, teacher.id, teacher.name, active)
         .onSuccess {
             emitMessage(if (active) "Activated ${teacher.name}" else "Deactivated ${teacher.name}")
         }
@@ -617,7 +617,7 @@ fun SchoolViewModel.savePeriodStructure(
         return
     }
     val existsInCloud = structure.schoolId in state.periodStructuresBySchool
-    phase4Repo.savePeriodStructure(orgId, structure, existsInCloud)
+    teachersSetupRepo.savePeriodStructure(orgId, structure, existsInCloud)
         .onSuccess {
             val schoolName = state.schoolNameByDocId(structure.schoolId)
             emitMessage("Saved period structure for $schoolName (${structure.totalTeachingPeriodsPerWeek()} periods/week)")
@@ -640,11 +640,11 @@ fun SchoolViewModel.saveClassAssignment(
         return
     }
     val docId = assignment.id.ifBlank {
-        Phase4Repository.makeAssignmentDocId(assignment.schoolId, assignment.className, assignment.section)
+        TeachersAndSetupRepository.makeAssignmentDocId(assignment.schoolId, assignment.className, assignment.section)
     }
     val existsInCloud = state.classAssignments.any { it.id == docId }
     val savedAssignment = assignment.copy(id = docId)
-    phase4Repo.saveClassAssignment(orgId, savedAssignment, existsInCloud)
+    teachersSetupRepo.saveClassAssignment(orgId, savedAssignment, existsInCloud)
         .onSuccess {
             val updatedAssignments = state.classAssignments.filterNot { it.id == docId } + savedAssignment
             syncTeacherScopesAndClassTeachers(state.teachers, updatedAssignments, onlySchoolId = assignment.schoolId)
@@ -668,10 +668,10 @@ fun SchoolViewModel.saveSubjectRule(
         return
     }
     val docId = rule.id.ifBlank {
-        Phase4Repository.makeSubjectRuleDocId(rule.schoolId, rule.subjectName)
+        TeachersAndSetupRepository.makeSubjectRuleDocId(rule.schoolId, rule.subjectName)
     }
     val existsInCloud = state.subjectRules.any { it.id == docId }
-    phase4Repo.saveSubjectRule(orgId, rule.copy(id = docId), existsInCloud)
+    teachersSetupRepo.saveSubjectRule(orgId, rule.copy(id = docId), existsInCloud)
         .onSuccess {
             emitMessage("Saved rule for ${rule.subjectName}")
             onResult(true, null)

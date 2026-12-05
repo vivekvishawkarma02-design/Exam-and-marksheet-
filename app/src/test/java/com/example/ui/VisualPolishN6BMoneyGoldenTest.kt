@@ -277,7 +277,7 @@ class VisualPolishN6BMoneyGoldenTest {
         composeRule.setContent {
             SchoolAppTheme(liquidGlass = true) {
                 Box(modifier = Modifier.fillMaxSize()) {
-                    Phase9FeeCollectAndAccountContent(
+                    FeeCollectAndAccountContent(
                         uiState = uiState,
                         currentUserId = "u1",
                         preselectedStudent = student

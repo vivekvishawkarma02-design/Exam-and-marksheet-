@@ -38,7 +38,7 @@ import androidx.navigation.NavGraph.Companion.findStartDestination
 import androidx.navigation.NavHostController
 import androidx.navigation.compose.currentBackStackEntryAsState
 import androidx.navigation.compose.rememberNavController
-import com.example.ads.Phase16AdMobController
+import com.example.ads.AdMobController
 import com.example.ads.findActivityOrNull
 import com.example.data.StudentEntity
 import com.example.data.cloud.LocalMigrationSummary
@@ -337,7 +337,7 @@ internal fun OrganisationWorkspace(
         workspaceAdsUiState.canRequestAdsFromConsent
     ) {
         if (uiState.isOnline && !workspaceAdsUiState.effectiveSubscription.suppressesAllAds) {
-            Phase16AdMobController.gatherConsentAndInitializeIfAllowed(
+            AdMobController.gatherConsentAndInitializeIfAllowed(
                 activity = workspaceActivity,
                 isOnline = true,
                 unitIds = workspaceAdsUiState.unitIds

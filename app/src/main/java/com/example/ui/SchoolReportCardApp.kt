@@ -20,7 +20,7 @@ import androidx.compose.ui.platform.LocalContext
 import androidx.credentials.CredentialManager
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.lifecycle.viewmodel.compose.viewModel
-import com.example.ads.Phase16AdMobController
+import com.example.ads.AdMobController
 import com.example.ads.findActivityOrNull
 import com.example.data.AppDatabase
 import com.example.data.ReportCardRepository
@@ -30,10 +30,10 @@ import com.example.data.cloud.NetworkConnectivityMonitor
 import com.example.data.cloud.OfflinePrefsStore
 import com.example.data.cloud.OrgAcademicRepository
 import com.example.data.cloud.OrgCloudRepository
-import com.example.data.cloud.Phase4Repository
-import com.example.data.cloud.Phase6Repository
-import com.example.data.cloud.Phase7Repository
-import com.example.data.cloud.Phase8Repository
+import com.example.data.cloud.TeachersAndSetupRepository
+import com.example.data.cloud.LeavesAndSubstitutionsRepository
+import com.example.data.cloud.TeacherAttendanceAndScopeRepository
+import com.example.data.cloud.StudentAttendanceRepository
 import com.example.data.cloud.TimetableRepository
 import com.example.data.cloud.authStateFlow
 import com.example.util.FirebaseNotConfiguredScreen
@@ -223,11 +223,11 @@ private fun AuthenticatedSessionHost(
         )
     }
     val academicRepo = remember(orgRepo) { OrgAcademicRepository(orgRepo) }
-    val phase4Repo = remember(orgRepo) { Phase4Repository(orgRepo) }
+    val teachersSetupRepo = remember(orgRepo) { TeachersAndSetupRepository(orgRepo) }
     val timetableRepo = remember(orgRepo) { TimetableRepository(orgRepo) }
-    val phase6Repo = remember(orgRepo) { Phase6Repository(orgRepo) }
-    val phase7Repo = remember(orgRepo) { Phase7Repository(orgRepo) }
-    val phase8Repo = remember(orgRepo) { Phase8Repository(orgRepo) }
+    val leavesSubsRepo = remember(orgRepo) { LeavesAndSubstitutionsRepository(orgRepo) }
+    val teacherAttendanceRepo = remember(orgRepo) { TeacherAttendanceAndScopeRepository(orgRepo) }
+    val studentAttendanceRepo = remember(orgRepo) { StudentAttendanceRepository(orgRepo) }
     val localRepo = remember(appContext) { ReportCardRepository(AppDatabase.getInstance(appContext).reportCardDao()) }
 
     val sessionViewModel: OrgSessionViewModel = viewModel(
@@ -247,7 +247,7 @@ private fun AuthenticatedSessionHost(
 
     LaunchedEffect(sessionState.isOnline, sessionAdsUiState.effectiveSubscription.suppressesAllAds) {
         if (sessionState.isOnline && !sessionAdsUiState.effectiveSubscription.suppressesAllAds) {
-            Phase16AdMobController.gatherConsentAndInitializeIfAllowed(
+            AdMobController.gatherConsentAndInitializeIfAllowed(
                 activity = hostActivity,
                 isOnline = true,
                 unitIds = sessionAdsUiState.unitIds
@@ -268,7 +268,7 @@ private fun AuthenticatedSessionHost(
     }
 
     fun performSignOut() {
-        Phase16AdMobController.clearPreloadedAds()
+        AdMobController.clearPreloadedAds()
         GoogleAuthHelper.signOutAndClearLocalCache(
             context = context,
             credentialManager = credentialManager,
@@ -380,11 +380,11 @@ private fun AuthenticatedSessionHost(
                     currentUserId = user.uid,
                     orgRepo = orgRepo,
                     academicRepo = academicRepo,
-                    phase4Repo = phase4Repo,
+                    teachersSetupRepo = teachersSetupRepo,
                     timetableRepo = timetableRepo,
-                    phase6Repo = phase6Repo,
-                    phase7Repo = phase7Repo,
-                    phase8Repo = phase8Repo,
+                    leavesSubsRepo = leavesSubsRepo,
+                    teacherAttendanceRepo = teacherAttendanceRepo,
+                    studentAttendanceRepo = studentAttendanceRepo,
                     localRepo = localRepo,
                     connectivityMonitor = connectivityMonitor,
                     offlinePrefs = offlinePrefs

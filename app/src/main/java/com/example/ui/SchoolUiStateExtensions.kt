@@ -26,12 +26,12 @@ import com.example.domain.OrgAccessEvaluator
 import com.example.domain.PendingMarksEngine
 import com.example.domain.PendingMarksExamSummary
 import com.example.domain.PendingMarksItem
-import com.example.domain.Phase18DiaryAndBirthdayEngine
-import com.example.domain.Phase19RemarksPtmAndGateEngine
-import com.example.domain.Phase19TodayGateSummary
-import com.example.domain.Phase4Validator
-import com.example.domain.Phase6DateUtils
-import com.example.domain.Phase7AccessEvaluator
+import com.example.domain.DiaryAndBirthdayEngine
+import com.example.domain.LeaveSubDateUtils
+import com.example.domain.RemarksPtmAndGateEngine
+import com.example.domain.TeacherSetupValidator
+import com.example.domain.TodayGateSummary
+import com.example.domain.TeacherWorkloadAccessEvaluator
 import com.example.domain.ReportReadinessEngine
 import com.example.domain.ReportType
 import com.example.domain.SalaryRuleConfig
@@ -67,9 +67,9 @@ import com.example.domain.TransportSettingsConfig
 import com.example.domain.WorkloadReportEngine
 
 fun SchoolUiState.todayGateSummaryForActiveSchool(
-    todayIso: String = Phase6DateUtils.todayIso(),
+    todayIso: String = LeaveSubDateUtils.todayIso(),
     schoolDocId: String = activeSchoolDocId
-): Phase19TodayGateSummary = Phase19RemarksPtmAndGateEngine.buildTodayGateSummary(
+): TodayGateSummary = RemarksPtmAndGateEngine.buildTodayGateSummary(
     schoolId = schoolDocId,
     todayIso = todayIso,
     visitorEntries = visitorEntries,
@@ -95,7 +95,7 @@ val SchoolUiState.allAliasSetsBySchoolId: Map<String, NameAliasSet>
     }
 
 fun SchoolUiState.diaryNotWrittenTodayForActiveSchool(
-    todayIso: String = Phase6DateUtils.todayIso(),
+    todayIso: String = LeaveSubDateUtils.todayIso(),
     schoolDocId: String = activeSchoolDocId
 ): List<DiaryMissingClassSection> {
     val schLongId = schoolRecordsByDocId[schoolDocId]?.stableId ?: activeSchool.id
@@ -103,7 +103,7 @@ fun SchoolUiState.diaryNotWrittenTodayForActiveSchool(
     val activeStu = allStudents.filter {
         it.schoolId == schLongId && it.session == filter.session && !it.isArchived
     }
-    return Phase18DiaryAndBirthdayEngine.computeDiaryNotWrittenToday(
+    return DiaryAndBirthdayEngine.computeDiaryNotWrittenToday(
         schoolId = schoolDocId,
         session = filter.session,
         todayIso = todayIso,
@@ -118,7 +118,7 @@ fun SchoolUiState.diaryNotWrittenTodayForActiveSchool(
 }
 
 fun SchoolUiState.birthdaySummaryForActiveSchool(
-    todayIso: String = Phase6DateUtils.todayIso(),
+    todayIso: String = LeaveSubDateUtils.todayIso(),
     schoolDocId: String = activeSchoolDocId
 ): BirthdaySummaryBundle {
     val schLongId = schoolRecordsByDocId[schoolDocId]?.stableId ?: activeSchool.id
@@ -130,7 +130,7 @@ fun SchoolUiState.birthdaySummaryForActiveSchool(
     val allTeachersForSchool = effectivePhase12Teachers.filter {
         it.schoolIds.isEmpty() || schoolDocId in it.schoolIds
     }
-    return Phase18DiaryAndBirthdayEngine.computeBirthdaySummary(
+    return DiaryAndBirthdayEngine.computeBirthdaySummary(
         schoolId = schoolDocId,
         session = filter.session,
         todayIso = todayIso,
@@ -219,7 +219,7 @@ val SchoolUiState.ownExamDuties: List<ExamInvigilatorDutyRecord>
             .sortedWith(compareBy({ it.dateIso }, { it.startTime }, { it.roomName }))
     }
 
-fun SchoolUiState.feeStructureForPhase11(
+fun SchoolUiState.feeStructureForCampusOps(
     schoolDocId: String = activeSchoolDocId,
     session: String = filter.session
 ): FeeStructureConfig {
@@ -233,7 +233,7 @@ fun SchoolUiState.stockSummariesForSchool(
     schoolDocId: String = activeSchoolDocId,
     session: String = filter.session
 ): List<StockItemSummary> {
-    val structure = feeStructureForPhase11(schoolDocId, session)
+    val structure = feeStructureForCampusOps(schoolDocId, session)
     return StockEngine.computeStockSummary(
         schoolId = schoolDocId,
         session = session,
@@ -310,7 +310,7 @@ val SchoolUiState.activeSchoolCheckReportReady: Boolean
     get() = activeSchoolCloudRecord?.checkReportCardsReadyBeforeBatch ?: false
 
 val SchoolUiState.activeSchoolOpenExams: List<String>
-    get() = activeSchoolCloudRecord?.openExamsForTeachers ?: Phase7AccessEvaluator.ALL_EXAM_KEYS
+    get() = activeSchoolCloudRecord?.openExamsForTeachers ?: TeacherWorkloadAccessEvaluator.ALL_EXAM_KEYS
 
 val SchoolUiState.activeSchoolAutoFillAttendance: Boolean
     get() = activeSchoolCloudRecord?.autoFillReportAttendance ?: false
@@ -407,7 +407,7 @@ fun SchoolUiState.effectiveTermAttendanceForStudent(studentId: Long, termNo: Int
     )
 }
 
-fun SchoolUiState.computeClassTeacherTodayCards(todayIso: String = Phase6DateUtils.todayIso()): List<SectionDailyAttendanceStatus> {
+fun SchoolUiState.computeClassTeacherTodayCards(todayIso: String = LeaveSubDateUtils.todayIso()): List<SectionDailyAttendanceStatus> {
     val scope = effectiveOwnTeacherScope ?: return emptyList()
     return scope.classTeacherSections.mapNotNull { key ->
         val parts = key.split("|")
@@ -517,14 +517,14 @@ fun SchoolUiState.computeLowAttendanceRows(
 }
 
 val SchoolUiState.isTeacherRestricted: Boolean
-    get() = activeOrg != null && Phase7AccessEvaluator.isTeacherRestricted(accessProfile)
+    get() = activeOrg != null && TeacherWorkloadAccessEvaluator.isTeacherRestricted(accessProfile)
 
 val SchoolUiState.effectiveOwnTeacherScope: TeacherAccessScope?
     get() {
         if (ownTeacherScope != null) return ownTeacherScope
         val uid = currentMember?.uid.orEmpty()
         if (uid.isBlank() || teachers.isEmpty()) return null
-        return Phase7AccessEvaluator.buildTeacherScopes(teachers, classAssignments)[uid]
+        return TeacherWorkloadAccessEvaluator.buildTeacherScopes(teachers, classAssignments)[uid]
     }
 
 val SchoolUiState.pendingLeaveRequestCount: Int
@@ -575,10 +575,10 @@ fun SchoolUiState.classTeacherIdForSection(schoolDocId: String, className: Strin
 
 fun SchoolUiState.isExamOpenForCurrentSchool(exam: ExamType): Boolean {
     if (!isTeacherRestricted) return true
-    return Phase7AccessEvaluator.isExamOpenForTeacher(exam, activeSchoolOpenExams)
+    return TeacherWorkloadAccessEvaluator.isExamOpenForTeacher(exam, activeSchoolOpenExams)
 }
 
-fun SchoolUiState.allowedClassesForMarks(): List<String> = Phase7AccessEvaluator.allowedClassesForMarks(
+fun SchoolUiState.allowedClassesForMarks(): List<String> = TeacherWorkloadAccessEvaluator.allowedClassesForMarks(
     member = accessProfile,
     teacherScope = effectiveOwnTeacherScope,
     schoolDocId = activeSchoolDocId,
@@ -586,7 +586,7 @@ fun SchoolUiState.allowedClassesForMarks(): List<String> = Phase7AccessEvaluator
     aliasSet = aliasSetForSchool(activeSchoolDocId)
 )
 
-fun SchoolUiState.allowedSectionsForMarks(className: String): List<String> = Phase7AccessEvaluator.allowedSectionsForMarks(
+fun SchoolUiState.allowedSectionsForMarks(className: String): List<String> = TeacherWorkloadAccessEvaluator.allowedSectionsForMarks(
     member = accessProfile,
     teacherScope = effectiveOwnTeacherScope,
     schoolDocId = activeSchoolDocId,
@@ -595,7 +595,7 @@ fun SchoolUiState.allowedSectionsForMarks(className: String): List<String> = Pha
     aliasSet = aliasSetForSchool(activeSchoolDocId)
 )
 
-fun SchoolUiState.allowedSubjectsForMarks(className: String, section: String): List<String> = Phase7AccessEvaluator.allowedSubjectsForMarks(
+fun SchoolUiState.allowedSubjectsForMarks(className: String, section: String): List<String> = TeacherWorkloadAccessEvaluator.allowedSubjectsForMarks(
     member = accessProfile,
     teacherScope = effectiveOwnTeacherScope,
     schoolDocId = activeSchoolDocId,
@@ -608,7 +608,7 @@ fun SchoolUiState.allowedSubjectsForMarks(className: String, section: String): L
 fun SchoolUiState.canEditCoScholasticFor(student: StudentEntity): Boolean {
     if (activeOrg == null) return true
     val schDocId = schoolDocIdByLongId[student.schoolId].orEmpty()
-    return Phase7AccessEvaluator.canEditCoScholasticOrTermInfo(
+    return TeacherWorkloadAccessEvaluator.canEditCoScholasticOrTermInfo(
         member = accessProfile,
         teacherScope = effectiveOwnTeacherScope,
         schoolDocId = schDocId,
@@ -620,7 +620,7 @@ fun SchoolUiState.canEditCoScholasticFor(student: StudentEntity): Boolean {
 
 fun SchoolUiState.canEditCoScholasticForSection(className: String, section: String): Boolean {
     if (activeOrg == null) return true
-    return Phase7AccessEvaluator.canEditCoScholasticOrTermInfo(
+    return TeacherWorkloadAccessEvaluator.canEditCoScholasticOrTermInfo(
         member = accessProfile,
         teacherScope = effectiveOwnTeacherScope,
         schoolDocId = activeSchoolDocId,
@@ -777,7 +777,7 @@ val SchoolUiState.effectivePeriodStructuresBySchool: Map<String, SchoolPeriodStr
     get() = timetableLayoutsBySchool + periodStructuresBySchool
 
 fun SchoolUiState.periodStructureForSchool(schoolDocId: String): SchoolPeriodStructure =
-    effectivePeriodStructuresBySchool[schoolDocId] ?: Phase4Validator.buildDefaultPeriodStructure(schoolDocId)
+    effectivePeriodStructuresBySchool[schoolDocId] ?: TeacherSetupValidator.buildDefaultPeriodStructure(schoolDocId)
 
 val SchoolUiState.activeSessionTimetableCells: List<TimetableCell>
     get() = timetableCells.filter { it.session.equals(filter.session, ignoreCase = true) }
@@ -837,7 +837,7 @@ val SchoolUiState.allConfiguredSubjectsAcrossOrg: List<String>
 fun SchoolUiState.configuredSubjectsForSchool(schoolId: Long = activeSchool.id): List<String> =
     subjects.filter { it.schoolId == schoolId }.map { it.name }.distinct().sortedBy { it.lowercase() }
 
-fun SchoolUiState.phase4Warnings(): List<AssignmentWarning> = Phase4Validator.evaluateAllWarnings(
+fun SchoolUiState.teacherSetupWarnings(): List<AssignmentWarning> = TeacherSetupValidator.evaluateAllWarnings(
     teachers = teachers,
     periodStructuresBySchool = periodStructuresBySchool,
     assignments = classAssignments,
@@ -845,7 +845,7 @@ fun SchoolUiState.phase4Warnings(): List<AssignmentWarning> = Phase4Validator.ev
 )
 
 fun SchoolUiState.teacherWorkloads(warnings: List<AssignmentWarning>? = null): List<TeacherWorkloadSummary> =
-    Phase4Validator.buildTeacherWorkloads(
+    TeacherSetupValidator.buildTeacherWorkloads(
         teachers = teachers,
         periodStructuresBySchool = periodStructuresBySchool,
         assignments = classAssignments,

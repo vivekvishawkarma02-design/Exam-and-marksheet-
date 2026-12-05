@@ -58,18 +58,18 @@ import com.example.domain.MemberAccessProfile
 import com.example.domain.OrgAccessEvaluator
 import com.example.domain.OrgRole
 import com.example.domain.ParentMeetingRecord
-import com.example.domain.Phase10AccessEvaluator
-import com.example.domain.Phase11AccessEvaluator
-import com.example.domain.Phase12AccessEvaluator
-import com.example.domain.Phase13TodayHomeEngine
-import com.example.domain.Phase14AccessEvaluator
-import com.example.domain.Phase18AccessEvaluator
-import com.example.domain.Phase18DiaryAndBirthdayEngine
-import com.example.domain.Phase19AccessEvaluator
-import com.example.domain.Phase6ConflictNotice
-import com.example.domain.Phase6DateUtils
-import com.example.domain.Phase7AccessEvaluator
-import com.example.domain.Phase9AccessEvaluator
+import com.example.domain.OfficeOpsAccessEvaluator
+import com.example.domain.CampusOpsAccessEvaluator
+import com.example.domain.SalaryAccessEvaluator
+import com.example.domain.TodayHomeEngine
+import com.example.domain.SessionBackupAccessEvaluator
+import com.example.domain.DiaryBirthdayAccessEvaluator
+import com.example.domain.DiaryAndBirthdayEngine
+import com.example.domain.RemarksGateAccessEvaluator
+import com.example.domain.LeaveSubConflictNotice
+import com.example.domain.LeaveSubDateUtils
+import com.example.domain.TeacherWorkloadAccessEvaluator
+import com.example.domain.FeeAccessEvaluator
 import com.example.domain.PromotionRecord
 import com.example.domain.ReportCalculations
 import com.example.domain.ReportType
@@ -235,7 +235,7 @@ data class SchoolUiState(
     val substitutions: List<SubstitutionRecord> = emptyList(),
     val undoSnapshots: List<TimetableUndoSnapshot> = emptyList(),
     val ownLinkedTeacher: TeacherProfile? = null,
-    val phase6Conflicts: List<Phase6ConflictNotice> = emptyList(),
+    val leaveSubConflicts: List<LeaveSubConflictNotice> = emptyList(),
     // Phase 7: Teacher access scopes, multi-school pending marks, teacher attendance & school report links
     val ownTeacherScope: TeacherAccessScope? = null,
     val allTeacherScopes: Map<String, TeacherAccessScope> = emptyMap(),
@@ -327,79 +327,79 @@ data class SchoolUiState(
     val membersActionErrorDialog: MembersActionErrorDialogState? = null
 ) {
     val canViewFees: Boolean
-        get() = activeOrg == null || Phase9AccessEvaluator.canViewFees(accessProfile)
+        get() = activeOrg == null || FeeAccessEvaluator.canViewFees(accessProfile)
 
     val canEditFees: Boolean
-        get() = activeOrg == null || Phase9AccessEvaluator.canEditFees(accessProfile)
+        get() = activeOrg == null || FeeAccessEvaluator.canEditFees(accessProfile)
 
     val canViewStudentRegister: Boolean
-        get() = activeOrg == null || Phase9AccessEvaluator.canViewStudentRegister(accessProfile)
+        get() = activeOrg == null || FeeAccessEvaluator.canViewStudentRegister(accessProfile)
 
     val canEditStudentRegister: Boolean
-        get() = activeOrg == null || Phase9AccessEvaluator.canEditStudentRegister(accessProfile)
+        get() = activeOrg == null || FeeAccessEvaluator.canEditStudentRegister(accessProfile)
 
     val canViewCertificates: Boolean
-        get() = activeOrg == null || Phase10AccessEvaluator.canViewCertificates(accessProfile)
+        get() = activeOrg == null || OfficeOpsAccessEvaluator.canViewCertificates(accessProfile)
 
     val canEditCertificates: Boolean
-        get() = activeOrg == null || Phase10AccessEvaluator.canEditCertificates(accessProfile)
+        get() = activeOrg == null || OfficeOpsAccessEvaluator.canEditCertificates(accessProfile)
 
     val canViewCashBook: Boolean
-        get() = activeOrg == null || Phase10AccessEvaluator.canViewCashBook(accessProfile)
+        get() = activeOrg == null || OfficeOpsAccessEvaluator.canViewCashBook(accessProfile)
 
     val canEditCashBook: Boolean
-        get() = activeOrg == null || Phase10AccessEvaluator.canEditCashBook(accessProfile)
+        get() = activeOrg == null || OfficeOpsAccessEvaluator.canEditCashBook(accessProfile)
 
     val canViewEnquiry: Boolean
-        get() = activeOrg == null || Phase10AccessEvaluator.canViewEnquiry(accessProfile)
+        get() = activeOrg == null || OfficeOpsAccessEvaluator.canViewEnquiry(accessProfile)
 
     val canEditEnquiry: Boolean
-        get() = activeOrg == null || Phase10AccessEvaluator.canEditEnquiry(accessProfile)
+        get() = activeOrg == null || OfficeOpsAccessEvaluator.canEditEnquiry(accessProfile)
 
     val canViewExams: Boolean
-        get() = activeOrg == null || Phase11AccessEvaluator.canViewExams(accessProfile)
+        get() = activeOrg == null || CampusOpsAccessEvaluator.canViewExams(accessProfile)
 
     val canEditExams: Boolean
-        get() = activeOrg == null || Phase11AccessEvaluator.canEditExams(accessProfile)
+        get() = activeOrg == null || CampusOpsAccessEvaluator.canEditExams(accessProfile)
 
     val canViewStock: Boolean
-        get() = activeOrg == null || Phase11AccessEvaluator.canViewStock(accessProfile)
+        get() = activeOrg == null || CampusOpsAccessEvaluator.canViewStock(accessProfile)
 
     val canEditStock: Boolean
-        get() = activeOrg == null || Phase11AccessEvaluator.canEditStock(accessProfile)
+        get() = activeOrg == null || CampusOpsAccessEvaluator.canEditStock(accessProfile)
 
     val canViewTransport: Boolean
-        get() = activeOrg == null || Phase11AccessEvaluator.canViewTransport(accessProfile)
+        get() = activeOrg == null || CampusOpsAccessEvaluator.canViewTransport(accessProfile)
 
     val canEditTransport: Boolean
-        get() = activeOrg == null || Phase11AccessEvaluator.canEditTransport(accessProfile)
+        get() = activeOrg == null || CampusOpsAccessEvaluator.canEditTransport(accessProfile)
 
     val canViewSalary: Boolean
-        get() = activeOrg == null || Phase12AccessEvaluator.canViewSalary(accessProfile)
+        get() = activeOrg == null || SalaryAccessEvaluator.canViewSalary(accessProfile)
 
     val canEditSalary: Boolean
-        get() = activeOrg == null || Phase12AccessEvaluator.canEditSalary(accessProfile)
+        get() = activeOrg == null || SalaryAccessEvaluator.canEditSalary(accessProfile)
 
     val isSalaryOwner: Boolean
         get() = activeOrg == null || OrgAccessEvaluator.isOwner(accessProfile)
 
     val canViewSessionPromotion: Boolean
-        get() = activeOrg == null || Phase14AccessEvaluator.canViewSessionPromotion(accessProfile)
+        get() = activeOrg == null || SessionBackupAccessEvaluator.canViewSessionPromotion(accessProfile)
 
     val canEditSessionPromotion: Boolean
-        get() = activeOrg == null || Phase14AccessEvaluator.canEditSessionPromotion(accessProfile)
+        get() = activeOrg == null || SessionBackupAccessEvaluator.canEditSessionPromotion(accessProfile)
 
     val canUseBulkStudentImport: Boolean
-        get() = activeOrg == null || Phase14AccessEvaluator.canUseBulkStudentImport(accessProfile)
+        get() = activeOrg == null || SessionBackupAccessEvaluator.canUseBulkStudentImport(accessProfile)
 
     val canUseBackupExport: Boolean
-        get() = activeOrg == null || Phase14AccessEvaluator.canUseBackupExport(accessProfile)
+        get() = activeOrg == null || SessionBackupAccessEvaluator.canUseBackupExport(accessProfile)
 
     val canIncludeSalaryInBackup: Boolean
-        get() = activeOrg == null || Phase14AccessEvaluator.canIncludeSalaryInBackup(accessProfile)
+        get() = activeOrg == null || SessionBackupAccessEvaluator.canIncludeSalaryInBackup(accessProfile)
 
     val canUndoSessionStart: Boolean
-        get() = activeOrg == null || Phase14AccessEvaluator.canUndoSessionStart(accessProfile)
+        get() = activeOrg == null || SessionBackupAccessEvaluator.canUndoSessionStart(accessProfile)
 
     val canViewResultAnalysis: Boolean
         get() = activeOrg == null || ResultAnalysisAccessEvaluator.canViewResultAnalysis(accessProfile, activeSchoolDocId)
@@ -408,24 +408,24 @@ data class SchoolUiState(
         get() = activeOrg == null || ResultAnalysisAccessEvaluator.canExportCsv(accessProfile)
 
     val canViewClassDiary: Boolean
-        get() = activeOrg == null || Phase18AccessEvaluator.canViewClassDiary(
+        get() = activeOrg == null || DiaryBirthdayAccessEvaluator.canViewClassDiary(
             member = accessProfile,
             teacherScope = effectiveOwnTeacherScope,
             schoolId = activeSchoolDocId
         )
 
     val canViewDiaryNotWrittenToday: Boolean
-        get() = activeOrg == null || Phase18AccessEvaluator.canViewDiaryNotWrittenTodayList(accessProfile)
+        get() = activeOrg == null || DiaryBirthdayAccessEvaluator.canViewDiaryNotWrittenTodayList(accessProfile)
 
     val canViewBirthdays: Boolean
-        get() = activeOrg == null || Phase18AccessEvaluator.canViewBirthdays(
+        get() = activeOrg == null || DiaryBirthdayAccessEvaluator.canViewBirthdays(
             member = accessProfile,
             teacherScope = effectiveOwnTeacherScope,
             schoolId = activeSchoolDocId
         )
 
     val canManageBirthdaySettings: Boolean
-        get() = activeOrg == null || Phase18AccessEvaluator.canManageBirthdaySettings(
+        get() = activeOrg == null || DiaryBirthdayAccessEvaluator.canManageBirthdaySettings(
             member = accessProfile,
             schoolId = activeSchoolDocId
         )
@@ -438,44 +438,44 @@ data class SchoolUiState(
         get() = birthdayConfigForSchool(activeSchoolDocId)
 
     val canOpenStudentRemarksModule: Boolean
-        get() = activeOrg == null || Phase19AccessEvaluator.canOpenStudentRemarksModule(
+        get() = activeOrg == null || RemarksGateAccessEvaluator.canOpenStudentRemarksModule(
             member = accessProfile,
             teacherScope = effectiveOwnTeacherScope,
             schoolId = activeSchoolDocId
         )
 
     val canPrintStudentRemarkSummaryPdf: Boolean
-        get() = activeOrg == null || Phase19AccessEvaluator.canPrintStudentRemarkSummaryPdf(
+        get() = activeOrg == null || RemarksGateAccessEvaluator.canPrintStudentRemarkSummaryPdf(
             member = accessProfile,
             schoolId = activeSchoolDocId
         )
 
     val canViewGateModule: Boolean
-        get() = activeOrg == null || Phase19AccessEvaluator.canViewGateModule(
+        get() = activeOrg == null || RemarksGateAccessEvaluator.canViewGateModule(
             member = accessProfile,
             schoolId = activeSchoolDocId
         )
 
     val canEditGateModule: Boolean
-        get() = activeOrg == null || Phase19AccessEvaluator.canEditGateModule(
+        get() = activeOrg == null || RemarksGateAccessEvaluator.canEditGateModule(
             member = accessProfile,
             schoolId = activeSchoolDocId
         )
 
     val canExportGateRegisterCsv: Boolean
-        get() = activeOrg == null || Phase19AccessEvaluator.canExportGateRegisterCsv(
+        get() = activeOrg == null || RemarksGateAccessEvaluator.canExportGateRegisterCsv(
             member = accessProfile,
             schoolId = activeSchoolDocId
         )
 
     val canViewAuthorizedPickups: Boolean
-        get() = activeOrg == null || Phase19AccessEvaluator.canViewAuthorizedPickups(
+        get() = activeOrg == null || RemarksGateAccessEvaluator.canViewAuthorizedPickups(
             member = accessProfile,
             schoolId = activeSchoolDocId
         )
 
     val canEditAuthorizedPickups: Boolean
-        get() = activeOrg == null || Phase19AccessEvaluator.canEditAuthorizedPickups(
+        get() = activeOrg == null || RemarksGateAccessEvaluator.canEditAuthorizedPickups(
             member = accessProfile,
             schoolId = activeSchoolDocId
         )
@@ -505,7 +505,7 @@ data class SchoolUiState(
      * Phase 13: Builds the role-aware Today Home snapshot purely from cached in-memory state.
      * Reuses Phases 6–12 engines directly without modifying any calculation or issuing network calls.
      */
-    fun buildTodayHomeSnapshot(todayIso: String = Phase6DateUtils.todayIso()): TodayHomeSnapshot {
+    fun buildTodayHomeSnapshot(todayIso: String = LeaveSubDateUtils.todayIso()): TodayHomeSnapshot {
         val activeSchDocId = activeSchoolDocId
         val activeSch = activeSchool
         val activeCls = classesForSchool(activeSch.id)
@@ -567,7 +567,7 @@ data class SchoolUiState(
             )
         }
 
-        return Phase13TodayHomeEngine.buildSnapshot(
+        return TodayHomeEngine.buildSnapshot(
             todayIso = todayIso,
             member = accessProfile,
             permissions = permissions,
@@ -581,7 +581,7 @@ data class SchoolUiState(
             studentsWithDocIdsForActiveSchool = activeStuWithDocIds,
             todayAttendanceSummaries = attendanceSummaries,
             feeStructures = effectivePhase11FeeStructures,
-            activeFeeStructure = feeStructureForPhase11(activeSchDocId, filter.session),
+            activeFeeStructure = feeStructureForCampusOps(activeSchDocId, filter.session),
             studentFeeOverrides = effectivePhase11FeeOverrides,
             feeReceipts = effectivePhase11FeeReceipts,
             feeMessageSentLogs = feeMessageSentLogs,
@@ -617,7 +617,7 @@ data class SchoolUiState(
      * Task N6H: Builds the role-based Daily Work Home snapshot strictly from existing
      * in-memory listeners and existing domain engines — ZERO new Firestore reads.
      */
-    fun buildHomeDailyWorkSnapshot(todayIso: String = Phase6DateUtils.todayIso()): HomeDailyWorkSnapshot {
+    fun buildHomeDailyWorkSnapshot(todayIso: String = LeaveSubDateUtils.todayIso()): HomeDailyWorkSnapshot {
         val activeSchDocId = activeSchoolDocId
         val activeSch = activeSchool
         val activeCls = classesForSchool(activeSch.id)
@@ -679,7 +679,7 @@ data class SchoolUiState(
         }
         val aliasSet = aliasSetForSchool(activeSchDocId)
         val birthdayBundle = if (permissions.canViewBirthdays && activeSchDocId.isNotBlank()) {
-            Phase18DiaryAndBirthdayEngine.computeBirthdaySummary(
+            DiaryAndBirthdayEngine.computeBirthdaySummary(
                 schoolId = activeSchDocId,
                 session = filter.session,
                 todayIso = todayIso,
@@ -713,7 +713,7 @@ data class SchoolUiState(
             entityLookup = lookup,
             todayAttendanceSummaries = attendanceSummaries,
             feeStructures = effectivePhase11FeeStructures,
-            activeFeeStructure = feeStructureForPhase11(activeSchDocId, filter.session),
+            activeFeeStructure = feeStructureForCampusOps(activeSchDocId, filter.session),
             studentFeeOverrides = effectivePhase11FeeOverrides,
             feeReceipts = effectivePhase11FeeReceipts,
             feeMessageSentLogs = feeMessageSentLogs,
@@ -748,7 +748,7 @@ data class SchoolUiState(
         cashBookSettingsList.firstOrNull { it.schoolId == schoolDocId }
             ?: CashBookSettingsConfig.buildDefault(schoolDocId)
 
-    fun computeTodayAttendanceSummaries(todayIso: String = Phase6DateUtils.todayIso()): List<SchoolTodayAttendanceSummary> {
+    fun computeTodayAttendanceSummaries(todayIso: String = LeaveSubDateUtils.todayIso()): List<SchoolTodayAttendanceSummary> {
         val visibleSchools = schools.filter { sch ->
             val docId = schoolDocIdByLongId[sch.id].orEmpty()
             docId.isNotBlank() && OrgAccessEvaluator.canAccessSchool(accessProfile, docId)
@@ -831,7 +831,7 @@ data class SchoolUiState(
 
     fun resolveDocumentSignaturesForPrint(
         documentType: SignatureDocumentType,
-        documentDateIso: String = Phase6DateUtils.todayIso(),
+        documentDateIso: String = LeaveSubDateUtils.todayIso(),
         schoolDocId: String = activeSchoolDocId,
         className: String = "",
         section: String = "",
@@ -881,8 +881,8 @@ data class SchoolUiState(
     fun canEditMarkFor(student: StudentEntity, subjectName: String, componentKey: String? = null): Boolean {
         if (activeOrg == null) return true
         val schDocId = schoolDocIdByLongId[student.schoolId].orEmpty()
-        val openExams = schoolRecordsByDocId[schDocId]?.openExamsForTeachers ?: Phase7AccessEvaluator.ALL_EXAM_KEYS
-        return Phase7AccessEvaluator.canEditMarks(
+        val openExams = schoolRecordsByDocId[schDocId]?.openExamsForTeachers ?: TeacherWorkloadAccessEvaluator.ALL_EXAM_KEYS
+        return TeacherWorkloadAccessEvaluator.canEditMarks(
             member = accessProfile,
             teacherScope = effectiveOwnTeacherScope,
             schoolDocId = schDocId,

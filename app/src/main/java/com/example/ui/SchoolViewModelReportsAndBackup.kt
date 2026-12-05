@@ -6,7 +6,7 @@ import com.example.data.FullBackupData
 import com.example.data.LegacyImportTarget
 import com.example.data.StudentEntity
 import com.example.domain.AppModule
-import com.example.domain.Phase6DateUtils
+import com.example.domain.LeaveSubDateUtils
 import com.example.domain.ReportCalculations
 import com.example.domain.ReportType
 import com.example.domain.SignatureDocumentType
@@ -69,7 +69,7 @@ private fun SchoolViewModel.buildBundles(
             classTeacherName = ctNameForPrint,
             signatures = state.resolveDocumentSignaturesForPrint(
                 documentType = SignatureDocumentType.REPORT_CARD,
-                documentDateIso = Phase6DateUtils.todayIso(),
+                documentDateIso = LeaveSubDateUtils.todayIso(),
                 schoolDocId = schDocId,
                 className = st.className,
                 section = st.section,

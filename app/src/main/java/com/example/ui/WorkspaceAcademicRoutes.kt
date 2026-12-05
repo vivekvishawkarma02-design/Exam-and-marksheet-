@@ -188,7 +188,7 @@ internal fun NavGraphBuilder.addWorkspaceAcademicAndStudentRoutes(
     composable(AppRoutes.ROUTE_STUDENT_ATTENDANCE) {
         val uiState = uiStateState.value
         if (uiState.canAccessStudentAttendance) {
-            Phase8StudentAttendanceScreen(
+            StudentAttendanceScreen(
                 uiState = uiState,
                 viewModel = viewModel,
                 onBack = { navController.popBackStack() },
@@ -219,7 +219,7 @@ internal fun NavGraphBuilder.addWorkspaceAcademicAndStudentRoutes(
         val uiState = uiStateState.value
         val canOpenStudentRegister = uiState.canViewStudentRegister || uiState.canView(AppModule.STUDENTS)
         if (canOpenStudentRegister) {
-            Phase9StudentRegisterScreen(
+            StudentRegisterScreen(
                 viewModel = viewModel,
                 onBack = {
                     if (!navController.popBackStack()) {
@@ -267,7 +267,7 @@ internal fun NavGraphBuilder.addWorkspaceAcademicAndStudentRoutes(
     composable(AppRoutes.ROUTE_EXAMS) {
         val uiState = uiStateState.value
         if (uiState.canViewExams) {
-            Phase11ExamsScreen(
+            ExamsScreen(
                 uiState = uiState,
                 viewModel = viewModel,
                 onBack = { navController.popBackStack() }
@@ -282,7 +282,7 @@ internal fun NavGraphBuilder.addWorkspaceAcademicAndStudentRoutes(
     composable(AppRoutes.ROUTE_RESULT_ANALYSIS) {
         val uiState = uiStateState.value
         if (uiState.canViewResultAnalysis) {
-            Phase17ResultAnalysisScreen(
+            ResultAnalysisScreen(
                 uiState = uiState,
                 viewModel = viewModel,
                 onBack = { navController.popBackStack() }
@@ -297,7 +297,7 @@ internal fun NavGraphBuilder.addWorkspaceAcademicAndStudentRoutes(
     composable(AppRoutes.ROUTE_CLASS_DIARY) {
         val uiState = uiStateState.value
         if (uiState.canViewClassDiary) {
-            Phase18ClassDiaryScreen(
+            ClassDiaryScreen(
                 viewModel = viewModel,
                 onBack = { navController.popBackStack() }
             )
@@ -311,7 +311,7 @@ internal fun NavGraphBuilder.addWorkspaceAcademicAndStudentRoutes(
     composable(AppRoutes.ROUTE_BIRTHDAYS) {
         val uiState = uiStateState.value
         if (uiState.canViewBirthdays) {
-            Phase18BirthdaysScreen(
+            BirthdaysScreen(
                 viewModel = viewModel,
                 initialTabIndex = navState.birthdaysJumpTab,
                 onInitialJumpConsumed = { navState.birthdaysJumpTab = null },
@@ -327,7 +327,7 @@ internal fun NavGraphBuilder.addWorkspaceAcademicAndStudentRoutes(
     composable(AppRoutes.ROUTE_STUDENT_REMARKS) {
         val uiState = uiStateState.value
         if (uiState.canOpenStudentRemarksModule) {
-            Phase19RemarksAndPtmScreen(
+            RemarksAndPtmScreen(
                 viewModel = viewModel,
                 initialOpenCategoryDialog = navState.remarksOpenCategoriesJump,
                 initialTabIndex = navState.remarksJumpTab,

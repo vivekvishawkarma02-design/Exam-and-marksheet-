@@ -10,7 +10,7 @@ import com.example.domain.EntityDeletionAnalyzer
 import com.example.domain.EntityLinkedRecordsSummary
 import com.example.domain.NameAliasResolver
 import com.example.domain.NameAliasSet
-import com.example.domain.Phase6DateUtils
+import com.example.domain.LeaveSubDateUtils
 import com.example.domain.RenameAliasRecord
 import com.example.domain.RenameTargetType
 import com.example.domain.TeacherProfile
@@ -171,7 +171,7 @@ fun SchoolViewModel.archiveStudent(
             studentName = student.name,
             archive = true,
             reason = reason.trim().ifBlank { "Archived safely" },
-            archivedDateIso = Phase6DateUtils.todayIso()
+            archivedDateIso = LeaveSubDateUtils.todayIso()
         ).onSuccess {
             if (_filter.value.selectedStudentId == student.id) {
                 _filter.value = _filter.value.copy(selectedStudentId = null)
@@ -280,7 +280,7 @@ fun SchoolViewModel.confirmHardDeleteTeacher(
         return
     }
     val summary = previewTeacherDeletion(teacher)
-    phase4Repo.deleteTeacher(orgId, teacher, state.classAssignments, blockingSummary = summary)
+    teachersSetupRepo.deleteTeacher(orgId, teacher, state.classAssignments, blockingSummary = summary)
         .onSuccess {
             emitMessage("Deleted teacher '${teacher.name}'")
             onResult(true, null)

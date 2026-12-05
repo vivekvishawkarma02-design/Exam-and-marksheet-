@@ -42,7 +42,7 @@ import com.example.data.TermInfoEntity
 import com.example.domain.AttendanceSummary
 import com.example.domain.CoScholasticArea
 import com.example.domain.DefaultSchoolTemplate
-import com.example.domain.Phase7AccessEvaluator
+import com.example.domain.TeacherWorkloadAccessEvaluator
 import com.example.domain.ReportCalculations
 import com.example.ui.designsystem.AdaptiveLayoutRules
 import com.example.ui.designsystem.CollapsibleGlassSection
@@ -85,7 +85,7 @@ fun CoScholasticScreen(
         uiState.classAssignments,
         uiState.teachers
     ) {
-        Phase7AccessEvaluator.classTeacherSectionsForSchool(uiState.effectiveOwnTeacherScope, uiState.activeSchoolDocId)
+        TeacherWorkloadAccessEvaluator.classTeacherSectionsForSchool(uiState.effectiveOwnTeacherScope, uiState.activeSchoolDocId)
     }
     val canEditCoScholastic = if (student != null) {
         uiState.canEditCoScholasticFor(student)

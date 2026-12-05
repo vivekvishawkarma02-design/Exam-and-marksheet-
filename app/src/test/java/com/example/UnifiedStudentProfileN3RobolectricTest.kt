@@ -44,8 +44,8 @@ import com.example.domain.FeeStructureConfig
 import com.example.domain.GatePassRecord
 import com.example.domain.MemberPermissions
 import com.example.domain.OrgRole
+import com.example.domain.LeaveSubDateUtils
 import com.example.domain.PaymentMode
-import com.example.domain.Phase6DateUtils
 import com.example.domain.SchoolCertificateRecord
 import com.example.domain.StudentAttendanceEntry
 import com.example.domain.StudentAttendanceSheet
@@ -158,7 +158,7 @@ class UnifiedStudentProfileN3RobolectricTest {
             TermInfoEntity(student.id, termNo = 2, daysPresent = 90, workingDays = 96, remarks = "Ready for Class 6", promotedTo = "Class 6")
         )
 
-        val todayIso = Phase6DateUtils.todayIso()
+        val todayIso = LeaveSubDateUtils.todayIso()
         val yearMonthPrefix = todayIso.take(7)
         val attendanceSheets = (1..6).map { day ->
             val iso = "$yearMonthPrefix-${day.toString().padStart(2, '0')}"
@@ -477,7 +477,7 @@ class UnifiedStudentProfileN3RobolectricTest {
         composeRule.onNodeWithTag("profile_header_whatsapp_btn").assertIsDisplayed()
 
         // 3 status chips from existing engines (Apr+May tuition 2400 + Apr+May transport 1600 - 1200 settled = 2800 due)
-        val todayIso = Phase6DateUtils.todayIso()
+        val todayIso = LeaveSubDateUtils.todayIso()
         val expectedAttRow = com.example.domain.StudentAttendanceEngine.buildSectionRangeSummary(
             students = listOf(studentDocId to state.allStudents.first { it.id == 101L }),
             schoolId = schoolDocId,
@@ -764,7 +764,7 @@ class UnifiedStudentProfileN3RobolectricTest {
             return if (f1.exists()) f1.readText() else File("app/src/main/java/com/example/ui/$name").readText()
         }
         val profileSrc = readUiFile("UnifiedStudentProfileScreen.kt")
-        val transportStudentsSrc = readUiFile("Phase11TransportStudentsTab.kt")
+        val transportStudentsSrc = readUiFile("TransportStudentsTab.kt")
         assertTrue(profileSrc.contains("StudentRegisterAddEditDialog("))
         assertTrue(profileSrc.contains("focusTransportSection = focusTransportInEditDialog"))
         assertTrue(transportStudentsSrc.contains("StudentRegisterAddEditDialog("))

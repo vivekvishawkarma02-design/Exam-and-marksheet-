@@ -27,7 +27,7 @@ internal fun WorkspaceNavHost(
     navState: WorkspaceNavState,
     uiStateState: State<SchoolUiState>,
     homePdfStateState: State<TimetablePdfPreviewState>,
-    workspaceAdsUiStateState: State<Phase16AdsUiState>,
+    workspaceAdsUiStateState: State<AdsUiState>,
     workspaceBillingStateState: State<PlayBillingUiSnapshot>,
     dismissedLapsedNoticeMarkerState: State<Long>,
     workspaceActivity: Activity?,
@@ -267,7 +267,7 @@ internal fun WorkspaceNavHost(
                         navController.navigate(AppRoutes.ROUTE_TIMETABLE) { launchSingleTop = true }
                     }
                 },
-                onToggleHindiLabels = viewModel::togglePhase10HindiLabels,
+                onToggleHindiLabels = viewModel::toggleHindiLabels,
                 onSyncStatusClick = { navState.showSyncDetailDialog = true },
                 onSkipFirstTimeGuide = {
                     viewModel.setFirstTimeGuideSkipped(true)

@@ -299,7 +299,7 @@ class VisualPolishN6BLayoutTest {
                 SchoolAppTheme(darkTheme = dark, liquidGlass = true) {
                     Box(modifier = Modifier.width(activeWidth).fillMaxSize()) {
                         when (groupIndex) {
-                            1 -> Phase9FeeCollectAndAccountContent(
+                            1 -> FeeCollectAndAccountContent(
                                 uiState = state,
                                 currentUserId = "u_1",
                                 preselectedStudent = state.allStudents.first()
@@ -331,7 +331,7 @@ class VisualPolishN6BLayoutTest {
                                 onJumpToNeedsAttentionStudents = {},
                                 onOpenSendQueueForTransportDues = { _, _ -> }
                             )
-                            4 -> Phase11StockScreen(
+                            4 -> StockScreen(
                                 uiState = state,
                                 viewModel = null,
                                 onBack = {}
@@ -457,7 +457,7 @@ class VisualPolishN6BLayoutTest {
                 SchoolAppTheme(darkTheme = dark, liquidGlass = true) {
                     Box(modifier = Modifier.width(activeWidth).fillMaxSize()) {
                         when (screenIdx) {
-                            1 -> Phase8DailyAttendanceTab(
+                            1 -> DailyAttendanceTab(
                                 uiState = state,
                                 viewModel = null,
                                 selectedSchoolDocId = "sch_nv",

@@ -86,7 +86,7 @@ class OrgAccessEvaluatorTest {
     }
 
     @Test
-    fun rolePresets_matchPhase2Specification() {
+    fun rolePresets_matchOrgRoleSpecification() {
         val ownerPerms = MemberPermissions.presetFor(OrgRole.OWNER)
         assertEquals(OrgRole.OTHER, OrgRole.fromRaw("ADMIN"))
         AppModule.entries.forEach { module ->

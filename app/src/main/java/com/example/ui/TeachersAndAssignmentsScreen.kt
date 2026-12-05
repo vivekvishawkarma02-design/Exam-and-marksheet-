@@ -68,8 +68,8 @@ import com.example.domain.AppModule
 import com.example.domain.DayOfWeekCode
 import com.example.domain.MemberStatus
 import com.example.domain.OrgRole
-import com.example.domain.Phase4Validator
 import com.example.domain.TeacherProfile
+import com.example.domain.TeacherSetupValidator
 import com.example.ui.designsystem.AdaptiveLayoutRules
 import com.example.ui.designsystem.AdaptiveTitleText
 import com.example.ui.designsystem.AppIcons
@@ -109,7 +109,7 @@ fun TeachersAndAssignmentsScreen(
         uiState.schools,
         uiState.schoolDocIdByLongId
     ) {
-        uiState.phase4Warnings()
+        uiState.teacherSetupWarnings()
     }
     val workloads = remember(
         uiState.teachers,
@@ -371,8 +371,8 @@ private fun TeachersDirectoryTab(
                             id = "",
                             name = "",
                             schoolIds = listOfNotNull(uiState.activeSchoolDocId.takeIf { it.isNotBlank() }),
-                            maxPeriodsPerDay = Phase4Validator.DEFAULT_MAX_PERIODS_PER_DAY,
-                            maxConsecutivePeriods = Phase4Validator.DEFAULT_MAX_CONSECUTIVE_PERIODS,
+                            maxPeriodsPerDay = TeacherSetupValidator.DEFAULT_MAX_PERIODS_PER_DAY,
+                            maxConsecutivePeriods = TeacherSetupValidator.DEFAULT_MAX_CONSECUTIVE_PERIODS,
                             active = true
                         )
                     }

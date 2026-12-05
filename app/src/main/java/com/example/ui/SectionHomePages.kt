@@ -37,7 +37,7 @@ import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import com.example.R
 import com.example.domain.LegalConfig
-import com.example.domain.Phase6DateUtils
+import com.example.domain.LeaveSubDateUtils
 import com.example.ui.designsystem.AdaptiveTitleText
 import com.example.ui.designsystem.EmptyState
 import com.example.ui.designsystem.GlassBackdropCanvas
@@ -292,7 +292,7 @@ fun MyExamDutiesScreen(
 
     val isHindi = uiState.phase10HindiLabels
     val spacing = AppTheme.spacing
-    val todayIso = remember(todayIsoOverride) { todayIsoOverride ?: Phase6DateUtils.todayIsoDate() }
+    val todayIso = remember(todayIsoOverride) { todayIsoOverride ?: LeaveSubDateUtils.todayIsoDate() }
     val duties = uiState.ownExamDuties
     val upcomingDuties = remember(duties, todayIso) {
         duties.filter { it.dateIso >= todayIso }

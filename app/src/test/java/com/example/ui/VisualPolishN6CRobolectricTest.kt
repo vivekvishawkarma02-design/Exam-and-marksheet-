@@ -49,10 +49,10 @@ import com.example.data.cloud.NetworkConnectivityMonitor
 import com.example.data.cloud.OfflinePrefsStore
 import com.example.data.cloud.OrgAcademicRepository
 import com.example.data.cloud.OrgCloudRepository
-import com.example.data.cloud.Phase4Repository
-import com.example.data.cloud.Phase6Repository
-import com.example.data.cloud.Phase7Repository
-import com.example.data.cloud.Phase8Repository
+import com.example.data.cloud.TeachersAndSetupRepository
+import com.example.data.cloud.LeavesAndSubstitutionsRepository
+import com.example.data.cloud.TeacherAttendanceAndScopeRepository
+import com.example.data.cloud.StudentAttendanceRepository
 import com.example.data.cloud.TimetableRepository
 import com.example.domain.AdmissionEnquiryRecord
 import com.example.domain.AuthMethod
@@ -111,7 +111,7 @@ import org.robolectric.annotation.Config
 /**
  * TASK N6C: Visual Polish Part 3
  * - About & Legal card cleanup verification (Settings > About and Manage > About)
- * - Full-App Sweep across all 46 routes in [AppNavigationRegistry.allRoutes] and main dialogs/screens
+ * - Full-App Sweep across all routes in [AppNavigationRegistry.allRoutes] and main dialogs/screens
  *   at widths 320dp, 360dp, 411dp, font scales 1.0x, 1.3x, 1.5x, Light & Dark mode, Liquid Glass On & Off
  * - Final motion tuning, reduce-motion instant transitions, and Liquid Glass Off zero-blur checks
  */
@@ -409,11 +409,11 @@ class VisualPolishN6CRobolectricTest {
             currentUserId = "u_1",
             orgRepo = orgRepo,
             academicRepo = OrgAcademicRepository(orgRepo),
-            phase4Repo = Phase4Repository(orgRepo),
+            teachersSetupRepo = TeachersAndSetupRepository(orgRepo),
             timetableRepo = TimetableRepository(orgRepo),
-            phase6Repo = Phase6Repository(orgRepo),
-            phase7Repo = Phase7Repository(orgRepo),
-            phase8Repo = Phase8Repository(orgRepo),
+            leavesSubsRepo = LeavesAndSubstitutionsRepository(orgRepo),
+            teacherAttendanceRepo = TeacherAttendanceAndScopeRepository(orgRepo),
+            studentAttendanceRepo = StudentAttendanceRepository(orgRepo),
             localRepo = ReportCardRepository(AppDatabase.getInstance(app).reportCardDao()),
             connectivityMonitor = connectivity,
             offlinePrefs = offlinePrefs,
@@ -546,7 +546,7 @@ class VisualPolishN6CRobolectricTest {
                 uiState = uiState,
                 onNavigateToRoute = {}
             )
-            AppRoutes.ROUTE_STUDENT_REGISTER -> Phase9StudentRegisterScreen(
+            AppRoutes.ROUTE_STUDENT_REGISTER -> StudentRegisterScreen(
                 viewModel = viewModel,
                 onBack = {},
                 onOpenFeeCollectionForStudent = {},
@@ -555,34 +555,34 @@ class VisualPolishN6CRobolectricTest {
                 onNavigateToTransport = {},
                 onOpenStudentProfile = {}
             )
-            AppRoutes.ROUTE_ENQUIRY -> Phase10EnquiryScreen(
+            AppRoutes.ROUTE_ENQUIRY -> EnquiryScreen(
                 uiState = uiState,
                 viewModel = viewModel,
                 onBack = {}
             )
-            AppRoutes.ROUTE_BULK_IMPORT -> Phase14BulkImportScreen(
+            AppRoutes.ROUTE_BULK_IMPORT -> BulkStudentImportScreen(
                 uiState = uiState,
                 viewModel = viewModel,
                 onBack = {}
             )
-            AppRoutes.ROUTE_CERTIFICATES -> Phase10CertificatesScreen(
+            AppRoutes.ROUTE_CERTIFICATES -> CertificatesScreen(
                 uiState = uiState,
                 viewModel = viewModel,
                 onBack = {}
             )
-            AppRoutes.ROUTE_STUDENT_REMARKS -> Phase19RemarksAndPtmScreen(
+            AppRoutes.ROUTE_STUDENT_REMARKS -> RemarksAndPtmScreen(
                 viewModel = viewModel,
                 onBack = {}
             )
-            AppRoutes.ROUTE_GATE_PASS -> Phase19GateAndVisitorScreen(
+            AppRoutes.ROUTE_GATE_PASS -> GateAndVisitorScreen(
                 viewModel = viewModel,
                 onBack = {}
             )
-            AppRoutes.ROUTE_BIRTHDAYS -> Phase18BirthdaysScreen(
+            AppRoutes.ROUTE_BIRTHDAYS -> BirthdaysScreen(
                 viewModel = viewModel,
                 onBack = {}
             )
-            AppRoutes.ROUTE_SESSION_PROMOTION -> Phase14SessionPromotionScreen(
+            AppRoutes.ROUTE_SESSION_PROMOTION -> SessionPromotionScreen(
                 uiState = uiState,
                 viewModel = viewModel,
                 onBack = {}
@@ -603,7 +603,7 @@ class VisualPolishN6CRobolectricTest {
                 viewModel = viewModel,
                 onBack = {}
             )
-            AppRoutes.ROUTE_EXAMS -> Phase11ExamsScreen(
+            AppRoutes.ROUTE_EXAMS -> ExamsScreen(
                 uiState = uiState,
                 viewModel = viewModel,
                 onBack = {}
@@ -618,12 +618,12 @@ class VisualPolishN6CRobolectricTest {
                 viewModel = viewModel,
                 onBack = {}
             )
-            AppRoutes.ROUTE_RESULT_ANALYSIS -> Phase17ResultAnalysisScreen(
+            AppRoutes.ROUTE_RESULT_ANALYSIS -> ResultAnalysisScreen(
                 uiState = uiState,
                 viewModel = viewModel,
                 onBack = {}
             )
-            AppRoutes.ROUTE_STUDENT_ATTENDANCE -> Phase8StudentAttendanceScreen(
+            AppRoutes.ROUTE_STUDENT_ATTENDANCE -> StudentAttendanceScreen(
                 uiState = uiState,
                 viewModel = viewModel,
                 onBack = {}
@@ -633,7 +633,7 @@ class VisualPolishN6CRobolectricTest {
                 viewModel = viewModel,
                 onBack = {}
             )
-            AppRoutes.ROUTE_CLASS_DIARY -> Phase18ClassDiaryScreen(
+            AppRoutes.ROUTE_CLASS_DIARY -> ClassDiaryScreen(
                 viewModel = viewModel,
                 onBack = {}
             )
@@ -661,29 +661,29 @@ class VisualPolishN6CRobolectricTest {
                 onSaveProfile = { _, _, _, _, _ -> },
                 onSwitchOrg = {}
             )
-            AppRoutes.ROUTE_FEE_MANAGEMENT -> Phase9FeeManagementScreen(
+            AppRoutes.ROUTE_FEE_MANAGEMENT -> FeeManagementScreen(
                 viewModel = viewModel,
                 onOpenStudentRegister = {},
                 onOpenTransport = {},
                 onBack = {}
             )
-            AppRoutes.ROUTE_CASH_BOOK -> Phase10CashBookScreen(
+            AppRoutes.ROUTE_CASH_BOOK -> CashBookScreen(
                 uiState = uiState,
                 viewModel = viewModel,
                 onBack = {}
             )
-            AppRoutes.ROUTE_SALARY -> Phase12SalaryScreen(
+            AppRoutes.ROUTE_SALARY -> SalaryScreen(
                 uiState = uiState,
                 viewModel = viewModel,
                 onBack = {}
             )
-            AppRoutes.ROUTE_TRANSPORT -> Phase11TransportScreen(
+            AppRoutes.ROUTE_TRANSPORT -> TransportScreen(
                 uiState = uiState,
                 viewModel = viewModel,
                 onOpenSendQueueForTransportDues = { _, _ -> },
                 onBack = {}
             )
-            AppRoutes.ROUTE_STOCK -> Phase11StockScreen(
+            AppRoutes.ROUTE_STOCK -> StockScreen(
                 uiState = uiState,
                 viewModel = viewModel,
                 onBack = {}
@@ -703,7 +703,7 @@ class VisualPolishN6CRobolectricTest {
                 viewModel = viewModel,
                 onBack = {}
             )
-            AppRoutes.ROUTE_SCHOOL_SUBSCRIPTION -> Phase16SchoolSubscriptionScreen(
+            AppRoutes.ROUTE_SCHOOL_SUBSCRIPTION -> SchoolSubscriptionScreen(
                 orgName = uiState.activeOrg?.name.orEmpty(),
                 isOwner = true,
                 isHindi = false,
@@ -717,7 +717,7 @@ class VisualPolishN6CRobolectricTest {
                 onToggleLanguage = {},
                 onBack = {}
             )
-            AppRoutes.ROUTE_BACKUP_EXPORT -> Phase14BackupExportScreen(
+            AppRoutes.ROUTE_BACKUP_EXPORT -> BackupExportScreen(
                 uiState = uiState,
                 viewModel = viewModel,
                 onBack = {}
@@ -766,6 +766,11 @@ class VisualPolishN6CRobolectricTest {
             )
             AppRoutes.ROUTE_SETTINGS_DATA_ACCOUNT -> SettingsGroupDetailScreen(
                 group = SettingsGroupId.DATA_BACKUP_ACCOUNT,
+                uiState = uiState,
+                viewModel = viewModel,
+                onBack = {}
+            )
+            AppRoutes.ROUTE_FEE_REGISTER -> FeeRegisterScreen(
                 uiState = uiState,
                 viewModel = viewModel,
                 onBack = {}
@@ -848,11 +853,18 @@ class VisualPolishN6CRobolectricTest {
     }
 
     @Test
-    fun fullAppSweep_all46RegistryRoutes_renderCleanlyAcrossWidthsFontScalesThemesAndLiquidGlass() {
+    fun fullAppSweep_allRegistryRoutes_renderCleanlyAcrossWidthsFontScalesThemesAndLiquidGlass() {
         val state = buildSampleUiState()
         val vm = buildTestSchoolViewModel(state)
         val allRoutes = AppNavigationRegistry.allRoutes
-        assertEquals("AppNavigationRegistry must register all 46 routes", 46, allRoutes.size)
+        val expectedRouteCount = AppRoutes::class.java.declaredFields
+            .count { it.type == String::class.java }
+        assertTrue("AppNavigationRegistry must register at least one route", allRoutes.isNotEmpty())
+        assertEquals(
+            "AppNavigationRegistry.allRoutes must match AppRoutes count",
+            expectedRouteCount,
+            allRoutes.size
+        )
 
         var currentRoute by mutableStateOf(allRoutes.first().route)
         var activeWidth by mutableStateOf(320.dp)

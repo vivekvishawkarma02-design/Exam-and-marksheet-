@@ -49,12 +49,12 @@ import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
-import com.example.data.cloud.Phase4Repository
+import com.example.data.cloud.TeachersAndSetupRepository
 import com.example.domain.AssignmentWarning
 import com.example.domain.AssignmentWarningType
 import com.example.domain.ClassSectionAssignment
 import com.example.domain.DefaultSchoolTemplate
-import com.example.domain.Phase4Validator
+import com.example.domain.TeacherSetupValidator
 import com.example.domain.PreferredTimeOfDay
 import com.example.domain.SubjectRule
 import com.example.domain.SubjectTeacherAssignment
@@ -107,7 +107,7 @@ fun ClassAssignmentsTab(
     }
 
     val savedAssignment = remember(activeSchoolDocId, selectedClass, selectedSection, uiState.classAssignments) {
-        val docId = Phase4Repository.makeAssignmentDocId(activeSchoolDocId, selectedClass, selectedSection)
+        val docId = TeachersAndSetupRepository.makeAssignmentDocId(activeSchoolDocId, selectedClass, selectedSection)
         uiState.classAssignments.firstOrNull {
             it.id == docId || (
                 it.schoolId == activeSchoolDocId &&
@@ -143,7 +143,7 @@ fun ClassAssignmentsTab(
         savedAssignment
     ) {
         ClassSectionAssignment(
-            id = savedAssignment?.id ?: Phase4Repository.makeAssignmentDocId(activeSchoolDocId, selectedClass, selectedSection),
+            id = savedAssignment?.id ?: TeachersAndSetupRepository.makeAssignmentDocId(activeSchoolDocId, selectedClass, selectedSection),
             schoolId = activeSchoolDocId,
             className = selectedClass,
             section = selectedSection,
@@ -165,7 +165,7 @@ fun ClassAssignmentsTab(
     ) {
         val mergedAssignments = uiState.classAssignments
             .filterNot { it.id == liveDraftAssignment.id } + liveDraftAssignment
-        val allLive = Phase4Validator.evaluateAllWarnings(
+        val allLive = TeacherSetupValidator.evaluateAllWarnings(
             teachers = uiState.teachers,
             periodStructuresBySchool = uiState.periodStructuresBySchool,
             assignments = mergedAssignments,
@@ -876,7 +876,7 @@ fun SubjectRulesTab(
         } else {
             items(subjectsList, key = { "srule_${activeSchoolDocId}_$it" }) { subjectName ->
                 val rule = schoolRulesByLower[subjectName.lowercase()] ?: SubjectRule(
-                    id = Phase4Repository.makeSubjectRuleDocId(activeSchoolDocId, subjectName),
+                    id = TeachersAndSetupRepository.makeSubjectRuleDocId(activeSchoolDocId, subjectName),
                     schoolId = activeSchoolDocId,
                     subjectName = subjectName
                 )

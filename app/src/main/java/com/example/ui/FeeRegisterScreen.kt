@@ -61,7 +61,7 @@ import com.example.domain.FeeRegisterSummary
 import com.example.domain.FeeRegisterTypeFilter
 import com.example.domain.FeeReportsAndQueueEngine
 import com.example.domain.PaymentMode
-import com.example.domain.Phase6DateUtils
+import com.example.domain.LeaveSubDateUtils
 import com.example.domain.SchoolCertificateRecord
 import com.example.ui.designsystem.AdaptiveLayoutRules
 import com.example.ui.designsystem.EmptyState
@@ -102,7 +102,7 @@ fun FeeRegisterScreen(
     val session = uiState.filter.session
     val canViewFees = uiState.canViewFees
     val canEditFees = uiState.canEditFees
-    val todayIso = remember(todayIsoOverride) { todayIsoOverride ?: Phase6DateUtils.todayIso() }
+    val todayIso = remember(todayIsoOverride) { todayIsoOverride ?: LeaveSubDateUtils.todayIso() }
 
     if (viewModel != null) {
         val pdfState by viewModel.timetablePdfState.collectAsStateWithLifecycle()
@@ -256,9 +256,9 @@ fun FeeRegisterScreen(
                 backTestTag = "fee_register_back_button",
                 actions = {
                     if (viewModel != null) {
-                        Phase10LanguageToggleChip(
+                        BilingualLanguageToggleChip(
                             isHindi = isHindi,
-                            onToggle = viewModel::togglePhase10HindiLabels
+                            onToggle = viewModel::toggleHindiLabels
                         )
                     }
                 }

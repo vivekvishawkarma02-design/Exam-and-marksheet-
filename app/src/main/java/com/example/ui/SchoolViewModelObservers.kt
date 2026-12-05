@@ -5,17 +5,17 @@ import com.example.data.cloud.CloudInviteCode
 import com.example.data.cloud.CloudJoinRequest
 import com.example.data.cloud.CloudMarkRecord
 import com.example.data.cloud.CloudMember
-import com.example.data.cloud.CloudPhase10Snapshot
-import com.example.data.cloud.CloudPhase11Snapshot
-import com.example.data.cloud.CloudPhase12Snapshot
-import com.example.data.cloud.CloudPhase14Snapshot
-import com.example.data.cloud.CloudPhase18Snapshot
-import com.example.data.cloud.CloudPhase19Snapshot
-import com.example.data.cloud.CloudPhase4Snapshot
-import com.example.data.cloud.CloudPhase6Snapshot
-import com.example.data.cloud.CloudPhase7Snapshot
-import com.example.data.cloud.CloudPhase8Snapshot
-import com.example.data.cloud.CloudPhase9Snapshot
+import com.example.data.cloud.CloudCertificatesCashBookEnquirySnapshot
+import com.example.data.cloud.CloudExamsStockTransportSnapshot
+import com.example.data.cloud.CloudSalarySnapshot
+import com.example.data.cloud.CloudSessionBackupSnapshot
+import com.example.data.cloud.CloudDiaryBirthdaysSnapshot
+import com.example.data.cloud.CloudRemarksPtmGateSnapshot
+import com.example.data.cloud.CloudTeachersSetupSnapshot
+import com.example.data.cloud.CloudLeavesSubsSnapshot
+import com.example.data.cloud.CloudTeacherAttendanceSnapshot
+import com.example.data.cloud.CloudStudentAttendanceSnapshot
+import com.example.data.cloud.CloudFeesSnapshot
 import com.example.data.cloud.CloudSavedRole
 import com.example.data.cloud.CloudSchoolAcademicSnapshot
 import com.example.data.cloud.CloudSchoolsSnapshot
@@ -27,8 +27,8 @@ import com.example.domain.MemberAccessProfile
 import com.example.domain.MemberStatus
 import com.example.domain.OfflineSyncEngine
 import com.example.domain.OrgAccessEvaluator
-import com.example.domain.Phase18AccessEvaluator
-import com.example.domain.Phase7AccessEvaluator
+import com.example.domain.DiaryBirthdayAccessEvaluator
+import com.example.domain.TeacherWorkloadAccessEvaluator
 import com.example.domain.ServerMarkObservation
 import com.example.domain.StudentAttendanceAccessEvaluator
 import com.example.domain.SubstitutionEngine
@@ -141,7 +141,7 @@ internal fun SchoolViewModel.startObservers() {
                     val domainSub = org.subscription.toDomain()
                     offlinePrefs.setCachedOrgSubscription(orgId, domainSub)
                     if (domainSub.suppressesAllAds) {
-                        com.example.ads.Phase16AdMobController.clearPreloadedAds()
+                        com.example.ads.AdMobController.clearPreloadedAds()
                     }
                     if (!sessionInitializedFromOrg) {
                         sessionInitializedFromOrg = true
@@ -216,9 +216,9 @@ internal fun SchoolViewModel.startObservers() {
             _ownMember.map { it?.toAccessProfile() },
             _schoolsSnapshot.map { it.schools },
             _filter.map { it.schoolId },
-            _phase7Snapshot.map {
+            _teacherAttendanceSnapshot.map {
                 StudentAttendanceAccessEvaluator.hasAnyClassTeacherSection(it.ownTeacherScope) ||
-                    Phase18AccessEvaluator.hasAnyTeacherDiaryAssignment(it.ownTeacherScope)
+                    DiaryBirthdayAccessEvaluator.hasAnyTeacherDiaryAssignment(it.ownTeacherScope)
             }
         ) { tick, profile, schools, selectedSchoolId, isCt ->
             val targetSchool = schools.firstOrNull { it.stableId == selectedSchoolId }
@@ -344,14 +344,14 @@ internal fun SchoolViewModel.startObservers() {
                         OrgAccessEvaluator.canViewModule(profile, AppModule.CLASS_DIARY)
                     )
                 if (!canReadPhase4) {
-                    flowOf(CloudPhase4Snapshot())
+                    flowOf(CloudTeachersSetupSnapshot())
                 } else {
-                    phase4Repo.observePhase4Data(orgId, profile)
+                    teachersSetupRepo.observeTeachersSetupData(orgId, profile)
                         .catch { e ->
                             val cause = (e as? FirebaseFirestoreException) ?: (e.cause as? FirebaseFirestoreException)
                             if (cause != null) {
                                 handleFirestoreError(cause, OperationType.LIST, "organisations/$orgId/teachers")
-                                emit(CloudPhase4Snapshot())
+                                emit(CloudTeachersSetupSnapshot())
                                 return@catch
                             }
                             if (e is CancellationException) throw e
@@ -359,7 +359,7 @@ internal fun SchoolViewModel.startObservers() {
                 }
             }
             .collect { snap ->
-                _phase4Snapshot.value = snap
+                _teachersSetupSnapshot.value = snap
             }
     }
 
@@ -399,14 +399,14 @@ internal fun SchoolViewModel.startObservers() {
             .distinctUntilChanged()
             .flatMapLatest { (_, profile) ->
                 if (profile == null || !OrgAccessEvaluator.canViewModule(profile, AppModule.TIMETABLE)) {
-                    flowOf(CloudPhase6Snapshot())
+                    flowOf(CloudLeavesSubsSnapshot())
                 } else {
-                    phase6Repo.observePhase6Data(orgId, profile, currentUserId)
+                    leavesSubsRepo.observeLeavesAndSubsData(orgId, profile, currentUserId)
                         .catch { e ->
                             val cause = (e as? FirebaseFirestoreException) ?: (e.cause as? FirebaseFirestoreException)
                             if (cause != null) {
                                 handleFirestoreError(cause, OperationType.LIST, "organisations/$orgId/teacherLeaves")
-                                emit(CloudPhase6Snapshot())
+                                emit(CloudLeavesSubsSnapshot())
                                 return@catch
                             }
                             if (e is CancellationException) throw e
@@ -414,8 +414,8 @@ internal fun SchoolViewModel.startObservers() {
                 }
             }
             .collect { snap ->
-                _phase6Snapshot.value = snap
-                evaluatePhase6Conflicts(snap)
+                _leavesSubsSnapshot.value = snap
+                evaluateLeaveSubConflicts(snap)
             }
     }
 
@@ -427,14 +427,14 @@ internal fun SchoolViewModel.startObservers() {
             .distinctUntilChanged()
             .flatMapLatest { (_, profile) ->
                 if (profile == null || !OrgAccessEvaluator.isActive(profile)) {
-                    flowOf(CloudPhase7Snapshot())
+                    flowOf(CloudTeacherAttendanceSnapshot())
                 } else {
-                    phase7Repo.observePhase7Data(orgId, profile, currentUserId)
+                    teacherAttendanceRepo.observeTeacherAttendanceData(orgId, profile, currentUserId)
                         .catch { e ->
                             val cause = (e as? FirebaseFirestoreException) ?: (e.cause as? FirebaseFirestoreException)
                             if (cause != null) {
                                 handleFirestoreError(cause, OperationType.LIST, "organisations/$orgId/teacherScopes")
-                                emit(CloudPhase7Snapshot())
+                                emit(CloudTeacherAttendanceSnapshot())
                                 return@catch
                             }
                             if (e is CancellationException) throw e
@@ -442,7 +442,7 @@ internal fun SchoolViewModel.startObservers() {
                 }
             }
             .collect { snap ->
-                _phase7Snapshot.value = snap
+                _teacherAttendanceSnapshot.value = snap
             }
     }
 
@@ -483,20 +483,20 @@ internal fun SchoolViewModel.startObservers() {
     viewModelScope.launch {
         combine(
             _ownMember.map { it?.toAccessProfile() },
-            _phase4Snapshot
+            _teachersSetupSnapshot
         ) { profile, p4 -> profile to p4 }
             .collect { (profile, p4) ->
                 if (profile == null) return@collect
                 val canWriteScopes = OrgAccessEvaluator.isOwner(profile) ||
                     OrgAccessEvaluator.canEditModule(profile, AppModule.TEACHERS)
                 if (!canWriteScopes || p4.teachers.isEmpty()) return@collect
-                val derived = Phase7AccessEvaluator.buildTeacherScopes(p4.teachers, p4.classAssignments)
+                val derived = TeacherWorkloadAccessEvaluator.buildTeacherScopes(p4.teachers, p4.classAssignments)
                 if (derived.isEmpty()) return@collect
                 val sig = derived.entries.sortedBy { it.key }.joinToString("||") { (uid, s) ->
                     "$uid:${s.teacherId}:${s.assignedClassSectionSubjects.sorted().joinToString(",")}:${s.classTeacherSections.sorted().joinToString(",")}"
                 }
                 if (sig != lastSyncedScopeSignature) {
-                    val existingScopes = _phase7Snapshot.value.allTeacherScopes
+                    val existingScopes = _teacherAttendanceSnapshot.value.allTeacherScopes
                     val needsSync = derived.any { (uid, scope) ->
                         val ex = existingScopes[uid]
                         ex == null ||
@@ -505,7 +505,7 @@ internal fun SchoolViewModel.startObservers() {
                     }
                     if (needsSync) {
                         lastSyncedScopeSignature = sig
-                        phase7Repo.syncTeacherScopes(orgId, derived)
+                        teacherAttendanceRepo.syncTeacherScopes(orgId, derived)
                     } else {
                         lastSyncedScopeSignature = sig
                     }
@@ -518,21 +518,21 @@ internal fun SchoolViewModel.startObservers() {
         combine(
             _observerRestartTick,
             _ownMember.map { it?.toAccessProfile() },
-            _phase7Snapshot.map { it.ownTeacherScope }
+            _teacherAttendanceSnapshot.map { it.ownTeacherScope }
         ) { tick, profile, scope ->
             Triple(tick, profile, scope)
         }
             .distinctUntilChanged()
             .flatMapLatest { (_, profile, scope) ->
                 if (profile == null || !OrgAccessEvaluator.isActive(profile)) {
-                    flowOf(CloudPhase8Snapshot())
+                    flowOf(CloudStudentAttendanceSnapshot())
                 } else {
-                    phase8Repo.observePhase8Data(orgId, profile, scope, currentUserId)
+                    studentAttendanceRepo.observeStudentAttendanceData(orgId, profile, scope, currentUserId)
                         .catch { e ->
                             val cause = (e as? FirebaseFirestoreException) ?: (e.cause as? FirebaseFirestoreException)
                             if (cause != null) {
                                 handleFirestoreError(cause, OperationType.LIST, "organisations/$orgId/studentAttendance")
-                                emit(CloudPhase8Snapshot())
+                                emit(CloudStudentAttendanceSnapshot())
                                 return@catch
                             }
                             if (e is CancellationException) throw e
@@ -540,13 +540,13 @@ internal fun SchoolViewModel.startObservers() {
                 }
             }
             .collect { snap ->
-                _phase8Snapshot.value = snap
+                _studentAttendanceSnapshot.value = snap
             }
     }
 
     // 15. Phase 8: Latest-edit-wins student attendance conflict notices
     viewModelScope.launch {
-        phase8Repo.conflictNotices.collect { notices ->
+        studentAttendanceRepo.conflictNotices.collect { notices ->
             _attendanceConflicts.value = notices
         }
     }
@@ -562,14 +562,14 @@ internal fun SchoolViewModel.startObservers() {
             .distinctUntilChanged()
             .flatMapLatest { (_, profile) ->
                 if (profile == null || !OrgAccessEvaluator.isActive(profile)) {
-                    flowOf(CloudPhase9Snapshot())
+                    flowOf(CloudFeesSnapshot())
                 } else {
-                    phase9Repo.observePhase9Data(orgId, profile, currentUserId)
+                    phase9Repo.observeFeesData(orgId, profile, currentUserId)
                         .catch { e ->
                             val cause = (e as? FirebaseFirestoreException) ?: (e.cause as? FirebaseFirestoreException)
                             if (cause != null) {
                                 handleFirestoreError(cause, OperationType.LIST, "organisations/$orgId/feeReceipts")
-                                emit(CloudPhase9Snapshot())
+                                emit(CloudFeesSnapshot())
                                 return@catch
                             }
                             if (e is CancellationException) throw e
@@ -592,14 +592,14 @@ internal fun SchoolViewModel.startObservers() {
             .distinctUntilChanged()
             .flatMapLatest { (_, profile) ->
                 if (profile == null || !OrgAccessEvaluator.isActive(profile)) {
-                    flowOf(CloudPhase10Snapshot())
+                    flowOf(CloudCertificatesCashBookEnquirySnapshot())
                 } else {
-                    phase10Repo.observePhase10Data(orgId, profile, currentUserId)
+                    phase10Repo.observeOfficeOpsData(orgId, profile, currentUserId)
                         .catch { e ->
                             val cause = (e as? FirebaseFirestoreException) ?: (e.cause as? FirebaseFirestoreException)
                             if (cause != null) {
                                 handleFirestoreError(cause, OperationType.LIST, "organisations/$orgId/schoolCertificates")
-                                emit(CloudPhase10Snapshot())
+                                emit(CloudCertificatesCashBookEnquirySnapshot())
                                 return@catch
                             }
                             if (e is CancellationException) throw e
@@ -622,14 +622,14 @@ internal fun SchoolViewModel.startObservers() {
             .distinctUntilChanged()
             .flatMapLatest { (_, profile) ->
                 if (profile == null || !OrgAccessEvaluator.isActive(profile)) {
-                    flowOf(CloudPhase11Snapshot())
+                    flowOf(CloudExamsStockTransportSnapshot())
                 } else {
-                    phase11Repo.observePhase11Data(orgId, profile, currentUserId)
+                    phase11Repo.observeCampusOpsData(orgId, profile, currentUserId)
                         .catch { e ->
                             val cause = (e as? FirebaseFirestoreException) ?: (e.cause as? FirebaseFirestoreException)
                             if (cause != null) {
                                 handleFirestoreError(cause, OperationType.LIST, "organisations/$orgId/examSchedules")
-                                emit(CloudPhase11Snapshot())
+                                emit(CloudExamsStockTransportSnapshot())
                                 return@catch
                             }
                             if (e is CancellationException) throw e
@@ -649,14 +649,14 @@ internal fun SchoolViewModel.startObservers() {
             .distinctUntilChanged()
             .flatMapLatest { (_, profile) ->
                 if (profile == null || !OrgAccessEvaluator.isActive(profile)) {
-                    flowOf(CloudPhase12Snapshot())
+                    flowOf(CloudSalarySnapshot())
                 } else {
-                    phase12Repo.observePhase12Data(orgId, profile)
+                    phase12Repo.observeSalaryData(orgId, profile)
                         .catch { e ->
                             val cause = (e as? FirebaseFirestoreException) ?: (e.cause as? FirebaseFirestoreException)
                             if (cause != null) {
                                 handleFirestoreError(cause, OperationType.LIST, "organisations/$orgId/salaryMonthlyRecords")
-                                emit(CloudPhase12Snapshot())
+                                emit(CloudSalarySnapshot())
                                 return@catch
                             }
                             if (e is CancellationException) throw e
@@ -676,14 +676,14 @@ internal fun SchoolViewModel.startObservers() {
             .distinctUntilChanged()
             .flatMapLatest { (_, profile) ->
                 if (profile == null || !OrgAccessEvaluator.isActive(profile)) {
-                    flowOf(CloudPhase14Snapshot())
+                    flowOf(CloudSessionBackupSnapshot())
                 } else {
-                    phase14Repo.observePhase14Data(orgId, profile)
+                    phase14Repo.observeSessionBackupData(orgId, profile)
                         .catch { e ->
                             val cause = (e as? FirebaseFirestoreException) ?: (e.cause as? FirebaseFirestoreException)
                             if (cause != null) {
                                 handleFirestoreError(cause, OperationType.LIST, "organisations/$orgId/sessionTransitions")
-                                emit(CloudPhase14Snapshot())
+                                emit(CloudSessionBackupSnapshot())
                                 return@catch
                             }
                             if (e is CancellationException) throw e
@@ -700,21 +700,21 @@ internal fun SchoolViewModel.startObservers() {
         combine(
             _observerRestartTick,
             _ownMember.map { it?.toAccessProfile() },
-            _phase7Snapshot.map { it.ownTeacherScope }
+            _teacherAttendanceSnapshot.map { it.ownTeacherScope }
         ) { tick, profile, scope ->
             Triple(tick, profile, scope)
         }
             .distinctUntilChanged()
             .flatMapLatest { (_, profile, scope) ->
                 if (profile == null || !OrgAccessEvaluator.isActive(profile)) {
-                    flowOf(CloudPhase18Snapshot())
+                    flowOf(CloudDiaryBirthdaysSnapshot())
                 } else {
-                    phase18Repo.observePhase18Data(orgId, profile, scope)
+                    phase18Repo.observeDiaryAndBirthdaysData(orgId, profile, scope)
                         .catch { e ->
                             val cause = (e as? FirebaseFirestoreException) ?: (e.cause as? FirebaseFirestoreException)
                             if (cause != null) {
                                 handleFirestoreError(cause, OperationType.LIST, "organisations/$orgId/classDiaryEntries")
-                                emit(CloudPhase18Snapshot())
+                                emit(CloudDiaryBirthdaysSnapshot())
                                 return@catch
                             }
                             if (e is CancellationException) throw e
@@ -731,21 +731,21 @@ internal fun SchoolViewModel.startObservers() {
         combine(
             _observerRestartTick,
             _ownMember.map { it?.toAccessProfile() },
-            _phase7Snapshot.map { it.ownTeacherScope }
+            _teacherAttendanceSnapshot.map { it.ownTeacherScope }
         ) { tick, profile, scope ->
             Triple(tick, profile, scope)
         }
             .distinctUntilChanged()
             .flatMapLatest { (_, profile, scope) ->
                 if (profile == null || !OrgAccessEvaluator.isActive(profile)) {
-                    flowOf(CloudPhase19Snapshot())
+                    flowOf(CloudRemarksPtmGateSnapshot())
                 } else {
-                    phase19Repo.observePhase19Data(orgId, profile, scope)
+                    phase19Repo.observeRemarksPtmGateData(orgId, profile, scope)
                         .catch { e ->
                             val cause = (e as? FirebaseFirestoreException) ?: (e.cause as? FirebaseFirestoreException)
                             if (cause != null) {
                                 handleFirestoreError(cause, OperationType.LIST, "organisations/$orgId/studentRemarks")
-                                emit(CloudPhase19Snapshot())
+                                emit(CloudRemarksPtmGateSnapshot())
                                 return@catch
                             }
                             if (e is CancellationException) throw e
@@ -762,7 +762,7 @@ internal fun SchoolViewModel.startObservers() {
         combine(
             _observerRestartTick,
             _ownMember.map { it?.toAccessProfile() },
-            _phase7Snapshot.map { it.ownTeacherScope }
+            _teacherAttendanceSnapshot.map { it.ownTeacherScope }
         ) { tick, profile, scope ->
             Triple(tick, profile, scope)
         }
@@ -789,10 +789,10 @@ internal fun SchoolViewModel.startObservers() {
     }
 }
 
-private fun SchoolViewModel.evaluatePhase6Conflicts(snap: CloudPhase6Snapshot) {
-    val pendingEdits = offlinePrefs.loadPendingPhase6Edits(currentUserId, orgId)
+private fun SchoolViewModel.evaluateLeaveSubConflicts(snap: CloudLeavesSubsSnapshot) {
+    val pendingEdits = offlinePrefs.loadPendingLeaveSubEdits(currentUserId, orgId)
     if (pendingEdits.isEmpty()) return
-    val res = SubstitutionEngine.detectPhase6Conflicts(
+    val res = SubstitutionEngine.detectLeaveSubConflicts(
         pendingEdits = pendingEdits,
         confirmedLeaves = snap.leaves,
         confirmedSubstitutions = snap.substitutions,
@@ -800,12 +800,12 @@ private fun SchoolViewModel.evaluatePhase6Conflicts(snap: CloudPhase6Snapshot) {
         currentUid = currentUserId
     )
     if (res.remainingPending.size != pendingEdits.size) {
-        offlinePrefs.replacePendingPhase6EditsForOrg(currentUserId, orgId, res.remainingPending)
+        offlinePrefs.replacePendingLeaveSubEditsForOrg(currentUserId, orgId, res.remainingPending)
     }
     if (res.detectedConflicts.isNotEmpty()) {
-        val merged = (_phase6Conflicts.value + res.detectedConflicts)
+        val merged = (_leaveSubConflicts.value + res.detectedConflicts)
             .distinctBy { "${it.kind}_${it.docId}_${it.winningSummary}_${it.yourSummary}" }
-        _phase6Conflicts.value = merged
+        _leaveSubConflicts.value = merged
     }
 }
 
@@ -868,7 +868,7 @@ private fun SchoolViewModel.handleAccessRevokedAndWipeCache() {
     viewModelScope.launch(Dispatchers.IO) {
         offlinePrefs.clearPendingMarkEditsForOrg(currentUserId, orgId)
         offlinePrefs.clearPendingTimetableEditsForOrg(currentUserId, orgId)
-        offlinePrefs.clearPendingPhase6EditsForOrg(currentUserId, orgId)
+        offlinePrefs.clearPendingLeaveSubEditsForOrg(currentUserId, orgId)
         offlinePrefs.setLastSelectedOrgId(currentUserId, null)
         FirestoreProvider.resetLocalCacheAndReinit(appContext)
     }
@@ -883,10 +883,10 @@ private fun SchoolViewModel.handleAccessReducedAndWipeCache() {
         }
         _schoolsSnapshot.value = CloudSchoolsSnapshot()
         _academicSnapshot.value = CloudSchoolAcademicSnapshot()
-        _phase4Snapshot.value = CloudPhase4Snapshot()
+        _teachersSetupSnapshot.value = CloudTeachersSetupSnapshot()
         _timetableSnapshot.value = CloudTimetableSnapshot()
-        _phase6Snapshot.value = CloudPhase6Snapshot()
-        _phase7Snapshot.value = CloudPhase7Snapshot()
+        _leavesSubsSnapshot.value = CloudLeavesSubsSnapshot()
+        _teacherAttendanceSnapshot.value = CloudTeacherAttendanceSnapshot()
         _multiSchoolPendingBundles.value = emptyList()
         _observerRestartTick.value += 1
         isResettingCache = false
@@ -902,8 +902,8 @@ fun SchoolViewModel.dismissTimetableConflictBanner() {
     _timetableConflicts.value = emptyList()
 }
 
-fun SchoolViewModel.dismissPhase6ConflictBanner() {
-    _phase6Conflicts.value = emptyList()
+fun SchoolViewModel.dismissLeaveSubConflictBanner() {
+    _leaveSubConflicts.value = emptyList()
 }
 
 fun SchoolViewModel.retrySync() {
@@ -911,11 +911,11 @@ fun SchoolViewModel.retrySync() {
         emitMessage("Still offline — changes are safely saved on this phone and will sync once online.")
         return
     }
-    val retriedPhase4 = phase4Repo.retrySync()
+    val retriedPhase4 = teachersSetupRepo.retrySync()
     val retriedPhase5 = timetableRepo.retrySync()
-    val retriedPhase6 = phase6Repo.retrySync()
-    val retriedPhase7 = phase7Repo.retrySync()
-    val retriedPhase8 = phase8Repo.retrySync()
+    val retriedPhase6 = leavesSubsRepo.retrySync()
+    val retriedTeacherAtt = teacherAttendanceRepo.retrySync()
+    val retriedStudentAtt = studentAttendanceRepo.retrySync()
     val retriedPhase9 = phase9Repo.retrySync()
     val retriedPhase10 = phase10Repo.retrySync()
     val retriedPhase11 = phase11Repo.retrySync()
@@ -926,7 +926,7 @@ fun SchoolViewModel.retrySync() {
     val retriedSigs = signatureRepo.retrySync()
     academicRepo.retrySync { msg ->
         emitMessage(
-            if (retriedPhase4 || retriedPhase5 || retriedPhase6 || retriedPhase7 || retriedPhase8 || retriedPhase9 || retriedPhase10 || retriedPhase11 || retriedPhase12 || retriedPhase14 || retriedPhase18 || retriedPhase19 || retriedSigs) {
+            if (retriedPhase4 || retriedPhase5 || retriedPhase6 || retriedTeacherAtt || retriedStudentAtt || retriedPhase9 || retriedPhase10 || retriedPhase11 || retriedPhase12 || retriedPhase14 || retriedPhase18 || retriedPhase19 || retriedSigs) {
                 "Retrying pending sync…"
             } else {
                 msg
@@ -937,11 +937,11 @@ fun SchoolViewModel.retrySync() {
 
 fun SchoolViewModel.clearSyncError() {
     academicRepo.clearSyncError()
-    phase4Repo.clearSyncError()
+    teachersSetupRepo.clearSyncError()
     timetableRepo.clearSyncError()
-    phase6Repo.clearSyncError()
-    phase7Repo.clearSyncError()
-    phase8Repo.clearSyncError()
+    leavesSubsRepo.clearSyncError()
+    teacherAttendanceRepo.clearSyncError()
+    studentAttendanceRepo.clearSyncError()
     phase9Repo.clearSyncError()
     phase10Repo.clearSyncError()
     phase11Repo.clearSyncError()

@@ -407,7 +407,7 @@ object SignatureEngine {
 
     fun normalizeIsoDate(raw: String): String {
         val clean = raw.trim()
-        return if (Phase6DateUtils.isValidIsoDate(clean)) clean else Phase6DateUtils.todayIso()
+        return if (LeaveSubDateUtils.isValidIsoDate(clean)) clean else LeaveSubDateUtils.todayIso()
     }
 
     fun cropAndRotateBitmap(

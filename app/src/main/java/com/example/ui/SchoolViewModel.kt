@@ -32,7 +32,7 @@ import com.example.data.cloud.CloudMarkEditLog
 import com.example.data.cloud.CloudMarkRecord
 import com.example.data.cloud.CloudMember
 import com.example.data.cloud.CloudOrganisation
-import com.example.data.cloud.CloudPhase4Snapshot
+import com.example.data.cloud.CloudTeachersSetupSnapshot
 import com.example.data.cloud.CloudSchoolAcademicSnapshot
 import com.example.data.cloud.CloudSchoolClassItem
 import com.example.data.cloud.CloudSchoolRecord
@@ -44,29 +44,29 @@ import com.example.data.cloud.NetworkConnectivityMonitor
 import com.example.data.cloud.OfflinePrefsStore
 import com.example.data.cloud.OrgAcademicRepository
 import com.example.data.cloud.OrgCloudRepository
-import com.example.data.cloud.CloudPhase6Snapshot
-import com.example.data.cloud.CloudPhase7Snapshot
-import com.example.data.cloud.CloudPhase8Snapshot
-import com.example.data.cloud.CloudPhase9Snapshot
-import com.example.data.cloud.CloudPhase10Snapshot
-import com.example.data.cloud.CloudPhase11Snapshot
-import com.example.data.cloud.CloudPhase12Snapshot
-import com.example.data.cloud.CloudPhase14Snapshot
-import com.example.data.cloud.CloudPhase18Snapshot
-import com.example.data.cloud.CloudPhase19Snapshot
+import com.example.data.cloud.CloudLeavesSubsSnapshot
+import com.example.data.cloud.CloudTeacherAttendanceSnapshot
+import com.example.data.cloud.CloudStudentAttendanceSnapshot
+import com.example.data.cloud.CloudFeesSnapshot
+import com.example.data.cloud.CloudCertificatesCashBookEnquirySnapshot
+import com.example.data.cloud.CloudExamsStockTransportSnapshot
+import com.example.data.cloud.CloudSalarySnapshot
+import com.example.data.cloud.CloudSessionBackupSnapshot
+import com.example.data.cloud.CloudDiaryBirthdaysSnapshot
+import com.example.data.cloud.CloudRemarksPtmGateSnapshot
 import com.example.data.cloud.CloudSavedRole
 import com.example.data.cloud.CloudSignaturesSnapshot
-import com.example.data.cloud.Phase4Repository
-import com.example.data.cloud.Phase6Repository
-import com.example.data.cloud.Phase7Repository
-import com.example.data.cloud.Phase8Repository
-import com.example.data.cloud.Phase9Repository
-import com.example.data.cloud.Phase10Repository
-import com.example.data.cloud.Phase11Repository
-import com.example.data.cloud.Phase12Repository
-import com.example.data.cloud.Phase14Repository
-import com.example.data.cloud.Phase18Repository
-import com.example.data.cloud.Phase19Repository
+import com.example.data.cloud.TeachersAndSetupRepository
+import com.example.data.cloud.LeavesAndSubstitutionsRepository
+import com.example.data.cloud.TeacherAttendanceAndScopeRepository
+import com.example.data.cloud.StudentAttendanceRepository
+import com.example.data.cloud.FeesRepository
+import com.example.data.cloud.CertificatesCashBookEnquiryRepository
+import com.example.data.cloud.ExamsStockTransportRepository
+import com.example.data.cloud.SalaryRepository
+import com.example.data.cloud.SessionPromotionAndBackupRepository
+import com.example.data.cloud.DiaryAndBirthdaysRepository
+import com.example.data.cloud.RemarksPtmGateRepository
 import com.example.data.cloud.SignatureRepository
 import com.example.data.cloud.StableDocId
 import com.example.data.cloud.TermAttendanceRecalcItem
@@ -83,11 +83,11 @@ import com.example.domain.ExamInvigilatorDutyRecord
 import com.example.domain.ExamRoomRecord
 import com.example.domain.ExamScheduleRecord
 import com.example.domain.ExamSeatingRecord
-import com.example.domain.Phase10AccessEvaluator
-import com.example.domain.Phase11AccessEvaluator
-import com.example.domain.Phase12AccessEvaluator
-import com.example.domain.Phase13TodayHomeEngine
-import com.example.domain.Phase14AccessEvaluator
+import com.example.domain.OfficeOpsAccessEvaluator
+import com.example.domain.CampusOpsAccessEvaluator
+import com.example.domain.SalaryAccessEvaluator
+import com.example.domain.TodayHomeEngine
+import com.example.domain.SessionBackupAccessEvaluator
 import com.example.domain.BackupExportLogRecord
 import com.example.domain.BackupReminderEngine
 import com.example.domain.BackupReminderStatus
@@ -117,15 +117,15 @@ import com.example.domain.BirthdayWishRecord
 import com.example.domain.ClassDiaryEntryRecord
 import com.example.domain.ClassDiaryHistoryRecord
 import com.example.domain.DiaryMissingClassSection
-import com.example.domain.Phase18AccessEvaluator
-import com.example.domain.Phase18DiaryAndBirthdayEngine
+import com.example.domain.DiaryBirthdayAccessEvaluator
+import com.example.domain.DiaryAndBirthdayEngine
 import com.example.domain.SchoolBirthdayConfig
 import com.example.domain.AuthorizedPickupPerson
 import com.example.domain.GatePassRecord
 import com.example.domain.ParentMeetingRecord
-import com.example.domain.Phase19AccessEvaluator
-import com.example.domain.Phase19RemarksPtmAndGateEngine
-import com.example.domain.Phase19TodayGateSummary
+import com.example.domain.RemarksGateAccessEvaluator
+import com.example.domain.RemarksPtmAndGateEngine
+import com.example.domain.TodayGateSummary
 import com.example.domain.SchoolRemarkCategoryConfig
 import com.example.domain.StudentRemarkRecord
 import com.example.domain.VisitorEntryRecord
@@ -153,7 +153,7 @@ import com.example.domain.ExamType
 import com.example.domain.LeaveReason
 import com.example.domain.LeaveStatus
 import com.example.domain.LocalPendingMarkEdit
-import com.example.domain.LocalPendingPhase6Edit
+import com.example.domain.LocalPendingLeaveSubEdit
 import com.example.domain.LocalPendingTimetableEdit
 import com.example.domain.MarkComponent
 import com.example.domain.MarkConflictNotice
@@ -169,10 +169,10 @@ import com.example.domain.OrgRole
 import com.example.domain.PendingMarksEngine
 import com.example.domain.PendingMarksExamSummary
 import com.example.domain.PendingMarksItem
-import com.example.domain.Phase4Validator
-import com.example.domain.Phase6ConflictNotice
-import com.example.domain.Phase6DateUtils
-import com.example.domain.Phase7AccessEvaluator
+import com.example.domain.TeacherSetupValidator
+import com.example.domain.LeaveSubConflictNotice
+import com.example.domain.LeaveSubDateUtils
+import com.example.domain.TeacherWorkloadAccessEvaluator
 import com.example.domain.RenameTargetType
 import com.example.domain.ReportCalculations
 import com.example.domain.ReportReadinessEngine
@@ -234,7 +234,7 @@ import com.example.domain.FeeStructureConfig
 import com.example.domain.HomeDailyPermissions
 import com.example.domain.HomeDailyWorkEngine
 import com.example.domain.HomeDailyWorkSnapshot
-import com.example.domain.Phase9AccessEvaluator
+import com.example.domain.FeeAccessEvaluator
 import com.example.domain.SchoolNoticeRecord
 import com.example.domain.StudentFeeAccountSummary
 import com.example.domain.StudentFeeOverride
@@ -302,25 +302,33 @@ class SchoolViewModel(
     internal val currentUserId: String,
     internal val orgRepo: OrgCloudRepository,
     internal val academicRepo: OrgAcademicRepository,
-    internal val phase4Repo: Phase4Repository,
+    internal val teachersSetupRepo: TeachersAndSetupRepository,
     internal val timetableRepo: TimetableRepository,
-    internal val phase6Repo: Phase6Repository,
-    internal val phase7Repo: Phase7Repository,
-    internal val phase8Repo: Phase8Repository,
+    internal val leavesSubsRepo: LeavesAndSubstitutionsRepository,
+    internal val teacherAttendanceRepo: TeacherAttendanceAndScopeRepository,
+    internal val studentAttendanceRepo: StudentAttendanceRepository,
     internal val localRepo: ReportCardRepository,
     internal val connectivityMonitor: NetworkConnectivityMonitor,
     internal val offlinePrefs: OfflinePrefsStore,
-    internal val phase9Repo: Phase9Repository = Phase9Repository(orgRepo),
-    internal val phase10Repo: Phase10Repository = Phase10Repository(orgRepo),
-    internal val phase11Repo: Phase11Repository = Phase11Repository(orgRepo),
-    internal val phase12Repo: Phase12Repository = Phase12Repository(orgRepo),
-    internal val phase14Repo: Phase14Repository = Phase14Repository(orgRepo),
-    internal val phase18Repo: Phase18Repository = Phase18Repository(orgRepo),
-    internal val phase19Repo: Phase19Repository = Phase19Repository(orgRepo),
+    internal val phase9Repo: FeesRepository = FeesRepository(orgRepo),
+    internal val phase10Repo: CertificatesCashBookEnquiryRepository = CertificatesCashBookEnquiryRepository(orgRepo),
+    internal val phase11Repo: ExamsStockTransportRepository = ExamsStockTransportRepository(orgRepo),
+    internal val phase12Repo: SalaryRepository = SalaryRepository(orgRepo),
+    internal val phase14Repo: SessionPromotionAndBackupRepository = SessionPromotionAndBackupRepository(orgRepo),
+    internal val phase18Repo: DiaryAndBirthdaysRepository = DiaryAndBirthdaysRepository(orgRepo),
+    internal val phase19Repo: RemarksPtmGateRepository = RemarksPtmGateRepository(orgRepo),
     internal val signatureRepo: SignatureRepository = SignatureRepository(orgRepo),
     private val startCloudObservers: Boolean = true,
     initialUiStateForTest: SchoolUiState? = null
 ) : ViewModel() {
+
+    internal val feesRepo: FeesRepository get() = phase9Repo
+    internal val officeOpsRepo: CertificatesCashBookEnquiryRepository get() = phase10Repo
+    internal val campusOpsRepo: ExamsStockTransportRepository get() = phase11Repo
+    internal val salaryRepo: SalaryRepository get() = phase12Repo
+    internal val sessionBackupRepo: SessionPromotionAndBackupRepository get() = phase14Repo
+    internal val diaryBirthdaysRepo: DiaryAndBirthdaysRepository get() = phase18Repo
+    internal val remarksPtmGateRepo: RemarksPtmGateRepository get() = phase19Repo
 
     private val _testUiStateOverride = MutableStateFlow(initialUiStateForTest)
 
@@ -334,7 +342,7 @@ class SchoolViewModel(
     internal val _membershipRevoked = MutableStateFlow(false)
     internal val _markConflicts = MutableStateFlow<List<MarkConflictNotice>>(emptyList())
     internal val _timetableConflicts = MutableStateFlow<List<TimetableConflictNotice>>(emptyList())
-    internal val _phase6Conflicts = MutableStateFlow<List<Phase6ConflictNotice>>(emptyList())
+    internal val _leaveSubConflicts = MutableStateFlow<List<LeaveSubConflictNotice>>(emptyList())
     internal val _observerRestartTick = MutableStateFlow(0)
 
     internal val _propagationState = MutableStateFlow(PropagationProgressState())
@@ -395,18 +403,18 @@ class SchoolViewModel(
     internal val _ownMember = MutableStateFlow<CloudMember?>(null)
     internal val _schoolsSnapshot = MutableStateFlow(CloudSchoolsSnapshot())
     internal val _academicSnapshot = MutableStateFlow(CloudSchoolAcademicSnapshot())
-    internal val _phase4Snapshot = MutableStateFlow(CloudPhase4Snapshot())
+    internal val _teachersSetupSnapshot = MutableStateFlow(CloudTeachersSetupSnapshot())
     internal val _timetableSnapshot = MutableStateFlow(CloudTimetableSnapshot())
-    internal val _phase6Snapshot = MutableStateFlow(CloudPhase6Snapshot())
-    internal val _phase7Snapshot = MutableStateFlow(CloudPhase7Snapshot())
-    internal val _phase8Snapshot = MutableStateFlow(CloudPhase8Snapshot())
-    internal val _phase9Snapshot = MutableStateFlow(CloudPhase9Snapshot())
-    internal val _phase10Snapshot = MutableStateFlow(CloudPhase10Snapshot())
-    internal val _phase11Snapshot = MutableStateFlow(CloudPhase11Snapshot())
-    internal val _phase12Snapshot = MutableStateFlow(CloudPhase12Snapshot())
-    internal val _phase14Snapshot = MutableStateFlow(CloudPhase14Snapshot())
-    internal val _phase18Snapshot = MutableStateFlow(CloudPhase18Snapshot())
-    internal val _phase19Snapshot = MutableStateFlow(CloudPhase19Snapshot())
+    internal val _leavesSubsSnapshot = MutableStateFlow(CloudLeavesSubsSnapshot())
+    internal val _teacherAttendanceSnapshot = MutableStateFlow(CloudTeacherAttendanceSnapshot())
+    internal val _studentAttendanceSnapshot = MutableStateFlow(CloudStudentAttendanceSnapshot())
+    internal val _phase9Snapshot = MutableStateFlow(CloudFeesSnapshot())
+    internal val _phase10Snapshot = MutableStateFlow(CloudCertificatesCashBookEnquirySnapshot())
+    internal val _phase11Snapshot = MutableStateFlow(CloudExamsStockTransportSnapshot())
+    internal val _phase12Snapshot = MutableStateFlow(CloudSalarySnapshot())
+    internal val _phase14Snapshot = MutableStateFlow(CloudSessionBackupSnapshot())
+    internal val _phase18Snapshot = MutableStateFlow(CloudDiaryBirthdaysSnapshot())
+    internal val _phase19Snapshot = MutableStateFlow(CloudRemarksPtmGateSnapshot())
     internal val _signaturesSnapshot = MutableStateFlow(CloudSignaturesSnapshot())
     internal val _reportPrintSignaturesOverride = MutableStateFlow<Boolean?>(null)
     val reportPrintSignaturesOverride: StateFlow<Boolean?> = _reportPrintSignaturesOverride.asStateFlow()
@@ -451,48 +459,48 @@ class SchoolViewModel(
         )
     )
     val billingUiState: StateFlow<com.example.domain.PlayBillingUiSnapshot> = _billingUiState.asStateFlow()
-    internal var playBillingManager: com.example.billing.Phase16PlayBillingManager? = null
+    internal var playBillingManager: com.example.billing.PlayBillingManager? = null
     internal var lastSelectedBasePlanId: String = ""
 
-    private val _phase16ControlFlow = combine(
+    private val _adsControlFlow = combine(
         _remoteAdsConfig,
         _serverClockOffsetMs,
         _adsClockTickMs,
         _debugSubSimulation,
         _debugBypassInstallGrace
     ) { remoteCfg, offsetMs, tickMs, debugSim, debugBypass ->
-        Phase16ControlSnapshot(remoteCfg, offsetMs, tickMs, debugSim, debugBypass)
+        AdsControlSnapshot(remoteCfg, offsetMs, tickMs, debugSim, debugBypass)
     }
 
-    private val _phase16SdkFlow = combine(
-        com.example.ads.Phase16AdMobController.canRequestAds,
-        com.example.ads.Phase16AdMobController.isPrivacyOptionsRequired,
-        com.example.ads.Phase16AdMobController.isRewardedLoading,
+    private val _adsSdkFlow = combine(
+        com.example.ads.AdMobController.canRequestAds,
+        com.example.ads.AdMobController.isPrivacyOptionsRequired,
+        com.example.ads.AdMobController.isRewardedLoading,
         _localRewardedState,
         _interstitialFreqState
     ) { canReq, privacyReq, rewardedLoading, localRewarded, interstitialFreq ->
-        Phase16SdkSnapshot(canReq, privacyReq, rewardedLoading, localRewarded, interstitialFreq)
+        AdsSdkSnapshot(canReq, privacyReq, rewardedLoading, localRewarded, interstitialFreq)
     }
 
-    val adsUiState: StateFlow<Phase16AdsUiState> = combine(
+    val adsUiState: StateFlow<AdsUiState> = combine(
         _orgState,
         _ownMember,
         _isOnline,
-        _phase16ControlFlow,
-        _phase16SdkFlow
+        _adsControlFlow,
+        _adsSdkFlow
     ) { org, member, online, ctrl, sdk ->
         val unitIds = com.example.ads.AdMobRequestFactory.currentBuildUnitIds()
-        val serverNow = com.example.domain.Phase16AdsPolicyEngine.serverNowMs(ctrl.tickMs, ctrl.offsetMs)
+        val serverNow = com.example.domain.AdsPolicyEngine.serverNowMs(ctrl.tickMs, ctrl.offsetMs)
         val firstInstallMs = offlinePrefs.getOrInitFirstInstallMs(serverNow)
         val baseSub = org?.subscription?.toDomain() ?: offlinePrefs.getCachedOrgSubscription(orgId)
-        val effectiveSub = com.example.domain.Phase16AdsPolicyEngine.resolveEffectiveSubscription(
+        val effectiveSub = com.example.domain.AdsPolicyEngine.resolveEffectiveSubscription(
             orgSubscription = baseSub,
             isDebugBuild = com.example.BuildConfig.DEBUG,
             debugSimulation = ctrl.debugSim
         )
         val cloudRewarded = member?.toRewardedAdFreeState() ?: com.example.domain.RewardedAdFreeState.EMPTY
         val mergedRewarded = com.example.domain.RewardedLadderEngine.mergeMonotonic(sdk.localRewarded, cloudRewarded)
-        Phase16AdsUiState(
+        AdsUiState(
             orgSubscription = baseSub,
             effectiveSubscription = effectiveSub,
             rewardedState = mergedRewarded,
@@ -511,7 +519,7 @@ class SchoolViewModel(
     }.stateIn(
         scope = viewModelScope,
         started = SharingStarted.WhileSubscribed(5_000),
-        initialValue = Phase16AdsUiState(isOnline = connectivityMonitor.isCurrentlyOnline())
+        initialValue = AdsUiState(isOnline = connectivityMonitor.isCurrentlyOnline())
     )
 
     // In-memory lookups from stable Long IDs back to Firestore doc IDs
@@ -538,20 +546,20 @@ class SchoolViewModel(
     }
 
     private val combinedSyncErrorFlow = combine(
-        combine(academicRepo.syncError, phase4Repo.syncError, timetableRepo.syncError) { a, b, c -> a ?: b ?: c },
-        combine(phase6Repo.syncError, phase7Repo.syncError, phase8Repo.syncError, phase18Repo.syncError, phase19Repo.syncError) { d, e, f, p18, p19 -> d ?: e ?: f ?: p18 ?: p19 },
+        combine(academicRepo.syncError, teachersSetupRepo.syncError, timetableRepo.syncError) { a, b, c -> a ?: b ?: c },
+        combine(leavesSubsRepo.syncError, teacherAttendanceRepo.syncError, studentAttendanceRepo.syncError, phase18Repo.syncError, phase19Repo.syncError) { d, e, f, p18, p19 -> d ?: e ?: f ?: p18 ?: p19 },
         combine(phase9Repo.syncError, phase10Repo.syncError, phase11Repo.syncError, phase12Repo.syncError, phase14Repo.syncError) { p9, p10, p11, p12, p14 -> p9 ?: p10 ?: p11 ?: p12 ?: p14 },
         signatureRepo.syncError
     ) { left, right, p914Err, sigErr -> left ?: right ?: p914Err ?: sigErr }
 
-    private val phase4To6Flow = combine(
-        _phase4Snapshot,
+    private val teachersAndTimetableFlow = combine(
+        _teachersSetupSnapshot,
         _timetableSnapshot,
         _timetableConflicts,
-        _phase6Snapshot,
-        _phase6Conflicts
+        _leavesSubsSnapshot,
+        _leaveSubConflicts
     ) { p4, tt, ttConflicts, p6, p6Conflicts ->
-        Phase4And5Bundle(p4, tt, ttConflicts, p6, p6Conflicts)
+        TeachersAndTimetableBundle(p4, tt, ttConflicts, p6, p6Conflicts)
     }
 
     private val phase12And14Flow = combine(
@@ -560,7 +568,7 @@ class SchoolViewModel(
         _phase18Snapshot,
         _phase19Snapshot,
         _signaturesSnapshot
-    ) { p12, p14, p18, p19, sigs -> Phase12To19Quad(p12, p14, p18, p19, sigs) }
+    ) { p12, p14, p18, p19, sigs -> SalarySessionDiaryGateBundle(p12, p14, p18, p19, sigs) }
 
     private val phase10And11Flow = combine(
         _phase10Snapshot,
@@ -569,29 +577,29 @@ class SchoolViewModel(
         _phase10HindiLabels,
         _firstTimeGuideSkipped
     ) { p10, p11, p1219, hindiLabels, guideSkipped ->
-        Phase10To12Slice(p10, p11, p1219.phase12, p1219.phase14, p1219.phase18, p1219.phase19, p1219.signatures, hindiLabels, guideSkipped)
+        OfficeAndCampusSlice(p10, p11, p1219.phase12, p1219.phase14, p1219.phase18, p1219.phase19, p1219.signatures, hindiLabels, guideSkipped)
     }
 
     private val phase8To10Flow = combine(
-        _phase8Snapshot,
+        _studentAttendanceSnapshot,
         _attendanceConflicts,
         _phase9Snapshot,
         phase10And11Flow
     ) { p8, attConflicts, p9, p1012 ->
-        Phase8To10Bundle(p8, attConflicts, p9, p1012.phase10, p1012.phase11, p1012.phase12, p1012.phase14, p1012.phase18, p1012.phase19, p1012.signatures, p1012.phase10HindiLabels, p1012.firstTimeGuideSkipped)
+        AttendanceAndFeesBundle(p8, attConflicts, p9, p1012.phase10, p1012.phase11, p1012.phase12, p1012.phase14, p1012.phase18, p1012.phase19, p1012.signatures, p1012.phase10HindiLabels, p1012.firstTimeGuideSkipped)
     }
 
     private val phase4To8Flow = combine(
-        phase4To6Flow,
-        _phase7Snapshot,
+        teachersAndTimetableFlow,
+        _teacherAttendanceSnapshot,
         _multiSchoolPendingBundles,
         phase8To10Flow
     ) { p46, p7, pendingBundles, p810 ->
-        Phase7And8Bundle(
+        TeacherAndAttendanceBundle(
             p46 = p46,
-            phase7 = p7,
+            teacherAttendance = p7,
             multiSchoolPendingBundles = pendingBundles,
-            phase8 = p810.phase8,
+            studentAttendance = p810.studentAttendance,
             attendanceConflicts = p810.attendanceConflicts,
             phase9 = p810.phase9,
             phase10 = p810.phase10,
@@ -623,20 +631,20 @@ class SchoolViewModel(
         _auditLogs,
         phase4To8Flow
     ) { members, reqs, invitesAndRoles, logs, p78 ->
-        AdminAndPhase4Bundle(
+        AdminAndOperationsBundle(
             members = members,
             joinRequests = reqs,
             inviteCodes = invitesAndRoles.first,
             savedRoles = invitesAndRoles.second,
             auditLogs = logs,
-            phase4 = p78.p46.phase4,
+            teachersSetup = p78.p46.teachersSetup,
             timetable = p78.p46.timetable,
             timetableConflicts = p78.p46.timetableConflicts,
-            phase6 = p78.p46.phase6,
-            phase6Conflicts = p78.p46.phase6Conflicts,
-            phase7 = p78.phase7,
+            leavesSubs = p78.p46.leavesSubs,
+            leaveSubConflicts = p78.p46.leaveSubConflicts,
+            teacherAttendance = p78.teacherAttendance,
             multiSchoolPendingBundles = p78.multiSchoolPendingBundles,
-            phase8 = p78.phase8,
+            studentAttendance = p78.studentAttendance,
             attendanceConflicts = p78.attendanceConflicts,
             phase9 = p78.phase9,
             phase10 = p78.phase10,
@@ -684,11 +692,11 @@ class SchoolViewModel(
         val termInfos = core.academicSnap.termInfos.map { it.entity }
         val totalPendingCount = core.schoolsSnap.pendingWriteCount +
             core.academicSnap.pendingWriteCount +
-            admin.phase4.pendingWriteCount +
+            admin.teachersSetup.pendingWriteCount +
             admin.timetable.pendingWriteCount +
-            admin.phase6.pendingWriteCount +
-            admin.phase7.pendingWriteCount +
-            admin.phase8.pendingWriteCount +
+            admin.leavesSubs.pendingWriteCount +
+            admin.teacherAttendance.pendingWriteCount +
+            admin.studentAttendance.pendingWriteCount +
             admin.phase9.pendingWriteCount +
             admin.phase10.pendingWriteCount +
             admin.phase11.pendingWriteCount +
@@ -737,26 +745,26 @@ class SchoolViewModel(
             markConflicts = extras.conflicts,
             membershipRevoked = extras.membershipRevoked,
             schoolDocIdByLongId = schoolsRecords.associate { it.stableId to it.docId },
-            teachers = admin.phase4.teachers,
-            periodStructuresBySchool = admin.phase4.periodStructuresBySchool,
-            classAssignments = admin.phase4.classAssignments,
-            subjectRules = admin.phase4.subjectRules,
+            teachers = admin.teachersSetup.teachers,
+            periodStructuresBySchool = admin.teachersSetup.periodStructuresBySchool,
+            classAssignments = admin.teachersSetup.classAssignments,
+            subjectRules = admin.teachersSetup.subjectRules,
             timetableCells = admin.timetable.cells,
             timetableLayoutsBySchool = admin.timetable.layoutsBySchool,
             timetableConflicts = admin.timetableConflicts,
-            teacherLeaves = admin.phase6.leaves,
-            substitutions = admin.phase6.substitutions,
-            undoSnapshots = admin.phase6.undoSnapshots,
-            ownLinkedTeacher = admin.phase6.ownLinkedTeacher ?: admin.phase7.ownLinkedTeacherProfile,
-            phase6Conflicts = admin.phase6Conflicts,
-            ownTeacherScope = admin.phase7.ownTeacherScope,
-            allTeacherScopes = admin.phase7.allTeacherScopes,
-            teacherAttendanceRecords = admin.phase7.teacherAttendanceRecords,
+            teacherLeaves = admin.leavesSubs.leaves,
+            substitutions = admin.leavesSubs.substitutions,
+            undoSnapshots = admin.leavesSubs.undoSnapshots,
+            ownLinkedTeacher = admin.leavesSubs.ownLinkedTeacher ?: admin.teacherAttendance.ownLinkedTeacherProfile,
+            leaveSubConflicts = admin.leaveSubConflicts,
+            ownTeacherScope = admin.teacherAttendance.ownTeacherScope,
+            allTeacherScopes = admin.teacherAttendance.allTeacherScopes,
+            teacherAttendanceRecords = admin.teacherAttendance.teacherAttendanceRecords,
             multiSchoolPendingBundles = admin.multiSchoolPendingBundles,
             schoolRecordsByDocId = schoolsRecords.associateBy { it.docId },
-            schoolCalendars = admin.phase8.schoolCalendars,
-            studentAttendanceSheets = admin.phase8.studentAttendanceSheets,
-            studentAttendanceEditLogs = admin.phase8.attendanceEditLogs,
+            schoolCalendars = admin.studentAttendance.schoolCalendars,
+            studentAttendanceSheets = admin.studentAttendance.studentAttendanceSheets,
+            studentAttendanceEditLogs = admin.studentAttendance.attendanceEditLogs,
             attendanceConflictNotices = admin.attendanceConflicts,
             termInfoManualOverrideByStudentTerm = core.academicSnap.termInfos.associate {
                 (it.entity.studentId to it.entity.termNo) to it.attendanceManualOverride
@@ -887,11 +895,11 @@ class SchoolViewModel(
             currentUserId: String,
             orgRepo: OrgCloudRepository,
             academicRepo: OrgAcademicRepository,
-            phase4Repo: Phase4Repository,
+            teachersSetupRepo: TeachersAndSetupRepository,
             timetableRepo: TimetableRepository,
-            phase6Repo: Phase6Repository,
-            phase7Repo: Phase7Repository,
-            phase8Repo: Phase8Repository,
+            leavesSubsRepo: LeavesAndSubstitutionsRepository,
+            teacherAttendanceRepo: TeacherAttendanceAndScopeRepository,
+            studentAttendanceRepo: StudentAttendanceRepository,
             localRepo: ReportCardRepository,
             connectivityMonitor: NetworkConnectivityMonitor,
             offlinePrefs: OfflinePrefsStore
@@ -903,11 +911,11 @@ class SchoolViewModel(
                     currentUserId = currentUserId,
                     orgRepo = orgRepo,
                     academicRepo = academicRepo,
-                    phase4Repo = phase4Repo,
+                    teachersSetupRepo = teachersSetupRepo,
                     timetableRepo = timetableRepo,
-                    phase6Repo = phase6Repo,
-                    phase7Repo = phase7Repo,
-                    phase8Repo = phase8Repo,
+                    leavesSubsRepo = leavesSubsRepo,
+                    teacherAttendanceRepo = teacherAttendanceRepo,
+                    studentAttendanceRepo = studentAttendanceRepo,
                     localRepo = localRepo,
                     connectivityMonitor = connectivityMonitor,
                     offlinePrefs = offlinePrefs
@@ -917,89 +925,89 @@ class SchoolViewModel(
     }
 }
 
-private data class Phase4And5Bundle(
-    val phase4: CloudPhase4Snapshot,
+private data class TeachersAndTimetableBundle(
+    val teachersSetup: CloudTeachersSetupSnapshot,
     val timetable: CloudTimetableSnapshot,
     val timetableConflicts: List<TimetableConflictNotice>,
-    val phase6: CloudPhase6Snapshot,
-    val phase6Conflicts: List<Phase6ConflictNotice>
+    val leavesSubs: CloudLeavesSubsSnapshot,
+    val leaveSubConflicts: List<LeaveSubConflictNotice>
 )
 
-private data class Phase12To19Quad(
-    val phase12: CloudPhase12Snapshot,
-    val phase14: CloudPhase14Snapshot,
-    val phase18: CloudPhase18Snapshot,
-    val phase19: CloudPhase19Snapshot,
+private data class SalarySessionDiaryGateBundle(
+    val phase12: CloudSalarySnapshot,
+    val phase14: CloudSessionBackupSnapshot,
+    val phase18: CloudDiaryBirthdaysSnapshot,
+    val phase19: CloudRemarksPtmGateSnapshot,
     val signatures: CloudSignaturesSnapshot
 )
 
-private data class Phase10To12Slice(
-    val phase10: CloudPhase10Snapshot,
-    val phase11: CloudPhase11Snapshot,
-    val phase12: CloudPhase12Snapshot,
-    val phase14: CloudPhase14Snapshot,
-    val phase18: CloudPhase18Snapshot,
-    val phase19: CloudPhase19Snapshot,
+private data class OfficeAndCampusSlice(
+    val phase10: CloudCertificatesCashBookEnquirySnapshot,
+    val phase11: CloudExamsStockTransportSnapshot,
+    val phase12: CloudSalarySnapshot,
+    val phase14: CloudSessionBackupSnapshot,
+    val phase18: CloudDiaryBirthdaysSnapshot,
+    val phase19: CloudRemarksPtmGateSnapshot,
     val signatures: CloudSignaturesSnapshot,
     val phase10HindiLabels: Boolean,
     val firstTimeGuideSkipped: Boolean
 )
 
-private data class Phase8To10Bundle(
-    val phase8: CloudPhase8Snapshot,
+private data class AttendanceAndFeesBundle(
+    val studentAttendance: CloudStudentAttendanceSnapshot,
     val attendanceConflicts: List<AttendanceConflictNotice>,
-    val phase9: CloudPhase9Snapshot,
-    val phase10: CloudPhase10Snapshot,
-    val phase11: CloudPhase11Snapshot,
-    val phase12: CloudPhase12Snapshot,
-    val phase14: CloudPhase14Snapshot,
-    val phase18: CloudPhase18Snapshot,
-    val phase19: CloudPhase19Snapshot,
+    val phase9: CloudFeesSnapshot,
+    val phase10: CloudCertificatesCashBookEnquirySnapshot,
+    val phase11: CloudExamsStockTransportSnapshot,
+    val phase12: CloudSalarySnapshot,
+    val phase14: CloudSessionBackupSnapshot,
+    val phase18: CloudDiaryBirthdaysSnapshot,
+    val phase19: CloudRemarksPtmGateSnapshot,
     val signatures: CloudSignaturesSnapshot,
     val phase10HindiLabels: Boolean,
     val firstTimeGuideSkipped: Boolean
 )
 
-private data class Phase7And8Bundle(
-    val p46: Phase4And5Bundle,
-    val phase7: CloudPhase7Snapshot,
+private data class TeacherAndAttendanceBundle(
+    val p46: TeachersAndTimetableBundle,
+    val teacherAttendance: CloudTeacherAttendanceSnapshot,
     val multiSchoolPendingBundles: List<SchoolAcademicBundleForPending>,
-    val phase8: CloudPhase8Snapshot,
+    val studentAttendance: CloudStudentAttendanceSnapshot,
     val attendanceConflicts: List<AttendanceConflictNotice>,
-    val phase9: CloudPhase9Snapshot,
-    val phase10: CloudPhase10Snapshot,
-    val phase11: CloudPhase11Snapshot,
-    val phase12: CloudPhase12Snapshot,
-    val phase14: CloudPhase14Snapshot,
-    val phase18: CloudPhase18Snapshot,
-    val phase19: CloudPhase19Snapshot,
+    val phase9: CloudFeesSnapshot,
+    val phase10: CloudCertificatesCashBookEnquirySnapshot,
+    val phase11: CloudExamsStockTransportSnapshot,
+    val phase12: CloudSalarySnapshot,
+    val phase14: CloudSessionBackupSnapshot,
+    val phase18: CloudDiaryBirthdaysSnapshot,
+    val phase19: CloudRemarksPtmGateSnapshot,
     val signatures: CloudSignaturesSnapshot,
     val phase10HindiLabels: Boolean,
     val firstTimeGuideSkipped: Boolean
 )
 
-private data class AdminAndPhase4Bundle(
+private data class AdminAndOperationsBundle(
     val members: List<CloudMember>,
     val joinRequests: List<CloudJoinRequest>,
     val inviteCodes: List<CloudInviteCode>,
     val savedRoles: List<CloudSavedRole>,
     val auditLogs: List<CloudAuditLog>,
-    val phase4: CloudPhase4Snapshot,
+    val teachersSetup: CloudTeachersSetupSnapshot,
     val timetable: CloudTimetableSnapshot,
     val timetableConflicts: List<TimetableConflictNotice>,
-    val phase6: CloudPhase6Snapshot,
-    val phase6Conflicts: List<Phase6ConflictNotice>,
-    val phase7: CloudPhase7Snapshot,
+    val leavesSubs: CloudLeavesSubsSnapshot,
+    val leaveSubConflicts: List<LeaveSubConflictNotice>,
+    val teacherAttendance: CloudTeacherAttendanceSnapshot,
     val multiSchoolPendingBundles: List<SchoolAcademicBundleForPending>,
-    val phase8: CloudPhase8Snapshot,
+    val studentAttendance: CloudStudentAttendanceSnapshot,
     val attendanceConflicts: List<AttendanceConflictNotice>,
-    val phase9: CloudPhase9Snapshot,
-    val phase10: CloudPhase10Snapshot,
-    val phase11: CloudPhase11Snapshot,
-    val phase12: CloudPhase12Snapshot,
-    val phase14: CloudPhase14Snapshot,
-    val phase18: CloudPhase18Snapshot,
-    val phase19: CloudPhase19Snapshot,
+    val phase9: CloudFeesSnapshot,
+    val phase10: CloudCertificatesCashBookEnquirySnapshot,
+    val phase11: CloudExamsStockTransportSnapshot,
+    val phase12: CloudSalarySnapshot,
+    val phase14: CloudSessionBackupSnapshot,
+    val phase18: CloudDiaryBirthdaysSnapshot,
+    val phase19: CloudRemarksPtmGateSnapshot,
     val signatures: CloudSignaturesSnapshot,
     val phase10HindiLabels: Boolean,
     val firstTimeGuideSkipped: Boolean
@@ -1022,7 +1030,7 @@ private data class SyncExtrasBundle(
     val deletedUserUids: Set<String>
 )
 
-private data class Phase16ControlSnapshot(
+private data class AdsControlSnapshot(
     val remoteCfg: com.example.domain.RemoteAdsConfig,
     val offsetMs: Long,
     val tickMs: Long,
@@ -1030,7 +1038,7 @@ private data class Phase16ControlSnapshot(
     val debugBypass: Boolean
 )
 
-private data class Phase16SdkSnapshot(
+private data class AdsSdkSnapshot(
     val canReq: Boolean,
     val privacyReq: Boolean,
     val rewardedLoading: Boolean,

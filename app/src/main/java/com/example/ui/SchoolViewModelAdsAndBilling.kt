@@ -12,7 +12,7 @@ fun SchoolViewModel.setDebugSubscriptionSimulation(sim: com.example.domain.Debug
     offlinePrefs.setDebugSubscriptionSimulation(sim)
     _debugSubSimulation.value = sim
     if (sim == com.example.domain.DebugSubscriptionSimulation.FORCE_ACTIVE) {
-        com.example.ads.Phase16AdMobController.clearPreloadedAds()
+        com.example.ads.AdMobController.clearPreloadedAds()
     }
 }
 
@@ -26,7 +26,7 @@ fun SchoolViewModel.preloadPdfCloseInterstitialIfEligible() {
     val snap = adsUiState.value
     val eligible = snap.pdfCloseInterstitialEligibility(pdfWasFinishedSuccessfully = true).allowed
     if (eligible) {
-        com.example.ads.Phase16AdMobController.preloadInterstitialIfEligible(
+        com.example.ads.AdMobController.preloadInterstitialIfEligible(
             context = appContext,
             eligible = true,
             unitIds = snap.unitIds
@@ -53,10 +53,10 @@ fun SchoolViewModel.onTaskFinishedReturnFromList(activity: android.app.Activity?
 }
 
 private fun SchoolViewModel.showCappedInterstitialOrPreload(activity: android.app.Activity?) {
-    val shown = com.example.ads.Phase16AdMobController.showPreloadedInterstitialIfReady(
+    val shown = com.example.ads.AdMobController.showPreloadedInterstitialIfReady(
         activity = activity,
         onShown = {
-            val nowServer = com.example.domain.Phase16AdsPolicyEngine.serverNowMs(
+            val nowServer = com.example.domain.AdsPolicyEngine.serverNowMs(
                 System.currentTimeMillis(),
                 _serverClockOffsetMs.value
             )
@@ -89,7 +89,7 @@ fun SchoolViewModel.watchRewardedAdForAdFreeTime(activity: android.app.Activity?
             orgRepo.requestRewardedAdSsvNonce(orgId)
         } else null
 
-        com.example.ads.Phase16AdMobController.showRewardedAd(
+        com.example.ads.AdMobController.showRewardedAd(
             activity = activity,
             isOnline = snap.isOnline,
             unitIds = snap.unitIds,
@@ -101,13 +101,13 @@ fun SchoolViewModel.watchRewardedAdForAdFreeTime(activity: android.app.Activity?
                         offlinePrefs.setLastKnownServerOffsetMs(refreshedOffset)
                         _serverClockOffsetMs.value = refreshedOffset
                     }
-                    val serverNow = com.example.domain.Phase16AdsPolicyEngine.serverNowMs(
+                    val serverNow = com.example.domain.AdsPolicyEngine.serverNowMs(
                         System.currentTimeMillis(),
                         _serverClockOffsetMs.value
                     )
                     if (adsUiState.value.remoteConfig.requireServerVerifiedRewards && !ssvNonce.isNullOrBlank()) {
                         // Server SSV callback writes the authoritative reward directly to member doc
-                        com.example.ads.Phase16AdMobController.clearPreloadedAds()
+                        com.example.ads.AdMobController.clearPreloadedAds()
                         emitMessage(
                             if (isHindi) "धन्यवाद! विज्ञापन-रहित समय सर्वर से सत्यापित होकर कुछ ही सेकंड में चालू हो जाएगा।"
                             else "Thank you! Your ad-free time is being verified by the server and will activate in a moment."
@@ -123,7 +123,7 @@ fun SchoolViewModel.watchRewardedAdForAdFreeTime(activity: android.app.Activity?
                         _localRewardedState.value = nextState
                         offlinePrefs.saveCachedRewardedAdFreeState(currentUserId, orgId, nextState)
                         _adsClockTickMs.value = System.currentTimeMillis()
-                        com.example.ads.Phase16AdMobController.clearPreloadedAds()
+                        com.example.ads.AdMobController.clearPreloadedAds()
                         val writeRes = orgRepo.recordMemberRewardedAdCompletion(
                             orgId = orgId,
                             uid = currentUserId,
@@ -172,11 +172,11 @@ fun SchoolViewModel.dismissLapsedSubscriptionNotice() {
     _dismissedLapsedNoticeMarkerMs.value = marker
 }
 
-private fun SchoolViewModel.ensurePlayBillingManager(): com.example.billing.Phase16PlayBillingManager {
+private fun SchoolViewModel.ensurePlayBillingManager(): com.example.billing.PlayBillingManager {
     playBillingManager?.let { return it }
-    val mgr = com.example.billing.Phase16PlayBillingManager(
+    val mgr = com.example.billing.PlayBillingManager(
         context = appContext,
-        callbacks = object : com.example.billing.Phase16PlayBillingCallbacks {
+        callbacks = object : com.example.billing.PlayBillingCallbacks {
             override fun onConnectionStateChanged(connected: Boolean, billingAvailable: Boolean) {
                 _billingUiState.value = _billingUiState.value.copy(
                     isConnected = connected,
@@ -400,7 +400,7 @@ private fun SchoolViewModel.verifyPurchaseTokenWithServer(
             offlinePrefs.removePendingPurchaseVerification(orgId, purchaseToken)
             offlinePrefs.setCachedOrgSubscription(orgId, verifiedSub)
             if (verifiedSub.suppressesAllAds) {
-                com.example.ads.Phase16AdMobController.clearPreloadedAds()
+                com.example.ads.AdMobController.clearPreloadedAds()
             }
             playBillingManager?.acknowledgePurchaseIfNeeded(purchaseToken)
             _billingUiState.value = _billingUiState.value.copy(

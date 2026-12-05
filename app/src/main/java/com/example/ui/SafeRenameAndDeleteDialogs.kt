@@ -45,7 +45,7 @@ import com.example.domain.CurrentSessionPropagationPlan
 import com.example.domain.EntityLinkedRecordsSummary
 import com.example.domain.NameAliasResolver
 import com.example.domain.NameAliasSet
-import com.example.domain.Phase6DateUtils
+import com.example.domain.LeaveSubDateUtils
 import com.example.domain.RenameAliasRecord
 import com.example.domain.RenameTargetType
 import com.example.ui.designsystem.GlassButton
@@ -655,7 +655,7 @@ fun PropagationOfferAndRunDialog(
                 GlassButton(
                     text = if (backupRequestedNote) "Backup Exported (Export Again)" else "Export Backup ZIP Before Starting",
                     onClick = {
-                        val safeDate = Phase6DateUtils.todayIso().replace("-", "")
+                        val safeDate = LeaveSubDateUtils.todayIso().replace("-", "")
                         backupLauncher.launch("school_backup_before_rename_$safeDate.zip")
                     },
                     variant = GlassButtonVariant.Secondary,

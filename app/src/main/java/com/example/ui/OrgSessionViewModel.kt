@@ -22,11 +22,11 @@ import com.example.util.handleFirestoreError
 import com.google.firebase.firestore.FirebaseFirestoreException
 import com.example.BuildConfig
 import com.example.ads.AdMobRequestFactory
-import com.example.ads.Phase16AdMobController
+import com.example.ads.AdMobController
 import com.example.domain.DebugSubscriptionSimulation
 import com.example.domain.OrgSubscription
 import com.example.domain.OrgSubscriptionStatus
-import com.example.domain.Phase16AdsPolicyEngine
+import com.example.domain.AdsPolicyEngine
 import com.example.domain.RemoteAdsConfig
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.Dispatchers
@@ -106,15 +106,15 @@ class OrgSessionViewModel(
     private val _serverOffsetMs = MutableStateFlow(offlinePrefs.getLastKnownServerOffsetMs())
     private val _adsClockTick = MutableStateFlow(System.currentTimeMillis())
 
-    val adsUiState: StateFlow<Phase16AdsUiState> = combine(
+    val adsUiState: StateFlow<AdsUiState> = combine(
         _state,
         _remoteAdsConfig,
         _serverOffsetMs,
         _adsClockTick,
-        Phase16AdMobController.canRequestAds
+        AdMobController.canRequestAds
     ) { ui, remoteCfg, offsetMs, phoneNowMs, canReqAds ->
         val unitIds = AdMobRequestFactory.currentBuildUnitIds()
-        val serverNow = Phase16AdsPolicyEngine.serverNowMs(phoneNowMs, offsetMs)
+        val serverNow = AdsPolicyEngine.serverNowMs(phoneNowMs, offsetMs)
         val firstInstallMs = offlinePrefs.getOrInitFirstInstallMs(serverNow)
         val membershipOrgIds = ui.userAccount?.memberships?.map { it.orgId }.orEmpty()
         val cachedPaid = offlinePrefs.hasAnyCachedAdFreeSubscription(membershipOrgIds)
@@ -125,12 +125,12 @@ class OrgSessionViewModel(
         }
         val debugSim = if (BuildConfig.DEBUG) offlinePrefs.getDebugSubscriptionSimulation() else DebugSubscriptionSimulation.FOLLOW_SERVER
         val debugBypass = if (BuildConfig.DEBUG) offlinePrefs.getDebugBypassInstallGrace() else false
-        val effectiveSub = Phase16AdsPolicyEngine.resolveEffectiveSubscription(
+        val effectiveSub = AdsPolicyEngine.resolveEffectiveSubscription(
             orgSubscription = baseSub,
             isDebugBuild = BuildConfig.DEBUG,
             debugSimulation = debugSim
         )
-        Phase16AdsUiState(
+        AdsUiState(
             orgSubscription = baseSub,
             effectiveSubscription = effectiveSub,
             rewardedState = offlinePrefs.loadLatestRewardedAdFreeStateForUser(currentUserId),
@@ -141,15 +141,15 @@ class OrgSessionViewModel(
             firstInstallServerMs = firstInstallMs,
             serverNowMs = serverNow,
             canRequestAdsFromConsent = canReqAds,
-            isPrivacyOptionsRequired = Phase16AdMobController.isPrivacyOptionsRequired.value,
-            isRewardedLoading = Phase16AdMobController.isRewardedLoading.value,
+            isPrivacyOptionsRequired = AdMobController.isPrivacyOptionsRequired.value,
+            isRewardedLoading = AdMobController.isRewardedLoading.value,
             debugSimulation = debugSim,
             debugBypassInstallGrace = debugBypass
         )
     }.stateIn(
         scope = viewModelScope,
         started = SharingStarted.WhileSubscribed(5_000),
-        initialValue = Phase16AdsUiState(isOnline = connectivityMonitor.isCurrentlyOnline())
+        initialValue = AdsUiState(isOnline = connectivityMonitor.isCurrentlyOnline())
     )
 
     init {
@@ -157,10 +157,10 @@ class OrgSessionViewModel(
         observeUserAccount()
         bootstrapAndSyncAccount()
         inspectLocalPhoneData()
-        observePhase16AdsSupport()
+        observeAdsSupport()
     }
 
-    private fun observePhase16AdsSupport() {
+    private fun observeAdsSupport() {
         viewModelScope.launch {
             orgRepo.observeRemoteAdsConfig().collect { cfg ->
                 _remoteAdsConfig.value = cfg

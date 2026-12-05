@@ -12,7 +12,7 @@ import com.example.data.SchoolEntity
 import com.example.data.StudentEntity
 import com.example.domain.DayCalendarStatus
 import com.example.domain.LowAttendanceStudentRow
-import com.example.domain.Phase6DateUtils
+import com.example.domain.LeaveSubDateUtils
 import com.example.domain.SchoolCalendarConfig
 import com.example.domain.SchoolCalendarEngine
 import com.example.domain.StudentAttendanceEntry
@@ -497,7 +497,7 @@ object StudentAttendancePdfGenerator {
                 canvas.drawRect(cx, y, cx + dayW, y + headerH, holidayHeaderPaint)
             }
             val dayNum = (dIdx + 1).toString()
-            val dowShort = Phase6DateUtils.dayOfWeekForDate(dateIso)?.shortLabel?.take(1) ?: ""
+            val dowShort = LeaveSubDateUtils.dayOfWeekForDate(dateIso)?.shortLabel?.take(1) ?: ""
             drawText(canvas, dayNum, cx + dayW / 2f, y + 10.5f, 6.4f, true, Color.WHITE, Paint.Align.CENTER)
             drawText(canvas, dowShort, cx + dayW / 2f, y + 19.5f, 5.6f, false, Color.parseColor("#E2E8F0"), Paint.Align.CENTER)
             cx += dayW

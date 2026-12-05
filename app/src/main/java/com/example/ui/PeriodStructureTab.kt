@@ -55,8 +55,8 @@ import androidx.compose.ui.unit.dp
 import com.example.domain.DayOfWeekCode
 import com.example.domain.PeriodSlot
 import com.example.domain.PeriodValidationResult
-import com.example.domain.Phase4Validator
 import com.example.domain.SlotType
+import com.example.domain.TeacherSetupValidator
 import com.example.ui.designsystem.AdaptiveActionItem
 import com.example.ui.designsystem.AdaptiveActionRow
 import com.example.ui.designsystem.AdaptiveLayoutRules
@@ -115,7 +115,7 @@ fun PeriodStructureTab(
     var editingSlotPair by remember { mutableStateOf<Pair<Int?, PeriodSlot>?>(null) }
     var showCopyDayDialog by remember { mutableStateOf(false) }
 
-    val validation = remember(draft) { Phase4Validator.validatePeriodStructure(draft) }
+    val validation = remember(draft) { TeacherSetupValidator.validatePeriodStructure(draft) }
     val daySlots = draft.slotsFor(selectedDay)
 
     Column(modifier = modifier.fillMaxSize()) {
@@ -150,7 +150,7 @@ fun PeriodStructureTab(
                         if (canEdit) {
                             IconButton(
                                 onClick = {
-                                    draft = Phase4Validator.buildDefaultPeriodStructure(activeSchoolDocId)
+                                    draft = TeacherSetupValidator.buildDefaultPeriodStructure(activeSchoolDocId)
                                     hasLocalEdits = true
                                 },
                                 modifier = Modifier
@@ -191,7 +191,7 @@ fun PeriodStructureTab(
                                     }
                                     val newSlotsMap = draft.slotsByDay.toMutableMap()
                                     if (!isWorking && newSlotsMap[day].isNullOrEmpty()) {
-                                        val template = Phase4Validator.buildDefaultDaySlots(
+                                        val template = TeacherSetupValidator.buildDefaultDaySlots(
                                             periodCount = if (day == DayOfWeekCode.SAT) 5 else 8,
                                             includeLunch = day != DayOfWeekCode.SAT
                                         ).mapIndexed { i, s -> s.copy(id = "${day.wireValue}_slot_${i + 1}") }
@@ -402,7 +402,7 @@ fun PeriodStructureTab(
             sourceDay = selectedDay,
             workingDays = draft.workingDays,
             onConfirm = { targets ->
-                draft = Phase4Validator.copyDaySlots(draft, selectedDay, targets)
+                draft = TeacherSetupValidator.copyDaySlots(draft, selectedDay, targets)
                 hasLocalEdits = true
                 showCopyDayDialog = false
             },
@@ -572,14 +572,14 @@ private fun PeriodSlotEditDialog(
     var startText by remember(initialSlot) { mutableStateOf(initialSlot.startTimeFormatted) }
     var endText by remember(initialSlot) { mutableStateOf(initialSlot.endTimeFormatted) }
 
-    val parsedStart = Phase4Validator.parseTimeToMinutes(startText)
-    val parsedEnd = Phase4Validator.parseTimeToMinutes(endText)
+    val parsedStart = TeacherSetupValidator.parseTimeToMinutes(startText)
+    val parsedEnd = TeacherSetupValidator.parseTimeToMinutes(endText)
 
     val liveError = remember(parsedStart, parsedEnd, slotType, label, existingOtherSlots) {
         when {
             parsedStart == null -> "Start time must be in 24-hour HH:mm format (e.g. 08:15)."
             parsedEnd == null -> "End time must be in 24-hour HH:mm format (e.g. 08:55)."
-            parsedEnd <= parsedStart -> "End time (${Phase4Validator.formatMinutes(parsedEnd)}) must be after start time (${Phase4Validator.formatMinutes(parsedStart)})."
+            parsedEnd <= parsedStart -> "End time (${TeacherSetupValidator.formatMinutes(parsedEnd)}) must be after start time (${TeacherSetupValidator.formatMinutes(parsedStart)})."
             else -> {
                 val candidate = initialSlot.copy(
                     type = slotType,
@@ -679,7 +679,7 @@ private fun PeriodSlotEditDialog(
                         selected = parsedEnd == (parsedStart + mins).coerceAtMost(1440),
                         onClick = {
                             val newEnd = (parsedStart + mins).coerceAtMost(1440)
-                            endText = Phase4Validator.formatMinutes(newEnd)
+                            endText = TeacherSetupValidator.formatMinutes(newEnd)
                         }
                     )
                 }

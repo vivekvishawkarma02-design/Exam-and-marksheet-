@@ -3,7 +3,7 @@ package com.example.data.cloud
 import android.content.Context
 import com.example.domain.AuthMethod
 import com.example.domain.LocalPendingMarkEdit
-import com.example.domain.LocalPendingPhase6Edit
+import com.example.domain.LocalPendingLeaveSubEdit
 import com.example.domain.LocalPendingTimetableEdit
 import org.json.JSONArray
 import org.json.JSONObject
@@ -122,30 +122,30 @@ class OfflinePrefsStore(context: Context) {
         saveAllPendingTimetableEdits(uid, others)
     }
 
-    fun loadPendingPhase6Edits(uid: String, orgId: String): List<LocalPendingPhase6Edit> =
-        loadAllPendingPhase6Edits(uid).filter { it.first == orgId }.map { it.second }
+    fun loadPendingLeaveSubEdits(uid: String, orgId: String): List<LocalPendingLeaveSubEdit> =
+        loadAllPendingLeaveSubEdits(uid).filter { it.first == orgId }.map { it.second }
 
-    fun upsertPendingPhase6Edit(uid: String, orgId: String, edit: LocalPendingPhase6Edit) {
-        val all = loadAllPendingPhase6Edits(uid)
+    fun upsertPendingLeaveSubEdit(uid: String, orgId: String, edit: LocalPendingLeaveSubEdit) {
+        val all = loadAllPendingLeaveSubEdits(uid)
             .filterNot { it.first == orgId && it.second.kind == edit.kind && it.second.docId == edit.docId }
             .toMutableList()
         all.add(orgId to edit)
         val bounded = if (all.size > 400) all.takeLast(400) else all
-        saveAllPendingPhase6Edits(uid, bounded)
+        saveAllPendingLeaveSubEdits(uid, bounded)
     }
 
-    fun replacePendingPhase6EditsForOrg(
+    fun replacePendingLeaveSubEditsForOrg(
         uid: String,
         orgId: String,
-        remainingForOrg: List<LocalPendingPhase6Edit>
+        remainingForOrg: List<LocalPendingLeaveSubEdit>
     ) {
-        val others = loadAllPendingPhase6Edits(uid).filterNot { it.first == orgId }
-        saveAllPendingPhase6Edits(uid, others + remainingForOrg.map { orgId to it })
+        val others = loadAllPendingLeaveSubEdits(uid).filterNot { it.first == orgId }
+        saveAllPendingLeaveSubEdits(uid, others + remainingForOrg.map { orgId to it })
     }
 
-    fun clearPendingPhase6EditsForOrg(uid: String, orgId: String) {
-        val others = loadAllPendingPhase6Edits(uid).filterNot { it.first == orgId }
-        saveAllPendingPhase6Edits(uid, others)
+    fun clearPendingLeaveSubEditsForOrg(uid: String, orgId: String) {
+        val others = loadAllPendingLeaveSubEdits(uid).filterNot { it.first == orgId }
+        saveAllPendingLeaveSubEdits(uid, others)
     }
 
     fun getOrCreateDeviceNodeCode(uid: String): String {
@@ -284,7 +284,7 @@ class OfflinePrefsStore(context: Context) {
                         com.example.domain.PendingPurchaseVerification(
                             orgId = orgId,
                             purchaseToken = token,
-                            productId = obj.optString("productId", com.example.domain.Phase16BillingConstants.SUBSCRIPTION_PRODUCT_ID),
+                            productId = obj.optString("productId", com.example.domain.BillingConstants.SUBSCRIPTION_PRODUCT_ID),
                             basePlanId = obj.optString("basePlanId", ""),
                             queuedAtMs = obj.optLong("queuedAtMs", 0L)
                         )
@@ -500,8 +500,8 @@ class OfflinePrefsStore(context: Context) {
         prefs.edit().putString(keyPendingTimetable(uid), arr.toString()).apply()
     }
 
-    private fun loadAllPendingPhase6Edits(uid: String): List<Pair<String, LocalPendingPhase6Edit>> {
-        val raw = prefs.getString(keyPendingPhase6(uid), null) ?: return emptyList()
+    private fun loadAllPendingLeaveSubEdits(uid: String): List<Pair<String, LocalPendingLeaveSubEdit>> {
+        val raw = prefs.getString(keyPendingLeaveSubs(uid), null) ?: return emptyList()
         return try {
             val arr = JSONArray(raw)
             buildList {
@@ -511,7 +511,7 @@ class OfflinePrefsStore(context: Context) {
                     val orgId = obj.optString("orgId")
                     if (docId.isBlank() || orgId.isBlank()) continue
                     add(
-                        orgId to LocalPendingPhase6Edit(
+                        orgId to LocalPendingLeaveSubEdit(
                             kind = obj.optString("kind", "LEAVE"),
                             docId = docId,
                             targetSummary = obj.optString("targetSummary"),
@@ -527,7 +527,7 @@ class OfflinePrefsStore(context: Context) {
         }
     }
 
-    private fun saveAllPendingPhase6Edits(uid: String, list: List<Pair<String, LocalPendingPhase6Edit>>) {
+    private fun saveAllPendingLeaveSubEdits(uid: String, list: List<Pair<String, LocalPendingLeaveSubEdit>>) {
         val arr = JSONArray()
         list.forEach { (orgId, e) ->
             arr.put(
@@ -542,14 +542,14 @@ class OfflinePrefsStore(context: Context) {
                 }
             )
         }
-        prefs.edit().putString(keyPendingPhase6(uid), arr.toString()).apply()
+        prefs.edit().putString(keyPendingLeaveSubs(uid), arr.toString()).apply()
     }
 
     private fun keyLastOrg(uid: String) = "last_org_$uid"
     private fun keyAuthMethod(uid: String) = "auth_method_$uid"
     private fun keyPendingMarks(uid: String) = "pending_marks_$uid"
     private fun keyPendingTimetable(uid: String) = "pending_timetable_$uid"
-    private fun keyPendingPhase6(uid: String) = "pending_phase6_$uid"
+    private fun keyPendingLeaveSubs(uid: String) = "pending_phase6_$uid"
     private fun keyReceiptSeq(orgId: String, schoolId: String, session: String, node: String) =
         "rcp_seq_${orgId}_${schoolId}_${session}_$node"
     private fun keyFirstTimeGuideSkipped(uid: String, orgId: String) =

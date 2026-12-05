@@ -13,7 +13,7 @@ internal fun NavGraphBuilder.addWorkspaceFinanceAndSettingsRoutes(
     viewModel: SchoolViewModel,
     navState: WorkspaceNavState,
     uiStateState: State<SchoolUiState>,
-    workspaceAdsUiStateState: State<Phase16AdsUiState>,
+    workspaceAdsUiStateState: State<AdsUiState>,
     workspaceBillingStateState: State<PlayBillingUiSnapshot>,
     workspaceActivity: Activity?,
     localMigrationSummary: LocalMigrationSummary,
@@ -133,7 +133,7 @@ internal fun NavGraphBuilder.addWorkspaceFinanceAndSettingsRoutes(
         val uiState = uiStateState.value
         val workspaceAdsUiState = workspaceAdsUiStateState.value
         val workspaceBillingState = workspaceBillingStateState.value
-        Phase16SchoolSubscriptionScreen(
+        SchoolSubscriptionScreen(
             orgName = uiState.activeOrg?.name.orEmpty(),
             isOwner = uiState.isOwner,
             isHindi = uiState.phase10HindiLabels,
@@ -146,7 +146,7 @@ internal fun NavGraphBuilder.addWorkspaceFinanceAndSettingsRoutes(
             },
             onRestorePurchase = viewModel::restoreOwnerPurchases,
             onOpenPrivacyAndTerms = { onOpenLegalDoc(LegalDocType.PRIVACY_POLICY) },
-            onToggleLanguage = viewModel::togglePhase10HindiLabels,
+            onToggleLanguage = viewModel::toggleHindiLabels,
             onBack = { navController.popBackStack() }
         )
     }
@@ -192,7 +192,7 @@ internal fun NavGraphBuilder.addWorkspaceFinanceAndSettingsRoutes(
     composable(AppRoutes.ROUTE_FEE_MANAGEMENT) {
         val uiState = uiStateState.value
         if (uiState.canViewFees) {
-            Phase9FeeManagementScreen(
+            FeeManagementScreen(
                 viewModel = viewModel,
                 initialTab = navState.feeJumpInitialTab,
                 preselectedStudent = navState.feeJumpPreselectedStudent,
@@ -257,7 +257,7 @@ internal fun NavGraphBuilder.addWorkspaceFinanceAndSettingsRoutes(
     composable(AppRoutes.ROUTE_CERTIFICATES) {
         val uiState = uiStateState.value
         if (uiState.canViewCertificates) {
-            Phase10CertificatesScreen(
+            CertificatesScreen(
                 uiState = uiState,
                 viewModel = viewModel,
                 initialStudentId = navState.certificateJumpStudentId,
@@ -274,7 +274,7 @@ internal fun NavGraphBuilder.addWorkspaceFinanceAndSettingsRoutes(
     composable(AppRoutes.ROUTE_CASH_BOOK) {
         val uiState = uiStateState.value
         if (uiState.canViewCashBook) {
-            Phase10CashBookScreen(
+            CashBookScreen(
                 uiState = uiState,
                 viewModel = viewModel,
                 initialTabIndex = navState.cashBookJumpTab,
@@ -295,7 +295,7 @@ internal fun NavGraphBuilder.addWorkspaceFinanceAndSettingsRoutes(
     composable(AppRoutes.ROUTE_ENQUIRY) {
         val uiState = uiStateState.value
         if (uiState.canViewEnquiry) {
-            Phase10EnquiryScreen(
+            EnquiryScreen(
                 uiState = uiState,
                 viewModel = viewModel,
                 initialOpenSettingsDialog = navState.enquiryOpenSettingsJump,
@@ -316,7 +316,7 @@ internal fun NavGraphBuilder.addWorkspaceFinanceAndSettingsRoutes(
     composable(AppRoutes.ROUTE_STOCK) {
         val uiState = uiStateState.value
         if (uiState.canViewStock) {
-            Phase11StockScreen(
+            StockScreen(
                 uiState = uiState,
                 viewModel = viewModel,
                 onBack = { navController.popBackStack() }
@@ -331,7 +331,7 @@ internal fun NavGraphBuilder.addWorkspaceFinanceAndSettingsRoutes(
     composable(AppRoutes.ROUTE_TRANSPORT) {
         val uiState = uiStateState.value
         if (uiState.canViewTransport) {
-            Phase11TransportScreen(
+            TransportScreen(
                 uiState = uiState,
                 viewModel = viewModel,
                 initialTab = navState.transportJumpTab,
@@ -364,7 +364,7 @@ internal fun NavGraphBuilder.addWorkspaceFinanceAndSettingsRoutes(
     composable(AppRoutes.ROUTE_SALARY) {
         val uiState = uiStateState.value
         if (uiState.canViewSalary) {
-            Phase12SalaryScreen(
+            SalaryScreen(
                 uiState = uiState,
                 viewModel = viewModel,
                 initialTabIndex = navState.salaryJumpTab,
@@ -381,7 +381,7 @@ internal fun NavGraphBuilder.addWorkspaceFinanceAndSettingsRoutes(
     composable(AppRoutes.ROUTE_SESSION_PROMOTION) {
         val uiState = uiStateState.value
         if (uiState.canViewSessionPromotion) {
-            Phase14SessionPromotionScreen(
+            SessionPromotionScreen(
                 uiState = uiState,
                 viewModel = viewModel,
                 initialTabIndex = navState.promotionJumpTab,
@@ -398,7 +398,7 @@ internal fun NavGraphBuilder.addWorkspaceFinanceAndSettingsRoutes(
     composable(AppRoutes.ROUTE_BULK_IMPORT) {
         val uiState = uiStateState.value
         if (uiState.canUseBulkStudentImport) {
-            Phase14BulkImportScreen(
+            BulkStudentImportScreen(
                 uiState = uiState,
                 viewModel = viewModel,
                 onBack = { navController.popBackStack() }
@@ -413,7 +413,7 @@ internal fun NavGraphBuilder.addWorkspaceFinanceAndSettingsRoutes(
     composable(AppRoutes.ROUTE_BACKUP_EXPORT) {
         val uiState = uiStateState.value
         if (uiState.canUseBackupExport) {
-            Phase14BackupExportScreen(
+            BackupExportScreen(
                 uiState = uiState,
                 viewModel = viewModel,
                 onBack = { navController.popBackStack() }
@@ -428,7 +428,7 @@ internal fun NavGraphBuilder.addWorkspaceFinanceAndSettingsRoutes(
     composable(AppRoutes.ROUTE_GATE_PASS) {
         val uiState = uiStateState.value
         if (uiState.canViewGateModule) {
-            Phase19GateAndVisitorScreen(
+            GateAndVisitorScreen(
                 viewModel = viewModel,
                 onBack = { navController.popBackStack() }
             )

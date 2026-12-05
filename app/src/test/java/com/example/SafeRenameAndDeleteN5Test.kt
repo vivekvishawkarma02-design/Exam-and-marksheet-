@@ -36,7 +36,7 @@ import com.example.domain.MarkComponent
 import com.example.domain.NameAliasResolver
 import com.example.domain.NameAliasSet
 import com.example.domain.PaymentMode
-import com.example.domain.Phase18DiaryAndBirthdayEngine
+import com.example.domain.DiaryAndBirthdayEngine
 import com.example.domain.RenameAliasRecord
 import com.example.domain.RenameTargetType
 import com.example.domain.ReportCalculations
@@ -373,7 +373,7 @@ class SafeRenameAndDeleteN5Test {
             authorUid = "uid_t1",
             authorName = "Ravi Sir"
         )
-        val weeklyBundle = Phase18DiaryAndBirthdayEngine.buildWeeklyDiaryBundle(
+        val weeklyBundle = DiaryAndBirthdayEngine.buildWeeklyDiaryBundle(
             schoolId = schoolDocId,
             schoolName = "Test School",
             session = activeSession,
@@ -683,7 +683,7 @@ class SafeRenameAndDeleteN5Test {
         assertEquals(1, archivedRegister.size)
 
         // Excluded from birthdays
-        val bdaySummary = Phase18DiaryAndBirthdayEngine.computeBirthdaySummary(
+        val bdaySummary = DiaryAndBirthdayEngine.computeBirthdaySummary(
             schoolId = schoolDocId,
             session = activeSession,
             todayIso = "2026-07-15",

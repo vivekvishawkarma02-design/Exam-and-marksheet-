@@ -7,8 +7,8 @@ import com.example.data.cloud.TermAttendanceRecalcItem
 import com.example.domain.AppModule
 import com.example.domain.ClassSectionAssignment
 import com.example.domain.DayCalendarStatus
-import com.example.domain.Phase6DateUtils
-import com.example.domain.Phase7AccessEvaluator
+import com.example.domain.LeaveSubDateUtils
+import com.example.domain.TeacherWorkloadAccessEvaluator
 import com.example.domain.SchoolCalendarConfig
 import com.example.domain.SchoolCalendarEngine
 import com.example.domain.StudentAttendanceAccessEvaluator
@@ -49,9 +49,9 @@ internal fun SchoolViewModel.syncTeacherScopesAndClassTeachers(
     val state = uiState.value
     val canSyncScopes = state.isAdmin || state.canEdit(AppModule.TEACHERS) || state.canManageMembers()
     if (canSyncScopes) {
-        val scopes = Phase7AccessEvaluator.buildTeacherScopes(teachers, assignments)
+        val scopes = TeacherWorkloadAccessEvaluator.buildTeacherScopes(teachers, assignments)
         val removedUids = state.allTeacherScopes.keys - scopes.keys
-        phase7Repo.syncTeacherScopes(orgId, scopes, removedUids)
+        teacherAttendanceRepo.syncTeacherScopes(orgId, scopes, removedUids)
     }
     val targetSchoolIds = if (!onlySchoolId.isNullOrBlank()) {
         listOf(onlySchoolId)
@@ -60,7 +60,7 @@ internal fun SchoolViewModel.syncTeacherScopesAndClassTeachers(
     }
     for (schId in targetSchoolIds) {
         if (schId in state.schoolRecordsByDocId) {
-            val namesMap = Phase7AccessEvaluator.buildClassTeacherNamesBySection(schId, teachers, assignments)
+            val namesMap = TeacherWorkloadAccessEvaluator.buildClassTeacherNamesBySection(schId, teachers, assignments)
             academicRepo.updateSchoolClassTeacherNames(orgId, schId, namesMap)
         }
     }
@@ -128,7 +128,7 @@ fun SchoolViewModel.saveTeacherAttendance(
         note = note,
         linkedLeaveId = linkedLeaveId
     )
-    phase7Repo.saveTeacherAttendance(orgId, record, exists)
+    teacherAttendanceRepo.saveTeacherAttendance(orgId, record, exists)
         .onSuccess {
             emitMessage("${teacher.name}: ${status.label} ($dateIso)")
         }
@@ -156,7 +156,7 @@ fun SchoolViewModel.markTeacherAbsentAndCreateLeave(
         actorUid = currentUserId,
         actorName = actorName
     )
-    phase6Repo.saveTeacherLeave(
+    leavesSubsRepo.saveTeacherLeave(
         orgId = orgId,
         leave = leave,
         existsInCloud = false,
@@ -334,7 +334,7 @@ fun SchoolViewModel.saveSchoolCalendar(calendar: SchoolCalendarConfig, onSaved: 
         return
     }
     val existsInCloud = state.hasSavedCalendarForSchool(calendar.schoolId, calendar.session)
-    phase8Repo.saveSchoolCalendar(orgId, calendar, existsInCloud)
+    studentAttendanceRepo.saveSchoolCalendar(orgId, calendar, existsInCloud)
         .onSuccess {
             emitMessage("Saved school calendar for ${calendar.session}")
             onSaved()
@@ -374,7 +374,7 @@ fun SchoolViewModel.saveDailyStudentAttendance(
     onSaved: () -> Unit = {}
 ) {
     val state = uiState.value
-    val todayIso = Phase6DateUtils.todayIso()
+    val todayIso = LeaveSubDateUtils.todayIso()
     val daysBackLimit = state.schoolRecordsByDocId[schoolDocId]?.classTeacherAttendanceEditDaysBack
         ?: StudentAttendanceAccessEvaluator.DEFAULT_CLASS_TEACHER_DAYS_BACK
 
@@ -427,7 +427,7 @@ fun SchoolViewModel.saveDailyStudentAttendance(
         entries = entries
     ).withRecomputedCounts()
 
-    phase8Repo.saveStudentAttendanceSheet(
+    studentAttendanceRepo.saveStudentAttendanceSheet(
         orgId = orgId,
         sheet = sheet,
         existsInCloud = existingSheet != null,
@@ -551,7 +551,7 @@ fun SchoolViewModel.recalculateSectionTermAttendance(
 }
 
 fun SchoolViewModel.dismissAttendanceConflictNotices() {
-    phase8Repo.clearConflictNotices()
+    studentAttendanceRepo.clearConflictNotices()
 }
 
 fun SchoolViewModel.generateDailyAttendancePdf(

@@ -34,8 +34,8 @@ import com.example.domain.HomeRoleMode
 import com.example.domain.HomeScheduleItem
 import com.example.domain.HomeScheduleType
 import com.example.domain.HomeShortcutId
+import com.example.domain.LeaveSubDateUtils
 import com.example.domain.PendingMarksItem
-import com.example.domain.Phase6DateUtils
 import com.example.domain.SalaryMonthlyRecord
 import com.example.domain.SalarySlipPageSize
 import com.example.domain.SyncStatus
@@ -99,7 +99,7 @@ fun DashboardScreen(
     onSkipFirstTimeGuide: () -> Unit = {},
     onReopenFirstTimeGuide: () -> Unit = {},
     todayIsoOverride: String? = null,
-    adsUiState: Phase16AdsUiState = Phase16AdsUiState(),
+    adsUiState: AdsUiState = AdsUiState(),
     onWatchRewardedAd: () -> Unit = {},
     showOwnerLapsedSubscriptionNotice: Boolean = false,
     onOpenSubscriptionScreen: () -> Unit = {},
@@ -127,7 +127,7 @@ fun DashboardScreen(
     }
 
     val isHindi = uiState.phase10HindiLabels
-    val todayIso = remember(todayIsoOverride) { todayIsoOverride ?: Phase6DateUtils.todayIso() }
+    val todayIso = remember(todayIsoOverride) { todayIsoOverride ?: LeaveSubDateUtils.todayIso() }
 
     val snapshot = remember(uiState, todayIso) {
         uiState.buildHomeDailyWorkSnapshot(todayIso)

@@ -37,12 +37,12 @@ import com.example.domain.OrgAccessEvaluator
 import com.example.domain.OrgMemberRoleDisplay
 import com.example.domain.OrgRole
 import com.example.domain.PermissionSection
-import com.example.domain.Phase10AccessEvaluator
-import com.example.domain.Phase12AccessEvaluator
-import com.example.domain.Phase14AccessEvaluator
-import com.example.domain.Phase18AccessEvaluator
-import com.example.domain.Phase19AccessEvaluator
-import com.example.domain.Phase9AccessEvaluator
+import com.example.domain.OfficeOpsAccessEvaluator
+import com.example.domain.SalaryAccessEvaluator
+import com.example.domain.SessionBackupAccessEvaluator
+import com.example.domain.DiaryBirthdayAccessEvaluator
+import com.example.domain.RemarksGateAccessEvaluator
+import com.example.domain.FeeAccessEvaluator
 import com.example.domain.RolePresetOption
 import com.example.domain.StudentAttendanceAccessEvaluator
 import com.example.ui.MemberAccessAndApprovalDialog
@@ -191,13 +191,13 @@ class FixP2RemoveAdminAndTransferTest {
         )
         assertFalse(legacyUiState.canManageSignatures)
 
-        assertFalse(Phase14AccessEvaluator.canUseBackupExport(legacyWithOperationalPerms))
-        assertFalse(Phase14AccessEvaluator.canIncludeSalaryInBackup(legacyWithOperationalPerms))
-        assertFalse(Phase14AccessEvaluator.canUndoSessionStart(legacyWithOperationalPerms))
-        assertFalse(Phase12AccessEvaluator.canLockOrUnlockSalaryMonth(legacyWithOperationalPerms))
-        assertFalse(Phase12AccessEvaluator.canGrantSalaryPermission(legacyWithOperationalPerms))
-        assertFalse(Phase9AccessEvaluator.isConcessionWithinMemberLimit(legacyWithOperationalPerms, 50.0, 20, false))
-        assertFalse(Phase10AccessEvaluator.isExpenseWithinMemberLimit(legacyWithOperationalPerms, 8000, 5000, false))
+        assertFalse(SessionBackupAccessEvaluator.canUseBackupExport(legacyWithOperationalPerms))
+        assertFalse(SessionBackupAccessEvaluator.canIncludeSalaryInBackup(legacyWithOperationalPerms))
+        assertFalse(SessionBackupAccessEvaluator.canUndoSessionStart(legacyWithOperationalPerms))
+        assertFalse(SalaryAccessEvaluator.canLockOrUnlockSalaryMonth(legacyWithOperationalPerms))
+        assertFalse(SalaryAccessEvaluator.canGrantSalaryPermission(legacyWithOperationalPerms))
+        assertFalse(FeeAccessEvaluator.isConcessionWithinMemberLimit(legacyWithOperationalPerms, 50.0, 20, false))
+        assertFalse(OfficeOpsAccessEvaluator.isExpenseWithinMemberLimit(legacyWithOperationalPerms, 8000, 5000, false))
 
         // Past attendance edit date is NOT accessible by legacy ADMIN without attendance permission
         assertNotNull(
@@ -214,9 +214,9 @@ class FixP2RemoveAdminAndTransferTest {
         )
 
         // Legacy ADMIN with no classDiary / studentRemarks permissions cannot read/write diary or remarks
-        assertFalse(Phase18AccessEvaluator.canViewClassDiary(legacyZero, null, "sch_1"))
-        assertFalse(Phase19AccessEvaluator.canViewStudentRemarksForClass(legacyZero, null, "sch_1", "5th", "A"))
-        assertFalse(Phase19AccessEvaluator.canPrintStudentRemarkSummaryPdf(legacyZero, "sch_1"))
+        assertFalse(DiaryBirthdayAccessEvaluator.canViewClassDiary(legacyZero, null, "sch_1"))
+        assertFalse(RemarksGateAccessEvaluator.canViewStudentRemarksForClass(legacyZero, null, "sch_1", "5th", "A"))
+        assertFalse(RemarksGateAccessEvaluator.canPrintStudentRemarkSummaryPdf(legacyZero, "sch_1"))
     }
 
     @Test

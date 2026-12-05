@@ -2059,13 +2059,19 @@ service cloud.firestore {
           canModSchoolWrite(orgId, simpleCrudMod(col), existing().schoolId);
       }
 
-      // Merged identical append-only teardown logs: feeAuditLogs, stockTransactions
-      match /{col}/{docId} {
-        allow get, list: if col in ['feeAuditLogs', 'stockTransactions'] && isSignedIn() && hasModuleView(orgId, appendLogMod(col));
-        allow create: if col in ['feeAuditLogs', 'stockTransactions'] && okId(docId) &&
-          isValidAppendLogDoc(col, incoming()) && canModSchoolWrite(orgId, appendLogMod(col), incoming().schoolId);
-        allow update: if col in ['feeAuditLogs', 'stockTransactions'] && false;
-        allow delete: if col in ['feeAuditLogs', 'stockTransactions'] && isOrgTeardown(orgId);
+      // Append-only teardown logs: feeAuditLogs, stockTransactions
+      match /feeAuditLogs/{docId} {
+        allow get, list: if isSignedIn() && hasModuleView(orgId, 'fees');
+        allow create: if okId(docId) && isValidAppendLogDoc('feeAuditLogs', incoming()) && canModSchoolWrite(orgId, 'fees', incoming().schoolId);
+        allow update: if false;
+        allow delete: if isOrgTeardown(orgId);
+      }
+
+      match /stockTransactions/{docId} {
+        allow get, list: if isSignedIn() && hasModuleView(orgId, 'stock');
+        allow create: if okId(docId) && isValidAppendLogDoc('stockTransactions', incoming()) && canModSchoolWrite(orgId, 'stock', incoming().schoolId);
+        allow update: if false;
+        allow delete: if isOrgTeardown(orgId);
       }
 
       // PHASE 12: STAFF SALARY ('salary')
@@ -2152,14 +2158,18 @@ service cloud.firestore {
         allow delete: if okId(recordId) && (isOrgOwner(orgId) || canModSchoolWrite(orgId, 'sessionPromotion', existing().schoolId));
       }
 
-      match /{col}/{logId} {
-        allow get, list: if col in ['bulkImportLogs', 'backupExportLogs'] && isSignedIn() && isOrgOwner(orgId);
-        allow create: if col in ['bulkImportLogs', 'backupExportLogs'] && okId(logId) && isOrgOwner(orgId) && (
-          (col == 'bulkImportLogs' && isValidBulkImportLog(incoming())) ||
-          (col == 'backupExportLogs' && isValidBackupExportLog(incoming()))
-        );
-        allow update: if col in ['bulkImportLogs', 'backupExportLogs'] && false;
-        allow delete: if col in ['bulkImportLogs', 'backupExportLogs'] && okId(logId) && isOrgOwner(orgId);
+      match /bulkImportLogs/{logId} {
+        allow get, list: if isSignedIn() && isOrgOwner(orgId);
+        allow create: if okId(logId) && isOrgOwner(orgId) && isValidBulkImportLog(incoming());
+        allow update: if false;
+        allow delete: if okId(logId) && isOrgOwner(orgId);
+      }
+
+      match /backupExportLogs/{logId} {
+        allow get, list: if isSignedIn() && isOrgOwner(orgId);
+        allow create: if okId(logId) && isOrgOwner(orgId) && isValidBackupExportLog(incoming());
+        allow update: if false;
+        allow delete: if okId(logId) && isOrgOwner(orgId);
       }
 
       // PHASE 18: CLASS DIARY & BIRTHDAYS

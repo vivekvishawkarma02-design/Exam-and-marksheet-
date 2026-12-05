@@ -1,7 +1,7 @@
 {
   "firestore": [
     {
-      "database": "ai-studio-android-cpirepor-c096c7ab-e70c-4a6e-a857-45480b7c6954",
+      "database": "ai-studio-examandmarksheet-0407fe2c-dd61-459e-a239-b3bdc58ac947",
       "rules": "firestore.rules",
       "indexes": "firestore.indexes.json"
     }
